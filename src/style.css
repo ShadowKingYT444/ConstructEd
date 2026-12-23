@@ -681,3 +681,12 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 .one .note, .notes > .note { margin-left: 0; margin-right: 0; text-align: left; }
 .one .tools { margin-top: 16px; }
 .one .tools .solid { margin-left: 0; }
+/* Beside a figure the lines are short on room, so the box to write in gets all of it. */
+@media (min-width: 821px) {
+  .desk { grid-template-columns: minmax(0, 1fr) 262px; gap: 28px; }
+  .paper.has-figure { grid-template-columns: minmax(0, 41fr) minmax(0, 59fr); gap: 0 30px; }
+  .has-figure .line { grid-template-columns: 66px minmax(0, 1fr) 24px; gap: 10px; }
+  .has-figure .line.now { grid-template-columns: minmax(0, 1fr); }
+  .has-figure .line.now .tag { display: none; }
+  .has-figure .keys, .has-figure .stuck, .has-figure .help { padding-left: 0; margin-left: 0; }
+}
