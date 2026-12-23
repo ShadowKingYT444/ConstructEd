@@ -1,6 +1,7 @@
 // The start of every thread: type a problem, paste one, or drop in a worksheet.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { build, starters } from './pages.ts'
+import { tellRef } from './story.ts'
 import type { Ref } from './pages.ts'
 import { equationRef, readGuide } from './bring.ts'
 import type { Found } from './bring.ts'
@@ -19,7 +20,10 @@ const stands = { new: '', started: 'Started', 'on loan': 'Step borrowed', finish
 /** One equation on one line may be shorter than anything a worksheet would hold. */
 export const problemsIn = (text: string): Found[] => {
   const one = text.trim() && !text.trim().includes('\n') ? equationRef(text) : null
-  return one?.ref ? [{ text: text.trim(), ref: one.ref }] : readGuide(text)
+  if (one?.ref) return [{ text: text.trim(), ref: one.ref }]
+  // One story that was typed or pasted over a few lines.
+  const told = !one && text.trim().split('\n').length < 7 ? tellRef(text) : undefined
+  return told?.ref ? [{ text: text.trim().replace(/\s+/g, ' '), ref: told.ref }] : readGuide(text)
 }
 
 function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref: Ref, built?: boolean, via?: string, words?: string) => void }) {
@@ -49,7 +53,7 @@ function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref:
 
 /** The whole idea in one click, for someone who has never been here. */
 /** One from each shelf, so the first screen shows the range without a wall of buttons. */
-const few = ['triangle', 'linear', 'right', 'quadratic', 'chance', 'launch', 'derive'].map((f) => starters.find((r) => r.family === f)!)
+const few = ['triangle', 'linear', 'story', 'right', 'quadratic', 'chance', 'launch', 'derive'].map((f) => starters.find((r) => r.family === f)!)
 
 function Idea({ example }: { example: () => void }) {
   const [up, setUp] = useState(false)

@@ -7,11 +7,12 @@ import { formula, rules, solve } from './formula.ts'
 import { another, turn } from './turn.ts'
 import { chance, otherChance } from './chance.ts'
 import { badFraction, joined, leftOut, linearHint, quadraticSlip, sidesOf, systemSlip } from './mistakes.ts'
+import { otherStory, story } from './story.ts'
 import { collected, isMono, pieces } from './whole.ts'
 import type { Whole } from './whole.ts'
 
 export type Pt = [number, number]
-export type Family = 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope' | 'expand' | 'factor' | 'derive' | 'fraction' | 'formula' | 'turn' | 'chance'
+export type Family = 'story' | 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope' | 'expand' | 'factor' | 'derive' | 'fraction' | 'formula' | 'turn' | 'chance'
 export type Ref = { family: Family; p: Record<string, number | string> }
 export type Verdict = { ok: boolean; note: string }
 
@@ -70,6 +71,8 @@ export type Page = {
   first?: [RegExp, string][]
   /** Things students ask "why" about here. The first pattern found in the question answers it. */
   facts: [RegExp, string][]
+  /** What a finished page says about checking the answer. */
+  done?: string
   /** A complete method that does not need every step on this page, named in a sentence. */
   way?: (line: Line) => string | undefined
   /** The steps that this other method has no use for. */
@@ -1307,7 +1310,7 @@ function slope(p: Ref['p']): Page {
   }
 }
 
-const makers = { inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right, expand, factor, derive, fraction, formula, turn, chance }
+const makers = { story, inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right, expand, factor, derive, fraction, formula, turn, chance }
 export const build = (ref: Ref): Page => (ref.p.u ? measured(makers[ref.family](ref.p), String(ref.p.u)) : makers[ref.family](ref.p))
 
 /** The same page in the unit of the homework, so a 10 ft ladder stays 10 ft long. */
@@ -1375,6 +1378,8 @@ export function fresh(ref: Ref, seed: number): Ref {
       }
       case 'turn':
         return { family, p: { ...p, eq: another(String(p.eq), n) ?? String(p.eq) } }
+      case 'story':
+        return { family, p: otherStory(p, n) }
       case 'chance':
         return { family, p: otherChance(p, n) }
       case 'formula': {
@@ -1508,6 +1513,7 @@ function interval(raw: string) {
 
 /** How a student can check a finished answer without this app, or nothing when there is no short way. */
 export function proof(page: Page): string | undefined {
+  if (page.done) return page.done
   const { family, p } = page.ref
   try {
     if (page.whole && (family === 'expand' || family === 'factor')) return `On a test, check it with a number. Put 2 in for ${p.v ?? 'x'} in the problem and in your answer. Both come to ${show(page.whole.at(2))}.`
@@ -1550,4 +1556,5 @@ export const starters: Ref[] = [
   { family: 'formula', p: { k: 'third', a: 50, b: 60 } },
   { family: 'formula', p: { k: 'fall', h: 20 } },
   { family: 'expand', p: { e: '(2x^3)(4x^2)' } },
+  { family: 'story', p: { k: 'plan', a: 20, b: 5, c: 45, thing: 'GB' } },
 ]

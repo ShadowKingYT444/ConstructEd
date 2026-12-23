@@ -42,9 +42,10 @@ npm run dev
 | **Exam prep** | Set a date and tick the topics. Each day gets a short list: borrowed steps first, then topics that come back after a gap. Practice tests mix problems with new numbers and missing words from your notes, and give no help, and a question you miss opens as a thread. It only counts what you did. It never predicts a grade. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
-Twenty-two kinds of problem:
+Twenty-three kinds of problem:
 
 - **Algebra:** linear equations, inequalities, pairs of equations, the equation of a line, quadratics, equations with a root, an absolute value or x at the bottom of a fraction, expanding and simplifying, exponents, factoring.
+- **Word problems:** a number riddle, consecutive numbers, a fixed price plus a rate, two trains, sharing, the sides of a rectangle. Writing the equation is a step of its own, and a wrong one is answered with the story told back in the student's own number.
 - **Geometry:** triangle area from three sides, the missing side of a right triangle, ladder trigonometry.
 - **Calculus:** derivatives of powers, tangent lines.
 - **Numbers:** fractions, a percent of a number, percent change, prices before and after a change, the probability of one pick or one roll.

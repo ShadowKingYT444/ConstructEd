@@ -1,4 +1,5 @@
 // Turns other people's text into pages: a study guide becomes problems, a pasted answer becomes borrowed lines.
+import { tellRef } from './story.ts'
 import { mark as bullet, over, questions } from './rows.ts'
 import { isName, isPlain, mentions, poly, readLine, same, value } from './math.ts'
 import { judgeLine } from './check.ts'
@@ -49,6 +50,8 @@ const find = (text: string, ...patterns: string[]) => {
 }
 
 export function equationRef(text: string): { ref?: Ref; why?: string } {
+  const told = tellRef(text)
+  if (told) return told
   let eq = text.replace(/[−–]/g, '-').replace(/²/g, '^2').trim()
   // Homework about n, t or y is the same equation. The page gives the letter back when it speaks.
   const letters = [...new Set((eq.replace(/sqrt|sin|cos|tan|abs/gi, '').match(/(?<![a-z])[a-z](?![a-z])/gi) ?? []).map((c) => c.toLowerCase()))]
@@ -133,7 +136,7 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
 /** A condition the page would drop makes it a different problem, and a wrong page is worse than none. */
 function cannot(text: string, { family, p }: Ref): string | undefined {
   // A bag or a die has already been read number by number.
-  if (family === 'chance') return
+  if (family === 'chance' || family === 'story') return
   if (family === 'formula' && p.k === 'fall') text = text.replace(/\bg ?(?:=|is|of) ?9\.8(?!\d)(?: ?m ?\/ ?s(?: ?(?:\^ ?2|²|2))?)?/gi, '')
   const bare = clock(text).replace(/m\/s ?(?:\^ ?2|2|²)/g, 'm/s').replace(/(k?m|cm|mm|ft|in|yd)(?: ?\^ ?|(?=[23]))[23]\b/g, '$1')
   if (family === 'launch') {
@@ -273,7 +276,7 @@ export function readGuide(text: string): Found[] {
       out.push({ text: line, why: `This asks for ${wants}. I can only check the letter on its own so far, so take out the equation and solve that first.` })
       continue
     }
-    const story = expressionRef(line) ?? lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
+    const story = tellRef(line) ?? expressionRef(line) ?? lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
     if (story) {
       out.push({ text: line, ...story })
       continue

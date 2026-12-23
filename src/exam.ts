@@ -136,6 +136,7 @@ const called: [RegExp, (r: Ref) => boolean][] = [
   [/circumference|areas? of (?:a )?circles?|^\W*circles?\W*$/i, rule('circle')],
   [/distance.{1,8}time|^\W*(?:average )?speed\W*$|speed.{1,16}(?:distance|time)/i, rule('speed')],
   [/probabilit/i, is('chance')],
+  [/(?:word|story) problems?/i, is('story')],
   [/absolute value/i, is('turn', (r) => /\|/.test(String(r.p.eq)))],
   [/radical|root equations?|square roots?/i, is('turn', (r) => /sqrt|√/.test(String(r.p.eq)))],
   [/rational (?:equation|expression)/i, is('turn', (r) => /\//.test(String(r.p.eq)))],

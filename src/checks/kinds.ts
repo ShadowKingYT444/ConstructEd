@@ -364,7 +364,7 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
   },
 }
 
-const byFamily: Partial<Record<Family, string>> = { triangle: 'shear', right: 'squares', ladder: 'lean', linear: 'balance', inequality: 'flip', slope: 'line', system: 'meet', quadratic: 'roots', expand: 'tiles', factor: 'tiles', tangent: 'touch', derive: 'touch', launch: 'throw', percent: 'updown', fraction: 'bars', chance: 'bag' }
+const byFamily: Partial<Record<Family, string>> = { triangle: 'shear', right: 'squares', ladder: 'lean', linear: 'balance', story: 'balance', inequality: 'flip', slope: 'line', system: 'meet', quadratic: 'roots', expand: 'tiles', factor: 'tiles', tangent: 'touch', derive: 'touch', launch: 'throw', percent: 'updown', fraction: 'bars', chance: 'bag' }
 const byRule: Record<string, string> = { third: 'corners', fall: 'drop', tri: 'shear', trap: 'shear', box: 'can', tube: 'can', part: 'updown', off: 'updown', up: 'updown', grow: 'updown', drop: 'updown' }
 
 const side = (x: number, n: number) => [x ? `${x === 1 ? '' : x}x` : '', n ? String(n) : ''].filter(Boolean).join(' + ') || '0'
