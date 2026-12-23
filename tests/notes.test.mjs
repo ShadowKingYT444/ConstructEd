@@ -68,3 +68,15 @@ test('notes are part of the plan and of the practice test, and code marks the mi
   assert.deepEqual(score(finish({ ...m, gaps: m.gaps.map((g, i) => ({ ...g, said: i < 4 ? g.word : i === 4 ? 'banana' : '' })) })), { right: 4, of: 6 })
   assert.ok(gapsFrom(book.notes, 3, 1).every((g) => keysIn({ cue: g.cue, text: g.word }) === 1))
 })
+
+test('questions and titles never become something to learn', () => {
+  for (const q of ['A bag has 3 red and 5 blue marbles. What is the probability of picking a red one?', 'Unit 3 review\nWhat is osmosis?\nWhat is diffusion?\nDefine respiration.\nExplain why cells need energy.', 'Two angles of a triangle are 50° and 60°. Find the third angle.']) assert.deepEqual(pointsIn(q), [], q)
+  assert.deepEqual(pointsIn('Cell energy, my notes for Friday’s test\nMitochondria: the place where respiration happens').map((p) => p.cue), ['Mitochondria'])
+  assert.deepEqual(pointsIn('Photosynthesis notes\n- Plants use light to make glucose').map((p) => p.cue), ['Photosynthesis'])
+})
+test('CO2 is carbon dioxide, and "happens" is no key word', () => {
+  const had = (cue, text, said) => words({ cue, text }, said).filter((w) => w.key && w.had).map((w) => w.text)
+  assert.deepEqual(had('Photosynthesis', 'plants take in carbon dioxide and release oxygen', 'they take in CO₂ and give off O2'), ['carbon', 'dioxide', 'oxygen'])
+  assert.deepEqual(had('War', 'The United States joined in 1917', 'they told us in 1917'), ['1917'])
+  assert.equal(words({ cue: 'Mitochondria', text: 'the place where respiration happens' }).filter((w) => w.key).length, 1)
+})

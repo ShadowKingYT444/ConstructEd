@@ -96,6 +96,7 @@ const units: Record<string, Record<string, string>> = {
   speed: { v: '(?:km ?\\/ ?h|kph|mph|mi ?\\/ ?h|c?m ?\\/ ?s|ft ?\\/ ?s|(?:km|kilomet\\w+|miles?|met\\w+|centimet\\w+|feet) (?:per|an|a|each) (?:hour|minute|second))', d: '(?:km|kilomet\\w+|miles?|mi|cm|centimet\\w+|ft|feet|m|met(?:re|er)s?)(?! ?(?:\\/|per|an|a|each)\\b)(?! ?\\/)', t: '(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)' },
   density: { D: '(?:k?g ?\\/ ?c?m(?:³|\\^?3))', m: 'k?g(?! ?\\/)', V: '(?:cubic \\w+|c?m(?:³|\\^?3))' },
   accel: { a: 'm ?\\/ ?s(?:²|\\^?2)', v: 'm ?\\/ ?s(?!²|\\^?2|\\d)', t: '(?:seconds?|secs?|s)\\b' },
+  fall: { h: '(?:m|met(?:er|re)s?)(?! ?\\/)', t: '(?:s|sec(?:ond)?s?)' },
   force: { F: '(?:N|newtons?)', m: 'kg', a: 'm ?\\/ ?s(?:²|\\^?2)' },
   ohm: { V: '(?:V|volts?)', I: '(?:A|amps?|amperes?)', R: '(?:Ω|ohms?)' },
 }
@@ -142,7 +143,12 @@ export function formulaRef(text: string): Read {
   if (change && is(/\bpaid\b|\bpays?\b|after|now cost/i)) return { why: 'That takes two steps: first the price before, then the difference. Ask for the price before, or type an equation such as 0.9p = 90.' }
   const faster = is(/accelerat|speeds? up/i) && is(/\d ?m ?\/ ?s/i) && is(/\d ?s(?:ec(?:ond)?s?)?\b/i) && !is(/\d ?kg/i)
   if (faster && /\bfrom [1-9]/i.test(t)) return { why: 'I can check an acceleration from rest so far.' }
-  const k = newton ? 'force' : faster ? 'accel' : change ? 'part' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && !/\btax|\btip\b|mark(?:ed)?[- ]?up/i.test(t) && is(/\boff\b|discount|\bsale\b(?! tax)|reduc|decreas|mark(?:ed)?[- ]?down/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax(?:es)?\b|\btip\b|raise|mark(?:ed)?[- ]?up/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
+  const fallen = is(/\b(?:dropped|drops?|falls?|fell|falling|free[- ]?fall|let go)\b/i) && is(/how long|how high|\btime\b|height|\btall\b|how far/i) && !is(/%|percent|price|temperature|°/i) && is(/\d ?(?:m|met(?:er|re)s?|s|sec(?:ond)?s?)\b(?! ?\/)/i)
+  if (fallen && is(/thrown|throws?|kick|launch|initial|bounce|horizontal/i)) return { why: 'I can check something that is simply dropped so far, not something that is thrown.' }
+  if (fallen && is(/g ?= ?(?!9\.8(?!\d))\d/i)) return { why: 'I work with g = 9.8 m/s² so far. Use that and I can check it.' }
+  if (fallen && is(/how fast|(?:speed|velocity)[^.]*\?/i)) return { why: 'I can check how long a fall takes or how high it starts so far, not how fast it ends.' }
+  const angles = is(/triangle/i) && is(/\bangles?\b/i) && is(/third|other|missing|remaining|last|unknown/i) && !is(/\d ?(?:cm|mm|m|km|in|ft|units)\b/i)
+  const k = angles ? 'third' : fallen ? 'fall' : newton ? 'force' : faster ? 'accel' : change ? 'part' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && !/\btax|\btip\b|mark(?:ed)?[- ]?up/i.test(t) && is(/\boff\b|discount|\bsale\b(?! tax)|reduc|decreas|mark(?:ed)?[- ]?down/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax(?:es)?\b|\btip\b|raise|mark(?:ed)?[- ]?up/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
   if (!k) return null
   const rule = rules[k]
   const all = Object.keys(rule.letters)
@@ -159,6 +165,12 @@ export function formulaRef(text: string): Read {
     }
     else if (rest.length === 1) p[/of what/i.test(t) ? 'P' : 'W'] = rest[0]
     else return { why: 'I can check one percent and one amount at a time so far.' }
+  } else if (k === 'third') {
+    const both = (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+    if (is(/right[- ]angled|right triangle/i) && both.length === 1) both.unshift(90)
+    if (both.length !== 2) return { why: 'I need two angles of the triangle to find the third.' }
+    if (both[0] + both[1] >= 180) return { why: 'These two angles already make 180° or more, so there is no such triangle.' }
+    ;[p.a, p.b] = both
   } else if (units[k]) {
     const mixed = Object.values(unitsIn(t)).some((u) => u.length > 1)
     if (mixed && k === 'speed') return { why: 'The units don’t match. Change them first, so that everything is in the same unit.' }
@@ -204,6 +216,6 @@ export function formulaRef(text: string): Read {
   if (want !== all[0] && !rule.back[want]) return { why: `I can check the ${rule.letters[all[0]][0]} of this so far.` }
   // "Triangle with base 10 cm and height 4 cm" asks for nothing in words, and only one thing is missing.
   const silent = !/\?|\b(?:find|what|how|calculat\w*|work|determine|estimate|which|who|when|where|why|is|are|does|can|show|prove|explain|draw|perimeter|diagonal)\b/i.test(t)
-  if (!units[k] && !/^(part|off|up)$/.test(k) && !silent && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that isn’t what it asks.` }
+  if (!units[k] && !/^(part|off|up|third)$/.test(k) && !silent && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that isn’t what it asks.` }
   return { ref: { family: 'formula', p } }
 }

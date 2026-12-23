@@ -6,7 +6,7 @@ export type Node =
   | { k: 'var'; n: string; s: string }
   | { k: 'bin'; op: '+' | '-' | '*' | '/' | '^'; a: Node; b: Node; s: string }
   | { k: 'neg'; a: Node; s?: string }
-  | { k: 'fn'; n: 'sin' | 'cos' | 'tan' | 'sqrt'; a: Node }
+  | { k: 'fn'; n: 'sin' | 'cos' | 'tan' | 'sqrt' | 'abs'; a: Node }
   | { k: 'par'; a: Node }
   | { k: 'unit'; a: Node; s: string }
 
@@ -18,7 +18,7 @@ export type Names = [RegExp, string][]
 
 export class Unreadable extends Error {}
 
-const fns = /^(sin|cos|tan|sqrt|√)/i
+const fns = /^(sin|cos|tan|sqrt|abs|√)/i
 const unitPattern =
   /^(cm³|cm\^3|cm3|m³|m\^3|cubic (?:cm|units|metres|meters)|cm²|cm\^2|cm2|square (?:cm|units|metres|meters)|sq\.? ?cm|cm|m\/s²|m\/s\^2|m\/s|seconds?|secs?|metres?|meters?|units²?|dollars|degrees?|deg|°)(?![a-z0-9])/i
 
@@ -40,6 +40,7 @@ export function tidy(raw: string) {
     .replace(/\b(?:is equal to|equals|is)\b/gi, '=')
     .replace(/\b(?:about|approximately|roughly|approx\.?)\s+(?=[\d.-])/gi, '')
     .replace(/\*\*/g, '^')
+    .replace(/[|∣]([^|∣=]+)[|∣]/g, 'abs($1)')
     .replace(/[×∙•⋅]/g, '·')
     .replace(/÷ ?(\d+) ?\/ ?(\d+)/g, '/($1/$2)')
     .replace(/÷/g, '/')
@@ -245,7 +246,7 @@ export function value(n: Node, env: Env): number {
       return value(n.a, env)
     case 'fn': {
       const a = value(n.a, env)
-      return n.n === 'sqrt' ? Math.sqrt(a) : Math[n.n](a * rad)
+      return n.n === 'sqrt' ? Math.sqrt(a) : n.n === 'abs' ? Math.abs(a) : Math[n.n](a * rad)
     }
     case 'bin': {
       const a = value(n.a, env)

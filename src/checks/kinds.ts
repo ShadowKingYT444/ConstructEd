@@ -3,6 +3,7 @@
 import { build } from '../pages.ts'
 import type { Family, Ref } from '../pages.ts'
 import { rules, solve } from '../formula.ts'
+import { shapeOf } from '../turn.ts'
 
 export type State = Record<string, number>
 export type Control = { key: string; label: string; min: number; max: number; step: number; unit?: string }
@@ -87,6 +88,84 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
       ok: (s) => s.lx * s.x + s.ln === s.rx * s.x + s.rn && ((s.lx === 1 && !s.ln && !s.rx) || (s.rx === 1 && !s.rn && !s.lx)),
       hint: (s) => (s.lx * s.x + s.ln !== s.rx * s.x + s.rn ? 'The scale isn’t level, so the two sides aren’t equal any more. What did you take from one side only?' : `It’s level, so this is still true: ${side(s.lx, s.ln)} = ${side(s.rx, s.rn)}. What else can you take off both sides?`),
       done: `One x box weighs the same as ${x} weights, so x = ${x}. That’s what solving is.`,
+    }
+  },
+  bag: (seed) => {
+    const [top, low] = [[1, 4], [1, 3], [2, 5], [3, 4]][Math.abs(seed) % 4]
+    return {
+      kind: 'bag', title: 'What makes something likely?',
+      guess: { ask: 'A bag has 3 dark marbles and 3 white ones. You put in 3 more of each. What happens to the chance of a dark one?', options: ['It goes up', 'It stays the same', 'It goes down'], right: 1, why: 'Half of the marbles were dark before, and half of them are dark now. The chance is a part of the whole, not a number of marbles.' },
+      task: `Fill the bag so that the chance of a dark one is ${top}/${low}, with at least ${low * 2} marbles in it.`,
+      start: { dark: 3, white: 3 },
+      controls: [{ key: 'dark', label: 'Dark marbles', min: 0, max: 12, step: 1 }, { key: 'white', label: 'White marbles', min: 0, max: 12, step: 1 }],
+      ok: (s) => s.dark + s.white >= low * 2 && s.dark * low === top * (s.dark + s.white),
+      hint: (s) => (s.dark + s.white ? `${s.dark} out of ${s.dark + s.white} are dark now. ${s.dark * low === top * (s.dark + s.white) ? 'That’s the right chance. Now make the bag bigger and keep it.' : `Is that more or less than ${top} out of every ${low}?`}` : 'The bag is empty.'),
+      done: `${top} out of every ${low} marbles are dark, so the chance is ${top}/${low}. All of them count at the bottom, the dark ones too.`,
+    }
+  },
+  apart: (seed) => {
+    const [c, d] = [[2, 5], [-1, 4], [3, 6], [1, 7]][Math.abs(seed) % 4]
+    return {
+      kind: 'apart', title: 'Why are there two answers?',
+      guess: { ask: 'How many numbers are exactly 4 away from 3?', options: ['One', 'Two', 'None'], right: 1, why: 'You can walk 4 steps to the right and land on 7, or 4 steps to the left and land on −1.' },
+      task: `${f(c + d)} is ${d} away from ${f(c)}. Move x to the other number that is ${d} away.`,
+      start: { x: c + d, c, d },
+      controls: [{ key: 'x', label: 'x', min: -10, max: 10, step: 1 }],
+      ok: (s) => s.x === c - d,
+      hint: (s) => `x is ${f(Math.abs(s.x - c))} away from ${f(c)} now, on the ${s.x > c ? 'right' : s.x < c ? 'left' : 'spot itself'}${s.x === c ? '' : ' side'}.`,
+      done: `${f(c + d)} and ${f(c - d)} are both ${d} away from ${f(c)}. That’s why an equation with bars has two answers.`,
+    }
+  },
+  corners: (seed) => {
+    const want = pick(seed, [90, 40, 100, 70])
+    return {
+      kind: 'corners', title: 'What do three corners make?',
+      guess: { ask: 'You make one corner of a triangle bigger and leave the second one alone. What happens to the third?', options: ['It gets smaller by just as much', 'It stays the same', 'It gets bigger too'], right: 0, why: 'The three corners always make 180° together. What one gains, another has to give up.' },
+      task: `Make the top corner exactly ${want}°, with two different corners at the bottom.`,
+      start: { a: 60, b: 60 },
+      controls: [{ key: 'a', label: 'Left corner', min: 20, max: 110, step: 5, unit: '°' }, { key: 'b', label: 'Right corner', min: 20, max: 110, step: 5, unit: '°' }],
+      ok: (s) => 180 - s.a - s.b === want && s.a !== s.b,
+      hint: (s) => (s.a + s.b >= 180 ? 'These two sides never meet, so there is no triangle.' : `The top corner is ${180 - s.a - s.b}° now. ${180 - s.a - s.b === want ? 'Now do it with two different corners.' : `Does it have to grow or shrink?`}`),
+      done: `The bottom corners make ${180 - want}° together, and that leaves ${want}° for the top.`,
+    }
+  },
+  drop: (seed) => {
+    const t = pick(seed, [3, 2.5, 3.5])
+    return {
+      kind: 'drop', title: 'How far does it fall?',
+      guess: { ask: 'A dropped ball falls 4.9 m in the first second. How far has it fallen after two seconds?', options: ['9.8 m, twice as far', '19.6 m, four times as far', 'That depends on how heavy it is'], right: 1, why: 'It’s faster in the next second, so it covers three times as much ground in it as in the first.' },
+      task: `Stop the clock when the ball has fallen ${f(4.9 * t * t)} m.`,
+      start: { t: 1 },
+      controls: [{ key: 't', label: 'Time', min: 0, max: 4, step: 0.1, unit: ' s' }],
+      ok: (s) => near(s.t, t, 0.01),
+      hint: (s) => `After ${f(s.t)} s it has fallen ${f(4.9 * s.t * s.t)} m. ${s.t < t ? 'It’s getting faster all the time.' : 'That’s too far.'}`,
+      done: `4.9 · ${f(t)}² = ${f(4.9 * t * t)}. The time gets squared, because the ball keeps speeding up.`,
+    }
+  },
+  rooted: (seed) => {
+    const side = pick(seed, [6, 7, 5, 8])
+    return {
+      kind: 'rooted', title: 'What undoes a root?',
+      guess: { ask: 'One square has four times the area of another. How much longer are its sides?', options: ['Twice as long', 'Four times as long', '16 times as long'], right: 0, why: 'Twice as long and twice as wide already makes four times the area.' },
+      task: `Change the area until the square root of it is exactly ${side}.`,
+      start: { area: 16 },
+      controls: [{ key: 'area', label: 'Area', min: 1, max: 81, step: 1 }],
+      ok: (s) => s.area === side * side,
+      hint: (s) => `An area of ${s.area} has sides of ${f(Math.sqrt(s.area), 2)}.`,
+      done: `${side} times ${side} is ${side * side}, so the root of ${side * side} is ${side}. Squaring takes you back to what was under the root.`,
+    }
+  },
+  share: (seed) => {
+    const each = pick(seed, [4, 3, 6, 8])
+    return {
+      kind: 'share', title: 'What does x do at the bottom?',
+      guess: { ask: '24 sweets are shared by x people. x gets bigger. What happens to each share?', options: ['It gets smaller', 'It stays the same', 'It gets bigger'], right: 0, why: 'The same 24 are split into more parts, so each part is smaller.' },
+      task: `Change x until 24/x comes to ${each}.`,
+      start: { x: 2 },
+      controls: [{ key: 'x', label: 'x', min: 1, max: 24, step: 1 }],
+      ok: (s) => 24 / s.x === each,
+      hint: (s) => `24/${s.x} is ${f(24 / s.x, 2)} now. ${24 / s.x > each ? 'Each share is still too big.' : 'Each share is too small.'}`,
+      done: `24/${24 / each} = ${each}, and ${each} · ${24 / each} = 24 again. That’s why multiplying by the bottom makes the fraction go away.`,
     }
   },
   flip: (seed) => {
@@ -255,10 +334,11 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
   },
 }
 
-const byFamily: Partial<Record<Family, string>> = { triangle: 'shear', right: 'squares', ladder: 'lean', linear: 'balance', inequality: 'flip', slope: 'line', system: 'meet', quadratic: 'roots', expand: 'tiles', factor: 'tiles', tangent: 'touch', derive: 'touch', launch: 'throw', percent: 'updown', fraction: 'bars' }
-const byRule: Record<string, string> = { tri: 'shear', trap: 'shear', box: 'can', tube: 'can', part: 'updown', off: 'updown', up: 'updown', grow: 'updown', drop: 'updown' }
+const byFamily: Partial<Record<Family, string>> = { triangle: 'shear', right: 'squares', ladder: 'lean', linear: 'balance', inequality: 'flip', slope: 'line', system: 'meet', quadratic: 'roots', expand: 'tiles', factor: 'tiles', tangent: 'touch', derive: 'touch', launch: 'throw', percent: 'updown', fraction: 'bars', chance: 'bag' }
+const byRule: Record<string, string> = { third: 'corners', fall: 'drop', tri: 'shear', trap: 'shear', box: 'can', tube: 'can', part: 'updown', off: 'updown', up: 'updown', grow: 'updown', drop: 'updown' }
 
 const side = (x: number, n: number) => [x ? `${x === 1 ? '' : x}x` : '', n ? String(n) : ''].filter(Boolean).join(' + ') || '0'
-export const kindFor = (ref: Ref) => (ref.family === 'formula' ? byRule[String(ref.p.k)] ?? 'scale' : byFamily[ref.family]!)
+const byShape = { root: 'rooted', abs: 'apart', under: 'share' }
+export const kindFor = (ref: Ref) => (ref.family === 'turn' ? byShape[(shapeOf(String(ref.p.eq)) as { kind: 'root' }).kind] : ref.family === 'formula' ? byRule[String(ref.p.k)] ?? 'scale' : byFamily[ref.family]!)
 export const checkFor = (ref: Ref, seed: number, kind = kindFor(ref)): Check => kinds[kind](seed, ref)
 export const allKinds = Object.keys(kinds)

@@ -5,6 +5,8 @@ import { judgeLine } from './check.ts'
 import type { Mark } from './check.ts'
 import type { Node } from './math.ts'
 import { build, plane, xNames } from './pages.ts'
+import { chanceRef } from './chance.ts'
+import { shapeOf } from './turn.ts'
 import { region } from './unequal.ts'
 import type { Page, Ref } from './pages.ts'
 
@@ -49,7 +51,7 @@ const find = (text: string, ...patterns: string[]) => {
 export function equationRef(text: string): { ref?: Ref; why?: string } {
   let eq = text.replace(/[−–]/g, '-').replace(/²/g, '^2').trim()
   // Homework about n, t or y is the same equation. The page gives the letter back when it speaks.
-  const letters = [...new Set((eq.replace(/sqrt|sin|cos|tan/gi, '').match(/(?<![a-z])[a-z](?![a-z])/gi) ?? []).map((c) => c.toLowerCase()))]
+  const letters = [...new Set((eq.replace(/sqrt|sin|cos|tan|abs/gi, '').match(/(?<![a-z])[a-z](?![a-z])/gi) ?? []).map((c) => c.toLowerCase()))]
   const v: Record<string, string> = letters.length === 1 && letters[0] !== 'x' ? { v: letters[0] } : {}
   const joined = text.match(/(?<![a-z])([a-z])(\d)(?![\d.]*[a-z(])/i)
   if (joined && /=/.test(text)) return { why: `Is ${joined[0]} a power or a product? Write ${joined[1]}^${joined[2]} or ${joined[2]}${joined[1]}, and I can take it.` }
@@ -60,6 +62,8 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
     if (/[<>≤≥]/.test(rel.join(''))) return parts.length === 1 && rel[0].length === 1 ? unequalRef(eq, v, parts[0], rel[0]) : { why: 'I can check inequalities with one sign so far.' }
     if (parts.length !== 1 || parts[0].length !== 2) return { why: 'Needs one equals sign.' }
     if (!mentions(parts[0], 'x')) return { why: 'There’s no letter to solve for.' }
+    const turned = shapeOf(eq)
+    if (turned) return 'why' in turned ? { why: turned.why } : { ref: { family: 'turn', p: { eq, ...v } } }
     const [l, r] = parts[0].map((s) => poly(s))
     if (!l || !r) return { why: 'I can check linear and quadratic equations so far.' }
     const [a, b, c] = l.map((v, i) => v - r[i])
@@ -127,6 +131,9 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
 }
 /** A condition the page would drop makes it a different problem, and a wrong page is worse than none. */
 function cannot(text: string, { family, p }: Ref): string | undefined {
+  // A bag or a die has already been read number by number.
+  if (family === 'chance') return
+  if (family === 'formula' && p.k === 'fall') text = text.replace(/\bg ?(?:=|is|of) ?9\.8(?!\d)(?: ?m ?\/ ?s(?: ?(?:\^ ?2|²|2))?)?/gi, '')
   const bare = clock(text).replace(/m\/s ?(?:\^ ?2|2|²)/g, 'm/s').replace(/(k?m|cm|mm|ft|in|yd)(?: ?\^ ?|(?=[23]))[23]\b/g, '$1')
   if (family === 'launch') {
     const g = find(bare, `\\bg ?(?:=|is|of) ?${n}`)?.[0]
@@ -144,6 +151,8 @@ function cannot(text: string, { family, p }: Ref): string | undefined {
   return left === undefined ? undefined : `I would not know what to do with the ${left} in this one, so I won’t guess.`
 }
 function storyRef(text: string): { ref?: Ref; why?: string } | null {
+  const luck = chanceRef(text)
+  if (luck) return luck
   const rule = formulaRef(text)
   if (rule) return rule
   const launch = find(text, `${n} ?m/s[^.]*?${n} ?(?:°|deg)`)
@@ -241,10 +250,10 @@ export function readGuide(text: string): Found[] {
       if (item && /\d/.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
       continue
     }
-    if (!/\d/.test(line) && !/^(?:differentiate|factor|expand|simplify|solve)\b/i.test(line)) {
+    if (!/\d/.test(line) && !chanceRef(line)?.ref && !/^(?:differentiate|factor|expand|simplify|solve)\b/i.test(line)) {
       // A question without a number is left out, and the student is told so.
       if (/\?$/.test(line) || item || /^(?:find|describe|explain|prove|show|calculate|draw|write|state|list|define|compare|discuss|evaluate|integrate)\b/i.test(line))
-        out.push({ text: line, why: /\b(?:sin|cos|tan|ln|log)\b|e\^/i.test(line) ? 'I can check powers of x so far, not sin, cos, logs or e.' : 'There are no numbers in this, and I only check maths.' })
+        out.push({ text: line, why: /\b(?:sin|cos|tan|ln|log)\b|e\^/i.test(line) ? 'I can check powers of x so far, not sin, cos, logs or e.' : 'There’s nothing to work out here. If it’s from another subject, add your notes and learn them that way.' })
       continue
     }
     // "x² = 9, x > 0" wants one of the two answers, and a page that drops the x > 0 would be wrong.

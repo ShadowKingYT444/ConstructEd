@@ -109,6 +109,69 @@ export const figures: Record<string, (p: Props) => ReactNode> = {
       </Board>
     )
   },
+  bag: ({ s }) => (
+    <Board name={`A bag with ${s.dark} dark and ${s.white} white marbles`}>
+      <path d="M90 60Q60 280 120 284H340Q400 280 370 60" className="solid-line" />
+      {Array.from({ length: s.dark + s.white }, (_, i) => <circle key={i} cx={128 + (i % 6) * 41} cy={262 - Math.floor(i / 6) * 42} r="16" className={i < s.dark ? 'weight' : 'plain'} />)}
+      <Word x={230} y={36} you>{s.dark} out of {s.dark + s.white}</Word>
+    </Board>
+  ),
+  apart: ({ s, set }) => {
+    const X = (n: number) => 230 + n * 20
+    return (
+      <Board name={`x is at ${s.x}, and ${Math.abs(s.x - s.c)} away from ${s.c}`} move={(x) => set({ x: snap((x - 230) / 20, 1, -10, 10) })}>
+        <path d="M20 170H440" className="solid-line" />
+        {Array.from({ length: 21 }, (_, i) => i - 10).map((n) => <g key={n}><path d={`M${X(n)} 164V176`} className="solid-line" />{n % 5 === 0 && <Word x={X(n)} y={200}>{r2(n)}</Word>}</g>)}
+        <circle cx={X(s.c)} cy="170" r="6" className="weight" /><Word x={X(s.c)} y={228}>{r2(s.c)}</Word>
+        <path d={`M${X(s.c)} 160Q${(X(s.c) + X(s.x)) / 2} ${160 - Math.abs(s.x - s.c) * 12} ${X(s.x)} 160`} className="you-line" />
+        <Word x={(X(s.c) + X(s.x)) / 2} y={140 - Math.abs(s.x - s.c) * 6} you>{Math.abs(s.x - s.c)}</Word>
+        <Handle x={X(s.x)} y={170} />
+      </Board>
+    )
+  },
+  corners: ({ s, set }) => {
+    const [a, b] = [(s.a * Math.PI) / 180, (s.b * Math.PI) / 180]
+    const c = Math.PI - a - b
+    // The triangle is drawn as large as the box allows.
+    const base = c > 0.01 ? Math.min(330, (225 * Math.sin(c)) / (Math.sin(a) * Math.sin(b)), 330) : 330
+    const [x0, y0] = [230 - base / 2, 270]
+    const side = c > 0.01 ? (base * Math.sin(b)) / Math.sin(c) : 600
+    const top = [x0 + side * Math.cos(a), y0 - side * Math.sin(a)]
+    return (
+      <Board name={`Triangle with corners of ${s.a}, ${s.b} and ${180 - s.a - s.b} degrees`} move={(x, y) => { const left = snap((Math.atan2(y0 - y, x - x0) * 180) / Math.PI, 5, 20, 110); const right = snap((Math.atan2(y0 - y, x0 + base - x) * 180) / Math.PI, 5, 20, 110); if (left + right < 170) set({ a: left, b: right }) }}>
+        {c > 0.01 && <polygon points={`${x0},${y0} ${x0 + base},${y0} ${top.join(',')}`} className="fill" />}
+        <Word x={x0 + 6} y={y0 + 24} of="start">{s.a}°</Word><Word x={x0 + base - 6} y={y0 + 24} of="end">{s.b}°</Word>
+        {c > 0.01 && <><Word x={top[0]} y={top[1] - 14} you>{180 - s.a - s.b}°</Word><Handle x={top[0]} y={top[1]} /></>}
+      </Board>
+    )
+  },
+  drop: ({ s, set }) => {
+    const Y = (t: number) => 24 + 4.9 * t * t * 3.15
+    return (
+      <Board name={`After ${s.t} seconds the ball has fallen ${r2(4.9 * s.t * s.t)} metres`} move={(_, y) => set({ t: snap(Math.sqrt(Math.max(0, y - 24) / 3.15 / 4.9), 0.1, 0, 4) })}>
+        <path d="M150 24H190M170 24V286" className="solid-line" />
+        {[0, 1, 2, 3, 4].filter((t) => t <= s.t).map((t) => <g key={t}><circle cx="230" cy={Y(t)} r="9" className="plain" /><Word x={258} y={Y(t) + 5} of="start">{t} s</Word></g>)}
+        <circle cx="230" cy={Y(s.t)} r="10" className="weight" /><Handle x={230} y={Y(s.t)} />
+        <Word x={140} y={Math.max(40, Y(s.t) / 2 + 12)} of="end" you>{r2(Number((4.9 * s.t * s.t).toFixed(1)))} m</Word>
+      </Board>
+    )
+  },
+  rooted: ({ s, set }) => {
+    const w = Math.sqrt(s.area) * 26
+    return (
+      <Board name={`A square with an area of ${s.area}`} move={(x, y) => set({ area: snap((Math.max(20, Math.max(x - 110, 270 - y)) / 26) ** 2, 1, 1, 81) })}>
+        <rect x="110" y={270 - w} width={w} height={w} className="fill" />
+        <Word x={110 + w / 2} y={Math.min(276 - w / 2, 266)}>{s.area}</Word><Word x={110 + w / 2} y={292} you>{r2(Number(Math.sqrt(s.area).toFixed(2)))}</Word>
+        <Handle x={110 + w} y={270 - w} />
+      </Board>
+    )
+  },
+  share: ({ s }) => (
+    <Board name={`24 shared by ${s.x}`}>
+      {Array.from({ length: 24 }, (_, i) => <circle key={i} cx={52 + (i % 8) * 51} cy={70 + Math.floor(i / 8) * 54} r="18" className={i < Math.floor(24 / s.x) ? 'weight' : 'plain'} />)}
+      <Word x={230} y={246} you>24/{s.x} = {r2(Number((24 / s.x).toFixed(2)))}</Word><Word x={230} y={274}>one share is dark</Word>
+    </Board>
+  ),
   flip: ({ s, set }) => {
     const X = (n: number) => 230 + n * 11.5
     const dot = (n: number, name: string, up: number) => <g key={name}><path d={`M${X(n)} 150Q${(X(n) + X(n * s.m)) / 2} ${150 - up} ${X(n * s.m)} 150`} className="faint" /><circle cx={X(n)} cy="150" r="5" className="weight" /><Word x={X(n)} y={178}>{name}</Word><circle cx={X(n * s.m)} cy="150" r="9" className="you-dot" /><Word x={X(n * s.m)} y={130 - up / 3} you>{r2(n * s.m)}</Word></g>

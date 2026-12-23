@@ -4,12 +4,14 @@ import { bare, holds, isName, isPlain, mentions, poly, putInto, readLine, same, 
 import type { Env, Line, Names, Node } from './math.ts'
 import { derive, expand, factor, fraction } from './more.ts'
 import { formula, rules, solve } from './formula.ts'
+import { another, turn } from './turn.ts'
+import { chance, otherChance } from './chance.ts'
 import { badFraction, joined, leftOut, linearHint, quadraticSlip, sidesOf, systemSlip } from './mistakes.ts'
 import { collected } from './whole.ts'
 import type { Whole } from './whole.ts'
 
 export type Pt = [number, number]
-export type Family = 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope' | 'expand' | 'factor' | 'derive' | 'fraction' | 'formula'
+export type Family = 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope' | 'expand' | 'factor' | 'derive' | 'fraction' | 'formula' | 'turn' | 'chance'
 export type Ref = { family: Family; p: Record<string, number | string> }
 export type Verdict = { ok: boolean; note: string }
 
@@ -536,9 +538,9 @@ const coef = (a: number, name: string, frac = false) => {
   const size = q > 1 && (frac || !short(a)) ? `${p === 1 ? '' : p}${name}/${q}` : `${Math.abs(a) === 1 ? '' : fixed(Math.abs(a))}${name}`
   return (a < 0 ? '-' : '') + size
 }
-const sum = (a: number, b: number, name = 'x', frac = false) => (a === 0 ? fixed(b, frac) : `${coef(a, name, frac)}${b ? (b < 0 ? ` - ${fixed(-b, frac)}` : ` + ${fixed(b, frac)}`) : ''}`)
+export const sum = (a: number, b: number, name = 'x', frac = false) => (a === 0 ? fixed(b, frac) : `${coef(a, name, frac)}${b ? (b < 0 ? ` - ${fixed(-b, frac)}` : ` + ${fixed(b, frac)}`) : ''}`)
 /** Homework typed in a hurry, set the way a book would print it. */
-const neatly = (eq: string) =>
+export const neatly = (eq: string) =>
   eq
     .replace(/<=|=</g, '≤')
     .replace(/>=|=>/g, '≥')
@@ -574,7 +576,7 @@ const halfOf = (l: Node, r: Node) => (q: Line) => {
   return side ? `That’s the ${side[0]} side. Write the ${side[1]} side too, with an equals sign between them.` : 'This is half a line. Add an equals sign and the other side, so there is something to check.'
 }
 
-function linear(p: Ref['p']): Page {
+export function linear(p: Ref['p']): Page {
   const eq = String(p.eq)
   const [l, r] = readLine(eq, xNames).parts[0]
   const frac = eq.includes('/')
@@ -1305,7 +1307,7 @@ function slope(p: Ref['p']): Page {
   }
 }
 
-const makers = { inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right, expand, factor, derive, fraction, formula }
+const makers = { inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right, expand, factor, derive, fraction, formula, turn, chance }
 export const build = (ref: Ref): Page => (ref.p.u ? measured(makers[ref.family](ref.p), String(ref.p.u)) : makers[ref.family](ref.p))
 
 /** The same page in the unit of the homework, so a 10 ft ladder stays 10 ft long. */
@@ -1361,6 +1363,10 @@ export function fresh(ref: Ref, seed: number): Ref {
         const [b, d] = [pick([2, 3, 4, 5, 6, 8], n(0, 99)), pick([2, 3, 4, 5, 6, 8, 10], n(0, 99, 2))]
         return { family, p: { a: n(1, b - 1, 3), b, op: p.op, c: n(1, d - 1, 4), d } }
       }
+      case 'turn':
+        return { family, p: { ...p, eq: another(String(p.eq), n) ?? String(p.eq) } }
+      case 'chance':
+        return { family, p: otherChance(p, n) }
       case 'formula': {
         const [row, k] = [rules[String(p.k)], String(p.k)]
         const all = Object.keys(row.letters)
@@ -1509,4 +1515,10 @@ export const starters: Ref[] = [
   { family: 'formula', p: { k: 'circle', dia: 10 } },
   { family: 'formula', p: { k: 'speed', d: 150, t: 2.5 } },
   { family: 'derive', p: { e: '2x^3 - 5x^2 + 4x - 7', x: 2 } },
+  { family: 'turn', p: { eq: 'sqrt(x + 3) + 2 = 6' } },
+  { family: 'turn', p: { eq: '|x - 3| = 5' } },
+  { family: 'turn', p: { eq: '6/(x - 1) = 3' } },
+  { family: 'chance', p: { of: 'red 3, blue 5', pick: 'red', thing: 'marbles' } },
+  { family: 'formula', p: { k: 'third', a: 50, b: 60 } },
+  { family: 'formula', p: { k: 'fall', h: 20 } },
 ]

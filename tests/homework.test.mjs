@@ -84,7 +84,7 @@ for (const [text, answer] of Object.entries(sentences))
     assert.equal(build(found.ref).answer, answer)
   })
 
-test('a question without numbers is refused out loud', () => assert.match(readGuide('What is the capital of France?')[0].why, /no numbers/))
+test('a question without numbers is refused out loud', () => assert.match(readGuide('What is the capital of France?')[0].why, /nothing to work out/))
 
 // Numbers that cannot happen are refused with the reason, and never opened as a page.
 const impossible = {
