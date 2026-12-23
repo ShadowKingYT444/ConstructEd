@@ -1,15 +1,15 @@
+import { printed } from './rows.ts'
 import { useState } from 'react'
 import { build, starters } from './pages.ts'
 import type { Ref } from './pages.ts'
 import { equationRef, readGuide } from './bring.ts'
 import type { Found } from './bring.ts'
-import { date, doneMoves, dueText, isDue, lineOf, pack, paid } from './book.ts'
-import type { Book, Loan } from './book.ts'
-import { Dialog } from './Bits.tsx'
+import { date, doneMoves, dueText, isDue, lineOf, pack, paid, standing } from './book.ts'
+import type { Book, Guide, Loan } from './book.ts'
+import { Dialog, written } from './Bits.tsx'
 
 /** Everything borrowed, on one library card. Only things that happened are on it. */
 /** x^2 as it looks on paper. Only a minus that stands in a sum is changed, so words such as x-axis stay. */
-const written = (t: string) => t.replace(/\^(\d)(?!\d)/g, (_, d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).replace(/(^|[\s(=])-(?=[\s\d(x])/g, '$1−')
 
 export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: Loan) => void; open: (id: string) => void; close: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -73,17 +73,7 @@ async function fileText(file: File) {
   const doc = await pdf.getDocument({ data: await file.arrayBuffer() }).promise
   let text = ''
   for (let n = 1; n <= Math.min(doc.numPages, 20); n++) {
-    let y: number | null = null
-    for (const item of (await (await doc.getPage(n)).getTextContent()).items) {
-      if (!('str' in item)) continue
-      // Items on one printed line share a baseline. A small shift is a power or an index.
-      const at = item.transform[5]
-      const tall = Math.abs(item.transform[3]) || 10
-      if (y !== null && Math.abs(at - y) > tall * 0.7) text += '\n'
-      else if (y !== null && at - y > tall * 0.15 && /^\d$/.test(item.str.trim())) text += '^'
-      text += item.str
-      y = Math.abs(at - (y ?? at)) > tall * 0.7 || y === null ? at : y
-    }
+    text += printed((await (await doc.getPage(n)).getTextContent()).items.filter((x) => 'str' in x))
     text += '\n'
   }
   return text
@@ -92,9 +82,17 @@ async function fileText(file: File) {
 /** Where a built-in problem stands in the list. */
 const shelf = (r: Ref) => { const s = build(r).subject; return s === 'Trigonometry' ? 'Geometry' : /Word|Fractions/.test(s) ? 'Numbers' : s }
 
-export function Bring({ close, take }: { close: () => void; take: (ref: Ref, built?: boolean) => void }) {
-  const [text, setText] = useState('')
-  const [name, setName] = useState('')
+const stands = { new: '', started: 'Started', 'on loan': 'On loan', finished: '✓ Finished' }
+
+export function Bring({ book, keep, close, take }: { book: Book; keep: (guide?: Guide) => void; close: () => void; take: (ref: Ref, built?: boolean) => void }) {
+  const [text, setText] = useState(book.guide?.text ?? '')
+  const [name, setName] = useState(book.guide?.name ?? '')
+  // The worksheet stays on this device, so the next question does not have to be pasted again.
+  const change = (next: string, from = name) => {
+    setText(next)
+    keep(next.trim() ? { name: from, text: next.slice(0, 40_000) } : undefined)
+    if (!next.trim()) setName('')
+  }
   const [error, setError] = useState('')
   const one = text.trim() && !text.trim().includes('\n') ? equationRef(text) : null
   const found: Found[] = one?.ref ? [{ text: text.trim(), ref: one.ref }] : readGuide(text)
@@ -104,24 +102,25 @@ export function Bring({ close, take }: { close: () => void; take: (ref: Ref, bui
     if (!file) return
     setError('')
     setName(file.name)
-    fileText(file).then((t) => (t.trim() ? setText(t) : setError('This file has no text in it. If it is a scan, type one of its problems instead.'))).catch(() => setError('I could not open this file. PDF and plain text files work.'))
+    fileText(file).then((t) => (t.trim() ? change(t, file.name) : setError('This file has no text in it. If it is a scan, type one of its problems instead.'))).catch(() => setError('I could not open this file. PDF and plain text files work.'))
   }
   return (
     <Dialog title="Start a new page" close={close}>
       <div className="bring">
         <section onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); load(e.dataTransfer.files[0]) }}>
           <h3>Bring your own homework</h3>
-          <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} aria-label="Type or paste problems" placeholder={'4(x + 3) = 2x + 20\nA ball is kicked at 18 m/s at 50°. How long is it in the air?'} />
+          <textarea rows={5} value={text} onChange={(e) => change(e.target.value)} aria-label="Type or paste problems" placeholder={'4(x + 3) = 2x + 20\nA ball is kicked at 18 m/s at 50°. How long is it in the air?'} />
           <label className="file">
             <input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/*" onChange={(e) => load(e.target.files?.[0])} />
             {name || 'Open a study guide (PDF or text)'}
           </label>
+          {text.trim() ? <button className="link clear" onClick={() => change('')}>Clear this worksheet</button> : null}
           <p className="fine">Files are read in this browser and never uploaded.</p>
           {!text.trim() && <p className="reads"><b>It can check</b> equations, inequalities, pairs of equations, lines, quadratics, expanding, factoring, fractions, sale prices, triangles, areas, volumes, speed, density, force, voltage, launches, slopes and tangents. Anything else is listed with the reason.</p>}
           {error && <p className="note bad">{error}</p>}
           {text.trim() && !found.length && <p className="note bad">I found no problem in this that I can check. Try one equation with an x in it.</p>}
           {good.length > 0 && <h4>{good.length} {good.length === 1 ? 'problem' : 'problems'} I can check</h4>}
-          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{written(f.text)}{/^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
+          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{written(f.text)}{/^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span><small className={standing(book, f.ref!) === 'on loan' ? 'owing' : undefined}>{stands[standing(book, f.ref!)] || build(f.ref!).subject}</small></button></li>)}</ul>
           {bad.length > 0 && <details open><summary>{bad.length} I cannot check</summary><ul className="refused">{bad.map((f) => <li key={f.text}><span>{written(f.text)}</span><small>{f.why}</small></li>)}</ul></details>}
         </section>
         <section>

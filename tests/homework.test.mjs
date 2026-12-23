@@ -2,6 +2,7 @@ import { story } from '../src/stories.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readAnswer, readGuide } from '../src/bring.ts'
+import { printed } from '../src/rows.ts'
 import { answer, bareAnswer, judgeLine } from '../src/check.ts'
 import { build, fresh, starters } from '../src/pages.ts'
 
@@ -253,4 +254,42 @@ test('a percent shorthand says how it was read', () => {
   const page = build(starters.find((r) => r.family === 'percent'))
   for (const line of ['48 = 80%', '80% = 48', '80% = $48']) assert.match(judgeLine(page, line).note, /80% of the price before is \$48/)
   assert.equal(judgeLine(page, '0.8p = 48').note, '')
+})
+
+// Real worksheets: the instruction stands above the questions, and a PDF breaks sentences in the middle.
+const sheets = {
+  'Factor each expression.\n1) x^2 + 5x + 6\n2) x^2 - 9': ['(x + 3)(x + 2)', '(x + 3)(x − 3)'],
+  'Find the derivative.\n1) f(x) = 3x^2 + 2x\n2) y = 4x^3 - x': ['y′ = 6x + 2', 'y′ = 12x² − 1'],
+  'Find the slope of the line through each pair of points.\n1) (1,2) and (3,8)\n2) (0,1), (4,9)': ['m = 3', 'm = 2'],
+  'Find the area of each triangle.\n1) base 10 cm, height 6 cm\n2) b = 8 cm, h = 5 cm': ['30 cm²', '20 cm²'],
+  'Solve each system.\n1) x + y = 5, x - y = 1\n2) 2x + y = 7 and x - y = 2': ['x = 3, y = 2', 'x = 3, y = 1'],
+  'What is 20% of each number?\n1) 50\n2) 80': ['10', '16'],
+  'A car travels 150 km in 2.5\nhours. Find its average\nspeed.': ['60 km/h'],
+  'A rectangle has a length of 8 cm and a width of 5 cm.\na) Find its area.\nb) Find its perimeter.': ['40 cm²', '26 cm'],
+  'a) 3x+5=20 b) 2x-7=9 c) x^2-5x+6=0': ['x = 5', 'x = 8', 'x = 2 or x = 3'],
+  '1. 3x+5=20 2. 2x-7=9': ['x = 5', 'x = 8'],
+  'Solve for x: 3x+5=20, 2x-7=9': ['x = 5', 'x = 8'],
+  'Q1. Solve x^2 - 7x + 12 = 0\nQ2. Solve 5x - 3 = 2x + 9': ['x = 3 or x = 4', 'x = 4'],
+  '1. $3x+5=20$\n2. $\\frac{2x+1}{3} = 5$': ['x = 5', 'x = 7'],
+  'Work out \\frac{3}{4} \\div \\frac{2}{5}': ['15/8'],
+}
+for (const [text, want] of Object.entries(sheets)) test(`worksheet: ${text.split('\n')[0]}`, () => {
+  const found = readGuide(text)
+  assert.deepEqual(found.map((f) => (f.ref ? build(f.ref).answer : f.why)), want)
+})
+test('a question on two lines is one question, and a title ends the instruction above it', () => {
+  const found = readGuide('Factor each expression.\n1. x^2 + 5x + 6\nWord problems\n2. A ladder 5 m long leans against a wall. It makes an angle of 60° with the ground.\nHow high up the wall does the ladder reach?\nShow your work.\n3. A jacket is on sale for $48 after a 20% discount. What was the original price of the\njacket before the sale started?')
+  assert.deepEqual(found.map((f) => (f.ref ? build(f.ref).answer : f.why)), ['(x + 3)(x + 2)', '4.33 m', '$60'])
+})
+test('a printed page with two columns and powers is read in order', () => {
+  // Taken from a real worksheet printed to PDF: text, left edge, baseline, size, width.
+  const items = [['5. x', 25.5, 418.2, 10.5, 15.7], ['2', 41.2, 421.9, 6.7, 3.4], [' ', 44.6, 421.9, 6.7, 2.6], ['+ 5x + 6', 47.2, 417.7, 10.5, 35.5], [' ', 82.7, 417.7, 10.5, 128], ['6. x', 210.7, 424.2, 10.5, 15.8], ['2', 226.5, 427.9, 6.7, 3.4], [' ', 229.9, 427.9, 6.7, 2.6], ['− 9', 232.5, 423.7, 10.5, 15]]
+  assert.equal(printed(items.map(([str, x, y, size, width]) => ({ str, width, transform: [size, 0, 0, size, x, y] }))), '5. x^2 + 5x + 6\n6. x^2 − 9')
+  const stacked = [['1.', 25.5, 558.4, 10.5, 7.9], [' ', 33.4, 558.4, 10.5, 2.6], ['𝑥', 37.1, 561.4, 7.4, 3.6], ['3', 36.7, 554.7, 7.4, 3.8], [' ', 40.5, 554.7, 7.4, 2], ['+ 2 = 5', 43.6, 558.4, 10.5, 34]]
+  assert.equal(printed(stacked.map(([str, x, y, size, width]) => ({ str, width, transform: [size, 0, 0, size, x, y] }))), '1. x/3 + 2 = 5')
+})
+test('a numbered question that cannot be read is never dropped in silence', () => {
+  const found = readGuide('Convert each fraction to a decimal.\n1) 3/4\n2) 2/5')
+  assert.equal(found.length, 2)
+  assert.ok(found.every((f) => !f.ref && f.why))
 })

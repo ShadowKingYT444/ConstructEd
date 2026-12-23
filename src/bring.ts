@@ -1,4 +1,5 @@
 // Turns other people's text into pages: a study guide becomes problems, a pasted answer becomes borrowed lines.
+import { mark as bullet, over, questions } from './rows.ts'
 import { isName, isPlain, mentions, poly, readLine } from './math.ts'
 import { judgeLine } from './check.ts'
 import type { Mark } from './check.ts'
@@ -17,12 +18,12 @@ export function plain(text: string) {
     .replace(/([\^_])\s*\{\s*([\w+-]+)\s*\}/g, (_, sign, inner) => (sign === '^' && inner.length > 1 ? `^(${inner})` : sign + inner))
     .replace(/\\pi\b/g, 'π')
     .replace(/\\pm\b/g, '±')
-    .replace(/\\div\b/g, '/')
+    .replace(/\\div\b/g, '÷')
     .replace(/\\leq?\b/g, '≤')
     .replace(/\\geq?\b/g, '≥')
     .replace(/\\degree\b/g, '°')
     .replace(/\\([%$])/g, '$1')
-    .replace(/\\(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)')
+    .replace(/\\(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, top: string, bottom: string, i: number, all: string) => over(top.trim(), bottom.trim(), all.slice(0, i)))
     .replace(/\\sqrt\s*\{([^{}]*)\}/g, 'sqrt($1)')
     .replace(/\\(?:cdot|times)/g, '*')
     .replace(/\\(?:text|mathrm)\s*\{([^{}]*)\}/g, ' $1')
@@ -30,11 +31,12 @@ export function plain(text: string) {
     .replace(/\\theta/g, 'θ')
     .replace(/\^\\circ|\^\{\\circ\}/g, '°')
     .replace(/\\approx/g, '=')
+    // "$3x + 5 = 20$" is maths between two marks. "$48" is money.
+    .replace(/(\$\$?)([^$\n]+)\1/g, (all, _, inner: string) => (/[a-z]{3,}|\d\s+to\b/i.test(inner.replace(/sqrt|sin|cos|tan/g, '')) || !/[-+*/=^<>≤≥÷·]|[a-z]/i.test(inner) ? all : ` ${inner} `))
     .replace(/\\[()[\]]|\\[,;! ]|\\left|\\right|\*\*|`|\$(?!\d)|(?<=\d)\$(?!\d)/g, ' ')
 }
 
 /** "3.", "(b)" or a dash in front of a problem. The minus of −2x and the 0. of 0.5x are not bullets. */
-const bullet = /^\s*(?:\(?\d+[.)](?!\d)\s*|\(?(?:x|ix|iv|v?i{1,3}|v)[.)]\s+|\(?[a-h][.)]\s*|•\s*|#+\s*|[-*]+\s+)/i
 export type Found = { text: string; ref?: Ref; why?: string }
 const n = '(-?\\d+(?:\\.\\d+)?)'
 const find = (text: string, ...patterns: string[]) => {
@@ -152,8 +154,9 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
     const item = text.match(/\b(?:a|an|the) (\w+) (?:costs?|is|sells|now)/i)?.[1] ?? 'item'
     return { ref: { family: 'percent', p: { after: Number(sale[1]), rate: Number(sale[2]), dir: up ? 'up' : 'down', item } } }
   }
-  const ladder = find(text, `${n} ?(?:m|ft|foot|feet|metre|meter)[^.]*ladder[^.]*?${n} ?(?:°|deg)`, `ladder[^.]*?${n} ?(?:m|ft|foot|feet)[^.]*?${n} ?(?:°|deg)`)
-  if (ladder) return { ref: { family: 'ladder', p: { length: ladder[0], angle: ladder[1], want: /far|foot of|base/i.test(text) ? 'foot' : 'top' } } }
+  // The length and the angle may be in two sentences. "How far up the wall" is a height, "how far from the wall" is not.
+  const ladder = find(text, `${n} ?(?:m|ft|foot|feet|metre|meter)s?\\b(?:(?!\\d).)*ladder(?:(?!\\d).)*?${n} ?(?:°|deg)`, `ladder(?:(?!\\d).)*?${n} ?(?:m|ft|foot|feet|metre|meter)s?\\b(?:(?!\\d).)*?${n} ?(?:°|deg)`)
+  if (ladder) return { ref: { family: 'ladder', p: { length: ladder[0], angle: ladder[1], want: /how (?:high|far up)|up the (?:wall|building|side)|height|tall/i.test(text) ? 'top' : /far|foot of|base|bottom|distance/i.test(text) ? 'foot' : 'top' } } }
   // A ladder, a wall and two lengths make a right triangle, with the ladder as its longest side.
   const two = /ladder/i.test(text) && !/°|degree/i.test(text) ? (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number) : []
   if (two.length === 2) {
@@ -211,25 +214,28 @@ function equationIn(text: string) {
 /** Every line of a study guide, with the page it became or the reason it did not. */
 export function readGuide(text: string): Found[] {
   const out: Found[] = []
-  const rows = plain(text).split(/\n+|(?<=[.?!])\s+(?=\(?\d+[.)]\s)/)
+  const rows = questions(plain(text))
   // Two equations in x and y written under each other are one problem.
-  const pair = (t = '') => /=/.test(t) && /(?<![a-z])x(?![a-z])/i.test(t) && /(?<![a-z])y(?![a-z])/i.test(t) && !/tangent|curve|f\(/i.test(t) && !/\band\b|;/.test(t)
-  const numbered = (t: string) => /^\s*(?:\(?\d+[.)]|[-•*])\s/.test(t)
+  const pair = (t = '') => /=/.test(t) && /(?<![a-z])x(?![a-z])/i.test(t) && /(?<![a-z])y(?![a-z])/i.test(t) && !/tangent|curve|f\(|differentiate/i.test(t) && !/\band\b|;/.test(t)
   for (let i = 0; i + 1 < rows.length; i++) {
-    if (!pair(rows[i]) || !pair(rows[i + 1]) || /slope|intercept|graph/i.test(rows[i] + rows[i + 1])) continue
+    const [a, b] = [rows[i], rows[i + 1]]
+    if (!pair(a.text) || !pair(b.text) || /slope|intercept|graph/i.test(a.text + b.text)) continue
     // "Solve the system:" above two numbered equations keeps them together. Without it they are two questions.
-    const heading = i > 0 && !/=/.test(rows[i - 1]) && /system|simultaneous|(?:both|these|the|pair of|two) equations/i.test(rows[i - 1])
-    if (numbered(rows[i]) && numbered(rows[i + 1]) && !heading) continue
-    const both = [rows[i], rows[i + 1]].map((t) => t.replace(/^\s*(?:\(?\d+[.)]|[-•*])\s+/, '').trim())
-    if (!numbered(rows[i])) both[0] = rows[i].trim()
-    rows.splice(heading ? i - 1 : i, heading ? 3 : 2, both.join(' and '))
+    const heading = i > 0 && !/=/.test(rows[i - 1].text) && /system|simultaneous|(?:both|these|the|pair of|two) equations/i.test(rows[i - 1].text)
+    if (a.by && b.by && !heading) continue
+    rows.splice(heading ? i - 1 : i, heading ? 3 : 2, { text: `${a.text} and ${b.text}`, by: a.by })
   }
-  for (const chunk of rows) {
-    const line = chunk.replace(bullet, '').replace(/\s+/g, ' ').trim()
-    if (line.length < 5) continue
+  for (const { text: chunk, by } of rows) {
+    // A numbered question that cannot be read is listed with a reason, never dropped.
+    const item = by === 'number' || by === 'letter'
+    const line = chunk.replace(/\s+/g, ' ').trim()
+    if (line.length < 5) {
+      if (item && /\d/.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
+      continue
+    }
     if (!/\d/.test(line) && !/^(?:differentiate|factor|expand|simplify|solve)\b/i.test(line)) {
       // A question without a number is left out, and the student is told so.
-      if (/\?$/.test(line) || numbered(chunk) || /^(?:find|describe|explain|prove|show|calculate|draw|write|state|list|define|compare|discuss|evaluate|integrate)\b/i.test(line))
+      if (/\?$/.test(line) || item || /^(?:find|describe|explain|prove|show|calculate|draw|write|state|list|define|compare|discuss|evaluate|integrate)\b/i.test(line))
         out.push({ text: line, why: /\b(?:sin|cos|tan|ln|log)\b|e\^/i.test(line) ? 'I can check powers of x so far, not sin, cos, logs or e.' : 'There are no numbers in this, and I only check maths.' })
       continue
     }
@@ -237,6 +243,10 @@ export function readGuide(text: string): Found[] {
     const only = /=/.test(line.replace(/[<>]=|=[<>]/g, '')) && line.match(/(?:-?\d+(?:\.\d+)? ?(?:[<>]=?|[≤≥]) ?)?(?<![a-z])[a-z] ?(?:[<>]=?|[≤≥≠∈]|!=) ?-?[\d.π]+[^,;.]*/i)?.[0]
     if (only) {
       out.push({ text: line, why: `This one also says ${only.trim()}. I cannot keep to that yet, so I will not guess.` })
+      continue
+    }
+    if (/\b(?:slope|gradient|intercept)\b/i.test(line) && /\by\s*=/.test(line) && !/\(\s*-?\d|\bat\s+x\b|tangent|curve|\^|²/i.test(line)) {
+      out.push({ text: line, why: 'I can work out a slope from two points so far, not read it off an equation.' })
       continue
     }
     // "If 3x + 5 = 20, what is 6x?" wants one step more than x.
@@ -252,7 +262,7 @@ export function readGuide(text: string): Found[] {
     }
     const eq = line.replace(/^(solve|find [a-z]|solve for [a-z]|factor and solve)( for [a-z])?( if| when)?\s*[:.]?\s*/i, '').replace(/[.?]$/, '')
     if (!/[=<>≤≥]/.test(eq)) {
-      if (/[?]|find|solve|calculate|factor|simplif|expand|differentiat|deriv|evaluat|graph|sketch|draw|plot|prove|show that|convert|multiply|divide|subtract|\badd\b|round|estimate|integra|express|determine|work out|write|increase|decrease|explain|describe|identify|compare|classify|\border\b/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
+      if (item || /[?]|find|solve|calculate|factor|simplif|expand|differentiat|deriv|evaluat|graph|sketch|draw|plot|prove|show that|convert|multiply|divide|subtract|\badd\b|round|estimate|integra|express|determine|work out|write|increase|decrease|explain|describe|identify|compare|classify|\border\b/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
       continue
     }
     const whole = equationRef(eq)

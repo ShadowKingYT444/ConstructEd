@@ -324,3 +324,27 @@ test('substitution after a borrowed elimination step stands on its own', async (
   await expect(page.getByText('2 of 3 steps still stand')).toBeVisible()
   await expect(page.locator('.line.falls')).toHaveCount(0)
 })
+
+test('a worksheet stays, so the next question is one press away', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  const box = page.getByLabel('Type or paste problems')
+  await box.fill('Solve each equation.\n1) 3x + 5 = 20\n2) 2x - 7 = 9\nFactor each expression.\n3) x^2 + 5x + 6\n4) Describe the water cycle.')
+  await expect(page.getByText('3 problems I can check')).toBeVisible()
+  await expect(page.getByText('1 I cannot check')).toBeVisible()
+  await page.getByRole('button', { name: /3x \+ 5 = 20/ }).click()
+  const line = page.getByLabel('Write a line of working')
+  for (const text of ['3x = 15', 'x = 5']) {
+    await line.fill(text)
+    await page.keyboard.press('Enter')
+  }
+  await expect(page.getByText('1 of 3 opened. Next: 2x − 7 = 9')).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Next on your worksheet' }).click()
+  await expect(page.getByText('Solve 2x − 7 = 9')).toBeVisible()
+  // The list says where every question stands, and opens the same page again.
+  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await expect(page.getByRole('button', { name: /3x \+ 5 = 20/ })).toContainText('Finished')
+  await page.getByRole('button', { name: /3x \+ 5 = 20/ }).click()
+  await expect(page.locator('.line .ink').first()).toContainText(/3x\s*=\s*15/)
+})

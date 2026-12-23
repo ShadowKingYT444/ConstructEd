@@ -10,7 +10,7 @@ import type { Book, Entry, From, Loan, Sheet } from './book.ts'
 import { Figure, plot, tutorStroke } from './Figure.tsx'
 import type { Mark } from './Figure.tsx'
 import { Ink } from './Ink.tsx'
-import { Dialog, Keys } from './Bits.tsx'
+import { Dialog, Keys, written } from './Bits.tsx'
 
 export type Edit = (change: (book: Book) => Book) => void
 const who = { you: 'you', tutor: 'borrowed', paste: 'pasted', helper: 'helper' }
@@ -27,7 +27,7 @@ function Slip({ loan }: { loan: Loan }) {
   )
 }
 
-export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone?: (loan: Loan) => void; newPage: () => void; example?: () => void; readOnly?: boolean }) {
+export function SheetView({ book, sheet, edit, alone, newPage, after, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone?: (loan: Loan) => void; newPage: () => void; after?: { text: string; count: string; go: () => void }; example?: () => void; readOnly?: boolean }) {
   const page = useMemo(() => build(sheet.ref), [sheet.ref])
   const [draft, setDraft] = useState('')
   const [note, setNote] = useState<{ bad?: boolean; text: string } | null>(null)
@@ -373,7 +373,13 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
             ))}
           </ul>
         )}
-        {!next && !owed.length && !readOnly && <button className="solid big" onClick={newPage}>Start a new page</button>}
+        {!next && !owed.length && !readOnly && after && (
+          <>
+            <button className="solid big" onClick={after.go}>Next on your worksheet</button>
+            <p className="fine upcoming">{after.count}. Next: {written(after.text)}</p>
+          </>
+        )}
+        {!next && !owed.length && !readOnly && !after && <button className="solid big" onClick={newPage}>Start a new page</button>}
         {lifted && <button className="quiet" onClick={() => update((s) => ({ ...s, lifted: false }))}>Put the ink back</button>}
         {sheet.entries.length > 1 && !lifted && upTo !== -1 && <button className="quiet" onClick={() => setUpTo(upTo === null || upTo >= sheet.entries.length ? 0 : null)}>{upTo !== null && upTo < sheet.entries.length ? 'Stop the replay' : 'Replay this page'}</button>}
       </aside>

@@ -24,7 +24,9 @@ export type Level = 'idea' | 'ink'
 export type Try = { t: number; ref: Ref; ok: boolean; text: string; pts?: Pt[]; note: string }
 export type Loan = { id: string; sheet: string; ref: Ref; move: string; level: Level; from: From; t: number; tries: Try[]; kept: number; due: number; whole?: boolean }
 export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean }
-export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[] }
+/** The worksheet the student pasted or opened. It stays, so the next question is one press away. */
+export type Guide = { name: string; text: string }
+export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guide?: Guide }
 
 export const day = 86_400_000
 /** Days until a step is checked again, after 1, 2, 3 and more successes in a row. */
@@ -51,6 +53,17 @@ export const support = (entries: Entry[]): Entry[] =>
     ? entries.map((e) => (e.waits ? { ...e, status: 'ok' as const, move: e.waits, waits: undefined, note: '' } : e))
     : entries
 export const doneMoves = (s: Sheet) => [...new Set(s.entries.flatMap((e) => (e.status === 'ok' && e.move ? [e.move, ...(e.also ?? [])] : [])))]
+
+/** Two problems are the same when their numbers are. */
+export const alike = (a: Ref, b: Ref) => [a, b].map((r) => JSON.stringify([r.family, Object.entries(r.p).sort()]).replace(/\s/g, '')).every((t, _, all) => t === all[0])
+
+/** Where a question of the worksheet stands. */
+export function standing(b: Book, ref: Ref): 'new' | 'started' | 'on loan' | 'finished' {
+  const s = b.sheets.find((x) => alike(x.ref, ref))
+  if (!s || !(s.entries.length || loansOn(b, s).length)) return 'new'
+  if (loansOn(b, s).some((l) => !paid(l))) return 'on loan'
+  return nextMove(s) ? 'started' : 'finished'
+}
 
 /** The next step is the first one after the furthest step on the page. Steps done in the head are skipped. */
 export function nextMove(s: Sheet) {

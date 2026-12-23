@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/libre-franklin'
 import '@fontsource-variable/besley'
@@ -6,14 +6,14 @@ import '@fontsource/mynerve/400.css'
 import '@fontsource-variable/caveat'
 import './style.css'
 import { build, fresh, starters } from './pages.ts'
-import { exampleBook, isDue, load, loansOn, newSheet, paid, save, unpack } from './book.ts'
+import { alike, exampleBook, isDue, load, loansOn, newSheet, paid, save, standing, unpack } from './book.ts'
+import { readGuide } from './bring.ts'
 import type { Book, Loan } from './book.ts'
 import type { Ref } from './pages.ts'
 import { SheetView } from './Sheet.tsx'
 import { Alone } from './Alone.tsx'
 import { Bring, LoanCard } from './Card.tsx'
 
-const alike = (a: Ref, b: Ref) => [a, b].map((r) => JSON.stringify([r.family, Object.entries(r.p).sort()]).replace(/\s/g, '')).every((t, _, all) => t === all[0])
 const shared = location.hash.startsWith('#page=') ? unpack(location.hash.slice(6)) : null
 
 function App() {
@@ -47,6 +47,28 @@ function App() {
     setBook((b) => ({ ...b, open: id }))
     setView('page')
   }
+  const take = (ref: Ref, built?: boolean) => {
+    setBring(false)
+    // The same problem on a clean page would let borrowed ink be copied in blue.
+    const owed = book.sheets.find((x) => alike(x.ref, ref) && loansOn(book, x).some((l) => !paid(l)))
+    if (owed) {
+      setAgain(owed.id)
+      return show(owed.id)
+    }
+    // A question of the student's own homework opens again as it was left.
+    const mine = !built && book.sheets.find((x) => alike(x.ref, ref) && x.entries.length)
+    if (mine) return show(mine.id)
+    // One of the built-in problems comes with new numbers the second time.
+    const had = book.sheets.some((x) => alike(x.ref, ref) && (x.entries.length || loansOn(book, x).length))
+    const s = newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref)
+    // An untouched page is replaced, so the list only holds pages with work on them.
+    setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
+    setView('page')
+  }
+  // What is left of the worksheet, in its own order.
+  const asked = useMemo(() => (book.guide ? readGuide(book.guide.text).filter((f) => f.ref) : []), [book.guide])
+  const left = asked.filter((f) => standing(book, f.ref!) === 'new')
+  const after = asked.length > 1 && left[0] ? { text: left[0].text, count: `${asked.length - left.length} of ${asked.length} opened`, go: () => take(left[0].ref!) } : undefined
   // The Back button closes whatever is open on top of the page, instead of leaving the app.
   const away = !!loan || view === 'card' || bring || !!demo
   useEffect(() => {
@@ -118,26 +140,14 @@ function App() {
       ) : view === 'card' ? (
         <LoanCard book={book} alone={alone} open={show} close={() => setView('page')} />
       ) : (
-        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => setBring(true)} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
+        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => setBring(true)} after={after} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
       )}
       {bring && (
         <Bring
           close={() => setBring(false)}
-          take={(ref, built) => {
-            setBring(false)
-            // The same problem on a clean page would let borrowed ink be copied in blue.
-            const owed = book.sheets.find((x) => alike(x.ref, ref) && loansOn(book, x).some((l) => !paid(l)))
-            if (owed) {
-              setAgain(owed.id)
-              return show(owed.id)
-            }
-            // One of the built-in problems comes with new numbers the second time.
-            const had = book.sheets.some((x) => alike(x.ref, ref) && (x.entries.length || loansOn(book, x).length))
-            const s = newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref)
-            // An untouched page is replaced, so the list only holds pages with work on them.
-            setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
-            setView('page')
-          }}
+          book={book}
+          keep={(guide) => setBook((b) => ({ ...b, guide }))}
+          take={take}
         />
       )}
     </>
