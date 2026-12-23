@@ -206,6 +206,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .how .you-text { font: 400 20px/1.1 var(--hand-you); color: var(--you); }
 .how .lent-text { font: 700 24px/1 var(--hand-lent); }
 .tally { font-size: 16px; margin-bottom: 16px; text-wrap: pretty; }
+.rail .key { margin: 0 0 16px; line-height: 1.45; }
 .rail .big, .rail .quiet { width: 100%; }
 .rail .quiet { margin-top: 10px; }
 .owed li + li { margin-top: 8px; }

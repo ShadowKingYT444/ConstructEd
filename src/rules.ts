@@ -1,5 +1,6 @@
 // Finds the problems of the newer pages in homework text: expressions, fractions, and rules with numbers in them.
 import { readLine } from './math.ts'
+import { unitsIn } from './units.ts'
 import { gcd, xNames } from './pages.ts'
 import { rules } from './formula.ts'
 import { collect, pieces, splits } from './whole.ts'
@@ -43,6 +44,8 @@ export function expressionRef(text: string): Read {
     return { ref: { family: 'fraction', p: { a, b, op, c, d } } }
   }
   if (/tangent|=\s*0|between|through/i.test(t)) return null
+  if (/integra|∫|antiderivative/i.test(t)) return { why: 'I cannot check integrals yet.' }
+  if (/\blimit|\blim\b/i.test(t)) return { why: 'I cannot check limits yet.' }
   if (/^(?:evaluate|substitute)\b/i.test(t)) return { why: 'I check problems with something to work out for x. This one only puts a number in.' }
   const given = t.match(/^(?:if |given |given that |let )?(?:f\(x\)|y) ?= ?(.+?)[,;.]? (?:and |then )?(?:find|what is|work out|calculate) (?:the value of )?(?:f'|y'|dy\/dx)(?: ?\((?:x|(-?\d+))\))?(?: (?:at|when) x ?= ?(-?\d+))?$/i)
   if (given) return expressionRef(`differentiate ${given[1]}${given[2] ?? given[3] ? ` at x = ${given[2] ?? given[3]}` : ''}`)
@@ -63,7 +66,7 @@ export function expressionRef(text: string): Read {
     if (got.v) return { why: 'I can differentiate with respect to x so far.' }
     return { ref: { family: 'derive', p: { e: got.e!, ...(x === undefined ? {} : { x: Number(x) }) } } }
   }
-  const ex = t.match(/^(?:expand(?: and simplify)?|multiply out|distribute|simplify|collect (?:the )?like terms(?: in)?)\s*:?\s*([^=]+)$/i)
+  const ex = t.match(/^(?:expand(?: and simplify)?|multiply(?: out| the (?:binomials|polynomials|brackets))?|find the product(?: of)?|use foil(?: to (?:multiply|expand))?|distribute|simplify|(?:collect|combine) (?:the )?like terms(?: in)?)\s*:?\s*([^=]+)$/i)
   if (ex) {
     const got = oneLetter(ex[1])
     if (!got.terms) return { why: got.why }
@@ -97,33 +100,41 @@ const units: Record<string, Record<string, string>> = {
 const words: Record<string, string> = { A: 'area', P: 'perimeter', C: 'circumference', V: 'volume', b: 'base|bottom side', h: 'height|altitude|high|tall|deep', l: 'length|long', w: 'width|wide|breadth', r: 'radius|radii', a: 'top side' }
 
 /** Homework that is one rule with numbers in it: an area, a volume, a speed, a force. */
+/** 2 hours 30 minutes is 2.5 hours. 20 minutes is no short decimal, so that one is left alone. */
+export const clock = (text: string) => text.replace(/(\d+) ?h(?:ou)?rs? ?(?:and )?(\d+) ?min(?:ute)?s?/i, (all, h, m) => (Number(m) % 3 ? all : `${Number(h) + Number(m) / 60} hours`))
 export function formulaRef(text: string): Read {
-  const t = text.replace(/²/g, '^2').replace(/³/g, '^3')
+  const t = clock(text).replace(/²/g, '^2').replace(/³/g, '^3').replace(/(\d) ?ml\b/gi, '$1 cm^3')
   const is = (w: RegExp) => w.test(t)
-  const asks = (w: string) => new RegExp(`(?:find|what|calculate|work out|how)[^.?]*\\b(?:${w})\\b|\\b(?:${w})\\b[^.?]*\\?`, 'i').test(t)
+  const asks = (w: string) => new RegExp(`^(?:the )?(?:${w})\\b|(?:find|what|calculate|work out|how)[^.?]*\\b(?:${w})\\b|\\b(?:${w})\\b[^.?]*\\?`, 'i').test(t)
   const right = is(/right[- ](?:angled )?triangle/i) && is(/\blegs?\b/i) && asks('area')
   const off = is(/\$ ?\d/) && is(/\d ?(?:%|percent)/i) && !is(/original|before|was the price|used to/i)
-  const k = is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
+  const newton = is(/\bforce\b|\d ?N\b|newton|accelerat/i) && is(/\d ?kg\b/i)
+  const k = newton ? 'force' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
   if (!k) return null
   const rule = rules[k]
   const all = Object.keys(rule.letters)
   const p: Ref['p'] = { k }
   if (/^(part|off|up)$/.test(k)) {
+    if ((t.match(/%|percent/gi) ?? []).length > 1) return { why: 'I can check one percent and one amount at a time so far.' }
     const rate = read(t.match(new RegExp(`${num} ?(?:%|percent)`, 'i'))?.[1])
     const rest = (t.replace(/\d+(?:\.\d+)? ?(?:%|percent)/gi, '').match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((v) => read(v)!)
     if (rate !== undefined) p.p = rate
-    if (rate === undefined && rest.length === 2) [p.P, p.W] = /of \$? ?\d/i.test(t) ? [rest[1], rest[0]] : [rest[0], rest[1]]
+    // "18 is what percent of 72" and "what percent of 72 is 18": the whole is the number after "of".
+    if (rate === undefined && rest.length === 2) {
+      p.W = read(t.match(new RegExp(`\\bof \\$? ?${num}`, 'i'))?.[1]) ?? rest[1]
+      p.P = p.W === rest[0] ? rest[1] : rest[0]
+    }
     else if (rest.length === 1) p[/of what/i.test(t) ? 'P' : 'W'] = rest[0]
     else return { why: 'I can check one percent and one amount at a time so far.' }
   } else if (units[k]) {
+    const mixed = Object.values(unitsIn(t)).some((u) => u.length > 1)
+    if (mixed && k === 'speed') return { why: 'The units do not match. Change them first, so that everything is in the same unit.' }
     for (const l of all) {
       const hit = t.match(new RegExp(`${num} ?${units[k][l]}(?![a-z])`, /[NVA]/.test(l) || k === 'ohm' ? '' : 'i'))
       if (hit) p[l] = read(hit[1])!
     }
     if (k === 'speed') {
-      const time = /\d ?(min)/i.test(t) ? 'min' : /\d ?s(?:ec|\b)|per second|m ?\/ ?s/i.test(t) ? 's' : 'h'
-      const far = /mile|mph|\bmi\b/i.test(t) ? 'mi' : /km|kilomet|kph/i.test(t) ? 'km' : 'm'
-      if ((time === 'min' && /hour|\/ ?h|mph|kph/i.test(t)) || (/hour|\/ ?h\b|mph|kph|\d ?h\b/i.test(t) && /second|\d ?s\b|\/ ?s\b/i.test(t))) return { why: 'The units do not match. Change them first, so that everything is in the same unit of time.' }
+      const { time: [time = 'h'] = [], length: [far = 'km'] = [] } = unitsIn(t)
       Object.assign(p, far === 'km' ? {} : { du: far }, time === 'h' ? {} : { tu: time })
     }
     if (k === 'density' && /kg/i.test(t)) return { why: 'I can check densities in grams and cm³ so far.' }
@@ -143,6 +154,9 @@ export function formulaRef(text: string): Read {
       const named = Object.values(words).join('|')
       const after = t.search(new RegExp(`\\b(?:${named}|diameter)\\b`, 'i')) < t.search(/\d/)
       const grab = (w: string) => read(t.match(new RegExp(after ? `\\b(?:${w})\\b[^\\d.?]{0,16}${num}` : `${num} ?(?:cm|mm|km|m|ft|feet|foot|in|inch|inches)?(?:\\^[23])?[- ]?(?:${w})\\b`, 'i'))?.[1])
+      // "The area of the triangle is 30 cm²" gives the result and asks for a side.
+      const whole = read(t.match(new RegExp(`\\b(?:${words[all[0]]})\\b(?: of (?:a|an|the|this) [a-z]+)? ?(?:is|=|:|of) ?${num}`, 'i'))?.[1])
+      if (whole !== undefined) p[all[0]] = whole
       for (const l of all) if (p[l] === undefined) { const v = grab(words[l]) ?? (sides && l === 'h' ? read(t.match(new RegExp(`(?:${words.h})[^\\d.?]{0,16}${num}`, 'i'))?.[1]) : undefined); if (v !== undefined) p[l] = v }
       const dia = grab('diameter')
       if (dia !== undefined && all.includes('r')) p.dia = dia

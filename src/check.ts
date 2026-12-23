@@ -11,7 +11,8 @@ export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: 
 
 /** `done` holds the steps already on the page and `seen` its lines, for steps that depend on what came before. */
 export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
-  const mark = judge(page, raw, done, seen)
+  let mark = judge(page, raw, done, seen)
+  if (mark.status === 'no' && page.turned) mark = { ...mark, note: page.turned(raw, mark.note) }
   return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
 }
 
@@ -75,7 +76,7 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   }
   // "A = 60 cm" has the right number and the wrong kind of unit.
   for (const c of claims) {
-    const kind = Object.entries(page.kinds ?? kinds[page.ref.family] ?? {}).find(([n]) => c.some((s) => isName(s, n)))?.[1]
+    const kind = Object.entries(kinds[page.ref.family] ?? {}).find(([n]) => c.some((s) => isName(s, n)))?.[1]
     const given = c.find((s) => s.k === 'unit' && isPlain(s))
     if (kind && given?.k === 'unit' && kindOf(given.s) !== kind) return { status: 'huh', note: `The number fits, but ${/^a/.test(kind) ? 'an' : 'a'} ${kind} is not measured in ${given.s}.` }
   }
@@ -90,7 +91,7 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     const v = value(line.parts[0][0], {})
     // Half a line stays in the box, so the other half can be added.
     if (!Number.isFinite(v)) return { status: 'huh', note: page.half?.(line) ?? 'This is half a line. Add an equals sign and the other side, so there is something to check.' }
-    return { status: 'work', line, note: Number.isFinite(v) ? `Comes to ${show(v)}. Say what it stands for to use it.` : 'Kept as a note. Add an equals sign to have it checked.' }
+    return { status: 'huh', note: `${isPlain(line.parts[0][0]) ? 'A number on its own cannot be checked.' : `That comes to ${show(v)}.`} Say what it stands for, with a letter and an equals sign.` }
   }
   if (!move) {
     // Sums that are right but answer a different question, such as adding the discount back on.

@@ -38,6 +38,8 @@ export const newSheet = (ref: Ref, t = Date.now()): Sheet => ({ id: uid(), ref, 
 export const loansOn = (book: Book, sheet: Sheet) => book.loans.filter((l) => l.sheet === sheet.id)
 export const paid = (l: Loan) => l.kept > 0
 export const isDue = (l: Loan, now = Date.now()) => l.kept > 0 && l.due <= now
+/** Which line of the page took this step, counted as the page shows them. */
+export const lineOf = (s: Sheet, move: string) => s.entries.filter((e) => e.kind === 'line' || e.move).findIndex((e) => e.status === 'ok' && e.move === move) + 1
 export const doneMoves = (s: Sheet) => [...new Set(s.entries.flatMap((e) => (e.status === 'ok' && e.move ? [e.move] : [])))]
 
 /** The next step is the first one after the furthest step on the page. Steps done in the head are skipped. */

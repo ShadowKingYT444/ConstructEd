@@ -4,7 +4,7 @@ import type { Line, Names, Node } from './math.ts'
 import { fixed, gcd, lcm, letter, ratio, spell, xNames } from './pages.ts'
 import type { Move, Page, Ref } from './pages.ts'
 import { bends } from './slips.ts'
-import { addends, collect, collected, factors, isSum, pieces, splits, wholes } from './whole.ts'
+import { isWhole, addends, collect, collected, factors, isSum, pieces, splits, wholes } from './whole.ts'
 import type { Term, Whole } from './whole.ts'
 
 const ups = '⁰¹²³⁴⁵⁶'
@@ -200,6 +200,11 @@ export function factor(p: Ref['p']): Page {
   return spell(page, p.v)
 }
 
+/** 2x(2x² − 3) is a derivative too, with the common part taken out. */
+const taken = (n: Node) => {
+  const f = factors(n).map(bare)
+  return f.length > 1 && f.some(isSum) && f.every((q) => !isSum(q) || collected(q)) && f.filter((q) => q.k === 'num').length < 2
+}
 export function derive(p: Ref['p']): Page {
   const given = String(p.e)
   const f = collect(pieces(readLine(given, xNames).parts[0][0])!)
@@ -230,7 +235,7 @@ export function derive(p: Ref['p']): Page {
     ink: `y' = ${write(d)}`,
     why: 'Each term is differentiated on its own. A plain number is flat, so it leaves nothing.',
     needs: moves.map((m) => m.id),
-    match: (l) => wholes(l, page).some((n) => collected(n)),
+    match: (l) => wholes(l, page).some((n) => collected(n) || taken(n)),
   })
   if (x0 !== null)
     moves.push({
@@ -251,7 +256,9 @@ export function derive(p: Ref['p']): Page {
       given,
       noun: 'the slope of the curve',
       part: (line, done) => {
+        if (line.parts.some((s) => s.some((n) => isName(n, 'y')) && s.some((n) => !isName(n, 'y') && isWhole(n, page)))) return { status: 'huh', note: 'The right side fits the slope, but y is the curve itself. Start the line with y′.' }
         const [q] = line.parts
+        if (x0 !== null && line.parts.length === 1 && q.length === 1 && !isPlain(q[0]) && !mentions(q, 'x') && same(value(q[0], {}), of(d, x0))) return { status: 'huh', note: `That fits the slope at x = ${pretty(String(x0))}. Start the line with m =.` }
         if (line.parts.length > 1 || mentions(q, 'D') || mentions(q, 'y') || mentions(q, 'm')) return
         if (x0 !== null && q.length === 1 && isPlain(q[0]) && same(value(q[0], {}), of(d, x0)) && done.includes('derive')) return { status: 'ok', move: 'value', note: '' }
         const one = f.find((t) => t[1] && like(q[q.length - 1], [[t[0] * t[1], t[1] - 1]]))
@@ -384,6 +391,8 @@ export function fraction(p: Ref['p']): Page {
     names: [],
     keys: ['(', ')'],
     ref: { family: 'fraction', p },
+    // 15/20 / 8/20 is one fraction over another, and not three divisions in a row.
+    read: (raw) => raw.replace(/(\d+ ?\/ ?\d+)\s+\/\s+(\d+ ?\/ ?\d+)/, '($1)/($2)'),
     title: adds ? (op === '+' ? 'Add fractions' : 'Subtract fractions') : op === '*' ? 'Multiply fractions' : 'Divide fractions',
     subject: 'Fractions',
     prompt: `Work out ${a}/${b} ${signs[op]} ${c}/${d}.`,

@@ -2,8 +2,9 @@
 // the figure, the tutor's lines, the checks and the usual slips are all worked out from its row.
 import { has, letter, only, reaches, uses } from './pages.ts'
 import type { Move, Page, Pt, Ref } from './pages.ts'
-import { bare, isName, isPlain, readLine, same, show, value } from './math.ts'
+import { bare, isName, isPlain, readLine, same, show, Unreadable, value } from './math.ts'
 import type { Env, Names, Node } from './math.ts'
+import { kindName, unitOf, unitText } from './units.ts'
 
 type Rule = {
   title: string
@@ -48,6 +49,14 @@ export function solve(k: string, want: string, v: Env): number {
   const names: Names = [[/^π/, 'pi'], ...all.map((l): Names[0] => [new RegExp(`^${l}`), l])]
   return value(readLine(want === all[0] ? rules[k].rule : rules[k].back[want], names).parts[0][0], { ...v, pi: Math.PI })
 }
+/** Other names people use for the letter a rule starts with. */
+const also: Record<string, RegExp> = { speed: /^(speed|s)/i, density: /^(ρ|rho)/i, off: /^(new price|price|cost)/i, up: /^(new price|price|cost)/i }
+/** 25π and 5/π are finished answers, and exact ones. */
+const exact = (n: Node): boolean => {
+  const m = bare(n)
+  const [num, pi] = [(q: Node) => bare(q).k === 'num', (q: Node) => isName(bare(q), 'pi')]
+  return pi(m) || (m.k === 'bin' && ((m.op === '*' && ((num(m.a) && pi(m.b)) || (pi(m.a) && num(m.b)))) || (m.op === '/' && num(m.a) && pi(m.b))))
+}
 const near = (v: number) => show(v, 4).replace('−', '-')
 
 export function formula(p: Ref['p']): Page {
@@ -78,7 +87,7 @@ export function formula(p: Ref['p']): Page {
   const mine = [...known.map((l) => v[l]), ...(v.r === undefined ? [] : [v.r ** 2, v.dia])]
   const moves: Move[] = []
   if (p.dia !== undefined)
-    moves.push({ id: 'half', name: 'Get the radius', ask: 'The rule uses the radius. Write it, starting r =', nudge: 'The problem gives the distance all the way across. Is that what the rule needs?', idea: 'The radius is half of the diameter.', ink: `r = ${near(v.r)}`, why: 'The diameter goes all the way across, and the radius stops at the middle.', needs: [], match: (l) => !has(l, want) && (reaches(l, 'r') || l.parts.some((q) => q.length > 1 && q.every((n) => same(value(n, {}), v.r)))) })
+    moves.push({ id: 'half', name: 'Get the radius', ask: 'The rule uses the radius. Write it, starting r =', nudge: 'The problem gives the distance all the way across. Is that what the rule needs?', idea: 'The radius is half of the diameter.', ink: `r = ${near(v.r)}`, why: 'The diameter goes all the way across, and the radius stops at the middle.', needs: [], match: (l) => !has(l, want) && (reaches(l, 'r') || l.parts.some((q) => q.some((n) => isName(n, 'r')) && q.some((n) => same(value(n, {}), v.r))) || l.parts.some((q) => q.length > 1 && q.every((n) => same(value(n, {}), v.r)))) })
   moves.push({
     id: 'put',
     name: 'Put the numbers into the rule',
@@ -111,24 +120,63 @@ export function formula(p: Ref['p']): Page {
     ink: `${want} = ${answer.replace('−', '-')}`,
     why: ends ? 'Two decimals are close enough here.' : `Check the size: does ${size(want)} fit the problem?`,
     needs: [moves[moves.length - 1].id],
-    match: (l) => (reaches(l, want) && !l.parts.every((q) => q.filter(isPlain).every(raw))) || only(l, v[want]),
+    match: (l) => (reaches(l, want) && !l.parts.every((q) => q.filter(isPlain).every(raw))) || only(l, v[want]) || l.parts.some((q) => q.some((n) => isName(n, want)) && q.some(exact)),
   })
   const clash = (l: string) => all.some((o) => o !== l && o.toLowerCase() === l.toLowerCase())
-  const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l))))]
+  const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...(also[k] ? [[also[k], out] as Names[0]] : []), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l)))), ...(all.includes('x') ? [] : [[/^x/i, want] as Names[0]])]
+  const at = Object.fromEntries(all.map((l) => [l, unitOf(unit(l))]))
+  /** The line with every number turned into the units of this page. 150 min is 2.5 h. */
+  const inPage = (typed: string) => {
+    const turned: { from: string; to: string; n: number; l: string }[] = []
+    const plain = (n: number) => n.toFixed(12).replace(/\.?0+$/, '')
+    // "2 h 30 min" is one time.
+    const whole = typed.replace(/(\d+(?:\.\d+)?) ?h(?:(?:ou)?rs?)? ?(?:and )?(\d+(?:\.\d+)?) ?min(?:ute)?s?(?![a-z])/gi, (_, h, m) => `${plain(Number(h) + Number(m) / 60)} h`)
+    const sides = whole.split(/([=≈<>≤≥])/)
+    const lone = sides.map((q) => names.find(([pattern]) => q.trim() && q.trim().match(pattern)?.[0] === q.trim())?.[1]).find((l) => l && at[l])
+    const found = new RegExp(`(?:(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)(\\s*(?:π|pi))?|(π|pi|\\)))\\s*(${unitText})(?![a-z0-9²³'(^])`, 'gi')
+    const text = sides.map((side) => {
+      const many = (side.match(found) ?? []).length > 1
+      let scale = 1
+      const out = side.replace(found, (all_: string, num: string | undefined, pie: string | undefined, end: string | undefined, u: string, start: number) => {
+        // In 20 = 4a the a is the letter of this page, not amps.
+        if (all.some((l) => l.toLowerCase() === u.toLowerCase()) && !(k === 'ohm' && /^v$/i.test(u))) return all_
+        const got = unitOf(u)
+        if (!got) return all_
+        const l = all.find((q) => at[q]?.kind === got.kind)
+        if (lone && !many && !side.slice(start + all_.length).trim() && at[lone]!.kind !== got.kind) throw new Unreadable(`${u} measures ${kindName[got.kind] ?? 'something else'}, and ${lone} is ${an(word(lone))}.`)
+        if (!l) throw new Unreadable(`Nothing on this page is measured in ${u}.`)
+        const times = got.size / at[l]!.size
+        if (same(times, 1)) return `${num ?? end}${pie ?? ''}`
+        if (num === undefined) {
+          scale = times
+          return end!
+        }
+        const n = Number(num.replace(/,/g, ''))
+        const to = pie ? n * times : (all.filter((q) => at[q]?.kind === got.kind).map((q) => v[q]).find((w) => same(n * times, w, 0.002)) ?? n * times)
+        turned.push({ from: `${num}${pie ?? ''} ${u}`, to: `${show(to, 4)}${pie ?? ''} ${unit(l)}`, n, l })
+        return `${plain(to)}${pie ?? ''}`
+      })
+      return scale === 1 ? out : `(${out})*${plain(scale)}`
+    })
+    return { text: text.join(''), turned }
+  }
   return {
     ref: { family: 'formula', p },
     title: r.title,
     subject: r.subject,
     prompt: r.asks?.[want]?.(v) ?? `${an(r.thing)[0].toUpperCase()}${an(r.thing).slice(1)} has ${given.join(' and ').replace(/ and (?=.* and )/g, ', ')}. Find ${r.subject === 'Geometry' ? 'its' : 'the'} ${word(want)}.`,
     names,
-    units: ['km/h', 'mi/h', 'mph', 'km', 'miles?', 'mi', 'hours?', 'hrs?', 'h', 'min', 's', 'g/cm³', 'g/cm\\^3', 'kg/m\\^3', 'kg', 'g', 'N', 'V', 'A', 'Ω', 'ohms?', 'mm', 'm'].filter((u) => !all.includes(u) || /^[VA]$/.test(u)),
-    kinds: r.subject === 'Geometry' ? Object.fromEntries(all.map((l) => [l, /³/.test(unit(l)) ? 'volume' : /²/.test(unit(l)) ? 'area' : 'length'])) : undefined,
+    units: [],
     cases: [[v]],
     loose: ends || /π/.test(r.rule) ? 0.0015 : 0,
     keys: [...(/π/.test(r.rule) ? ['π'] : []), want, ...(want === out ? [] : [out]), ...(p.dia === undefined ? [] : ['r']), '(', ')'],
+    turned: (typed, note) => {
+      const hit = inPage(typed).turned.find((t) => t.from !== t.to)
+      return !hit ? note : same(hit.n, v[hit.l]) ? `The number fits, but ${hit.from} is ${hit.to}. Look at the unit.` : `${hit.from} is ${hit.to}. ${note}`
+    },
     // "25π" on its own is the answer to the only question here.
     read: (typed) => {
-      let raw = typed
+      let raw = inPage(typed).text
       // "15%" answers "what percent", and "10% = 8" is short for "10% of the whole is 8".
       if (k === 'part' && want === 'p') raw = raw.replace(/^\s*(?:p\s*=\s*)?([\d.]+)\s*%\s*$/, 'p = $1')
       if (k === 'part') raw = raw.replace(/^\s*([\d.]+)\s*%\s*=\s*(?=[\d.]+\s*$)/, '$1/100 * W = ')

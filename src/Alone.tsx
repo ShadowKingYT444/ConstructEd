@@ -4,7 +4,7 @@ import type { Pt } from './pages.ts'
 import { judgeLine, judgeStroke } from './check.ts'
 import { date, dueText, settle } from './book.ts'
 import type { Loan, Try } from './book.ts'
-import { Figure, tutorStroke } from './Figure.tsx'
+import { Figure, plot, tutorStroke } from './Figure.tsx'
 import type { Mark } from './Figure.tsx'
 import { Ink } from './Ink.tsx'
 import { Keys } from './Bits.tsx'
@@ -48,7 +48,8 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
     if (mark.status === 'huh') return setNote(mark.note)
     if (mark.status === 'no') return hand(false, mark.note, text)
     const reached = page.moves.findIndex((m) => m.id === mark.move)
-    if (reached === at) return hand(true, '', text)
+    // A = 25π puts the numbers in and finishes the sum at once.
+    if (reached === at || (page.asks && reached > at && move.match?.(mark.line!, said))) return hand(true, '', text)
     setNote(reached > at ? 'True, and past the step this page is about. Write the step itself.' : `${mark.note && !/Kept|already/.test(mark.note) ? mark.note : 'True, but it does not answer the question yet.'} Keep going, this is not counted.`)
   }
   const stroke = (pts: Pt[]) => {
@@ -74,6 +75,8 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
   // After a miss the tutor shows the step on this problem. The next attempt has other numbers.
   const shown = drawing && f ? tutorStroke(page) : null
   if (result && !result.ok && shown) marks.push({ id: 'shown', by: 'lent', pts: shown, snap: shown, state: 'shown' })
+  const mine = result?.text ? plot(page, result.text) : null
+  if (mine) marks.push({ id: 'mine', by: 'you', pts: mine, snap: mine, state: result!.ok ? undefined : 'miss' })
   if (result?.pts) marks.push({ id: 'mine', by: 'you', pts: result.pts, state: result.ok ? undefined : 'miss' })
   else if (miss) marks.push({ id: 'miss', by: 'you', pts: miss, state: 'miss' })
   const misses = [...loan.tries].reverse().findIndex((t) => t.ok) === -1 ? loan.tries.length : [...loan.tries].reverse().findIndex((t) => t.ok)

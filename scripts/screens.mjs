@@ -49,7 +49,7 @@ async function tour(size, viewport) {
   await shot('two-inks')
   await press('Lift the borrowed ink')
   await shot('lifted', 2600)
-  await press('Do step 1 alone')
+  await press('Do line 1 alone')
   await shot('exam-book')
   await draw(0.2)
   await shot('exam-miss')

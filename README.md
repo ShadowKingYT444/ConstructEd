@@ -22,7 +22,7 @@ npm run dev
 1. On the triangle, press **Draw it for me**. The height appears in red and step 1 is on loan.
 2. Write `h^2 + 5^2 = 13^2` and `h = 12`. Each line is checked and stays blue.
 3. Press **Lift the borrowed ink**. The red line leaves the page and your own lines fall, because they stood on it.
-4. Press **Do step 1 alone**. The triangle has new sides and is turned. Draw the line that helps.
+4. Press **Do line 1 alone**. The triangle has new sides and is turned. Draw the line that helps.
 5. Tape your answer into the first page. The gap is filled with your ink, and the step comes back tomorrow with other numbers.
 
 ## What it does

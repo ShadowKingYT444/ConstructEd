@@ -5,9 +5,9 @@ import type { Pt } from './pages.ts'
 import { answer, judgeLine, judgeStroke } from './check.ts'
 import type { Reply } from './check.ts'
 import { readAnswer } from './bring.ts'
-import { borrow, date, doneMoves, inHead, loansOn, nextMove, paid, shaky, steps, uid } from './book.ts'
+import { borrow, date, doneMoves, inHead, lineOf, loansOn, nextMove, paid, shaky, steps, uid } from './book.ts'
 import type { Book, Entry, From, Loan, Sheet } from './book.ts'
-import { Figure, tutorStroke } from './Figure.tsx'
+import { Figure, plot, tutorStroke } from './Figure.tsx'
 import type { Mark } from './Figure.tsx'
 import { Ink } from './Ink.tsx'
 import { Dialog, Keys } from './Bits.tsx'
@@ -111,7 +111,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
 
   const write = (text: string, by: 'you' | From = helper ? 'helper' : 'you') => {
     const mark = judgeLine(page, text, doneMoves(sheet), sheet.entries.map((e) => e.text))
-    if (mark.status === 'huh' || mark.status === 'no') return setNote({ bad: true, text: mark.note })
+    if (mark.status === 'huh' || mark.status === 'no') {
+      // A wrong equation is drawn too, so the point it misses can be seen.
+      setMiss(mark.status === 'no' ? plot(page, text) : null)
+      return setNote({ bad: true, text: mark.note })
+    }
     add([entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? borrow(b, sheet, mark.move, 'ink', by) : b))
     setPasted(false)
     setDraft('')
@@ -150,6 +154,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const marks: Mark[] = shown
     .filter((e) => e.kind === 'stroke' && !(e.by !== 'you' && loanFor(e.move)?.kept))
     .map((e) => ({ id: e.id, by: e.by === 'you' ? 'you' : 'lent', pts: e.pts!, snap: e.snap, state: lifted && e.by !== 'you' ? 'gone' : e.move ? undefined : 'sketch' }))
+  const drawn = shown.filter((e) => e.kind === 'line').map((e) => ({ e, pts: plot(page, e.text) })).filter((d) => d.pts)
+  for (const { e, pts } of drawn.slice(-1)) marks.push({ id: `line-${e.id}`, by: e.by === 'you' || loanFor(e.move)?.kept ? 'you' : 'lent', pts: pts!, snap: pts!, state: lifted && e.by !== 'you' ? 'gone' : lifted && e.move && falls.has(e.move) ? 'sketch' : undefined })
   if (miss) marks.push({ id: 'miss', by: 'you', pts: miss, state: 'miss' })
   const drawLoan = loanFor('draw')
   const mine = taken.filter((s) => s.state === 'you' || s.state === 'paid').length
@@ -293,7 +299,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
           <ul className="owed">
             {onPage.map((l, i) => (
               <li key={l.id}>
-                {!alone ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className={i ? 'quiet big' : 'solid big'} onClick={() => alone(l)}>Do step {page.moves.findIndex((m) => m.id === l.move) + 1} alone</button>}
+                {!alone ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className={i ? 'quiet big' : 'solid big'} onClick={() => alone(l)}>Do line {lineOf(sheet, l.move)} alone</button>}
               </li>
             ))}
           </ul>

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Page, Pt } from './pages.ts'
-import { show } from './math.ts'
+import { mentions, readLine, same, show, value } from './math.ts'
 
 const W = 460
 const H = 340
@@ -42,6 +42,30 @@ const path = (pts: Pt[]) => 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join
 const wobble = ([a, b]: Pt[]) => {
   const n: Pt = [-(b[1] - a[1]) * 0.012, (b[0] - a[0]) * 0.012]
   return `M${a[0]} ${a[1]}C${a[0] + (b[0] - a[0]) * 0.3 + n[0] * 1.6} ${a[1] + (b[1] - a[1]) * 0.3 + n[1] * 1.6} ${a[0] + (b[0] - a[0]) * 0.7 - n[0]} ${a[1] + (b[1] - a[1]) * 0.7 - n[1]} ${b[0]} ${b[1]}`
+}
+
+/** An equation in x and y, as the stretch of its line that this grid shows. */
+export function plot(page: Page, text: string): [Pt, Pt] | null {
+  if (page.figure?.kind !== 'points') return null
+  try {
+    for (const sides of readLine(text, page.names, page.units).parts) {
+      if (sides.length < 2 || !mentions(sides, 'y') || mentions(sides, 'm') || mentions(sides, 'b')) continue
+      const f = (x: number, y: number) => value(sides[0], { x, y }) - value(sides[1], { x, y })
+      const c = f(0, 0)
+      const [p, q] = [f(1, 0) - c, f(0, 1) - c]
+      if (Math.abs(q) < 1e-9 || ![[2, 3], [-1, 4]].every(([x, y]) => same(f(x, y), p * x + q * y + c))) continue
+      const { from } = frame(page)
+      const [lo, hi] = [from([0, H]), from([W, 0])]
+      const at = (x: number): Pt => [x, (-p * x - c) / q]
+      // Cut the line where it leaves the grid, at the side or at the top.
+      const level = p ? [lo[1], hi[1]].map((y) => (-q * y - c) / p).sort((a, b) => a - b) : [lo[0], hi[0]]
+      const [a, b] = [Math.max(lo[0], level[0]), Math.min(hi[0], level[1])]
+      return a < b ? [at(a), at(b)] : null
+    }
+  } catch {
+    /* not an equation */
+  }
+  return null
 }
 
 /** Where the tutor would draw on this figure. */

@@ -4,6 +4,7 @@ import { bare, holds, isName, isPlain, mentions, poly, readLine, same, show, val
 import type { Env, Line, Names, Node } from './math.ts'
 import { derive, expand, factor, fraction } from './more.ts'
 import { formula, rules, solve } from './formula.ts'
+import { collected } from './whole.ts'
 import type { Whole } from './whole.ts'
 
 export type Pt = [number, number]
@@ -74,8 +75,8 @@ export type Page = {
   whole?: Whole
   /** The letter the problem asks for, so "is it 60?" has something to be about. */
   asks?: string
-  /** What each letter measures, so "A = 60 cm" can be sent back. */
-  kinds?: Record<string, string>
+  /** Adds what a unit was turned into to the reason a line is wrong. */
+  turned?: (raw: string, note: string) => string
   /** Rewrites a shorthand this kind of page allows, such as "80% = 48". */
   read?: (raw: string) => string
 }
@@ -737,6 +738,8 @@ function quadratic(p: Ref['p']): Page {
     title: 'Solve a quadratic',
     subject: 'Algebra',
     prompt: `Solve ${neatly(eq)}`,
+    // {2, 3} is the set of both answers.
+    read: (raw) => raw.replace(/^\s*(?:x\s*(?:=|∈|in)\s*)?\{([^{}]+)\}\s*$/i, 'x = $1'),
     names: [[/^x_?[12](?= ?=)/i, 'x'], ...xNames],
     units: [],
     cases: roots.map((x) => [{ x }]),
@@ -1067,6 +1070,7 @@ function inequality(p: Ref['p']): Page {
     title: 'Solve an inequality',
     subject: 'Algebra',
     prompt: `Solve ${neatly(eq)}. Which numbers can x be?`,
+    read: interval,
     names: xNames,
     units: [],
     cases: [[{ x: edge }]],
@@ -1095,6 +1099,8 @@ function slope(p: Ref['p']): Page {
   const point = (x: number, y: number) => `(${show(x)}, ${show(y)})`
   const times = x1 < 0 ? `(${fixed(x1)})` : fixed(x1)
   const all = p.want !== 'slope'
+  /** The change in y over the change in x, written without the m in front. */
+  const over = (l: Line) => !has(l, 'm') && l.parts.some((q) => q.some((n) => !isPlain(n) && bare(n).k === 'bin' && (bare(n) as { op?: string }).op === '/' && same(value(n, {}), m)))
   const moves: Move[] = [
     {
       id: 'setup',
@@ -1105,7 +1111,7 @@ function slope(p: Ref['p']): Page {
       ink: `m = (${minus(y2, y1)})/(${minus(x2, x1)})`,
       why: 'Steepness is how far up you go for each step across, so the change in y goes on top.',
       needs: [],
-      match: (l) => relates(l, 'm') && !has(l, 'b', 'x', 'y') && uses(l, ...[y1, y2, x1, x2, y2 - y1, x2 - x1].map(Math.abs)) && !(reaches(l, 'm') && l.parts[0].length === 2),
+      match: (l) => (relates(l, 'm') || over(l)) && !has(l, 'b', 'x', 'y') && uses(l, ...[y1, y2, x1, x2, y2 - y1, x2 - x1].map(Math.abs)) && !(reaches(l, 'm') && l.parts[0].length === 2),
     },
     {
       id: 'slope',
@@ -1141,7 +1147,8 @@ function slope(p: Ref['p']): Page {
         ink: `y = ${sum(m, b, 'x', frac)}`,
         why: `Put ${show(x1)} in for x and you get ${show(y1)}. Put ${show(x2)} in and you get ${show(y2)}.`,
         needs: ['place'],
-        match: (l) => mentions(l.parts[0], 'y') && !has(l, 'm', 'b') && (mentions(l.parts[0], 'x') || m === 0),
+        // y − 2 = 3(x − 1) is the same line, but the problem asks for y = mx + b.
+        match: (l) => !has(l, 'm', 'b') && l.parts.some((q) => q.some((n) => isName(n, 'y')) && q.some((n) => (m === 0 || mentions([n], 'x')) && collected(n))),
       },
     )
   return {
@@ -1149,7 +1156,7 @@ function slope(p: Ref['p']): Page {
     title: all ? 'Equation of a line' : 'Slope of a line',
     subject: 'Algebra',
     prompt: `${all ? 'Write the equation' : 'What is the slope'} of the line through ${point(x1, y1)} and ${point(x2, y2)}${all ? ', as y = mx + b.' : '? Call it m.'}`,
-    names: [letter('m', 'slope|gradient'), letter('b', 'intercept|c'), letter('x'), letter('y')],
+    names: [[/^f\(x\)/i, 'y'], letter('m', 'slope|gradient'), letter('b', 'intercept|c'), letter('x'), letter('y')],
     units: [],
     // The third point is there because a curve can pass through the first two.
     cases: [[x1, x2, x1 + 0.37 * (x2 - x1), x2 + 2.6].map((x) => ({ m, b, x, y: m * x + b }))],
@@ -1167,7 +1174,7 @@ function slope(p: Ref['p']): Page {
     terms: [[/slope|gradient|\bm\b/, 'm is the slope: how far up the line goes for each step across.'], [/intercept|\bb\b/, 'b is the height of the line where x is 0.'], [/\bx\b/, 'x is how far across a point is. It is the first number in (x, y).'], [/\by\b/, 'y is how far up a point is. It is the second number in (x, y).']],
     moves,
     way: (l) => (/\(\s*x|x\s*[-+−]\s*\d+\s*\)/.test(l.raw) && mentions(l.parts[0], 'y') && !has(l, 'b', 'm') ? 'This form uses the slope and one point, so it needs no b.' : undefined),
-    partly: (l) => (has(l, 'b') && has(l, 'x', 'y') ? 'True. Now put one of the two points in for x and y.' : has(l, 'b') && has(l, 'm') ? 'True. One point gives one equation. The slope, or the other point, gives you the next one.' : relates(l, 'm') || relates(l, 'b') ? unused : undefined),
+    partly: (l) => (has(l, 'x', 'y') && !has(l, 'b', 'm') ? 'True for this line. The problem asks for it as y = mx + b, so get y on its own and tidy up the other side.' : has(l, 'b') && has(l, 'x', 'y') ? 'True. Now put one of the two points in for x and y.' : has(l, 'b') && has(l, 'm') ? 'True. One point gives one equation. The slope, or the other point, gives you the next one.' : relates(l, 'm') || relates(l, 'b') ? unused : undefined),
   }
 }
 
@@ -1338,6 +1345,15 @@ export function fresh(ref: Ref, seed: number): Ref {
     if (!fair || steps(next) !== steps(ref)) return fresh(ref, seed + 1)
   }
   return JSON.stringify(next.p) === JSON.stringify(p) || (family === 'triangle' && next.p.s === p.s && next.p.b === p.b) ? fresh(ref, seed + 1) : next
+}
+
+/** (−∞, 3) and {x | x < 3} say the same as x < 3. */
+function interval(raw: string) {
+  const t = raw.replace(/[−–]/g, '-').replace(/\s/g, '').replace(/infinity|inf|oo/gi, '∞').replace(/^x?(?:∈|in(?=[([]))/i, '')
+  const set = t.match(/^\{x[|:](.+)\}$/i)
+  const low = t.match(/^\(-∞,(.+)([)\]])$/)
+  const up = t.match(/^([([])(.+),\+?∞\)$/)
+  return set ? set[1] : low ? `x ${low[2] === ']' ? '≤' : '<'} ${low[1]}` : up ? `x ${up[1] === '[' ? '≥' : '>'} ${up[2]}` : raw
 }
 
 export const starters: Ref[] = [

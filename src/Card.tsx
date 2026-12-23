@@ -3,7 +3,7 @@ import { build, starters } from './pages.ts'
 import type { Ref } from './pages.ts'
 import { equationRef, readGuide } from './bring.ts'
 import type { Found } from './bring.ts'
-import { date, doneMoves, dueText, isDue, pack, paid } from './book.ts'
+import { date, doneMoves, dueText, isDue, lineOf, pack, paid } from './book.ts'
 import type { Book, Loan } from './book.ts'
 import { Dialog } from './Bits.tsx'
 
@@ -33,9 +33,11 @@ export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: 
             <tbody>
               {loans.map((l) => {
                 const page = build(l.ref)
+                const from = book.sheets.find((s) => s.id === l.sheet)
+                const at = from ? lineOf(from, l.move) : 0
                 return (
                   <tr key={l.id} className={paid(l) ? 'is-paid' : ''}>
-                    <td><details><summary>Step {page.moves.findIndex((m) => m.id === l.move) + 1} of {page.moves.length}</summary>{page.moves.find((m) => m.id === l.move)!.name}</details><button className="link" onClick={() => open(l.sheet)}>{page.title}, {date(l.t)}</button></td>
+                    <td><details><summary>{at ? `Line ${at}` : 'One step'}</summary>{page.moves.find((m) => m.id === l.move)!.name}</details><button className="link" onClick={() => open(l.sheet)}>{page.title}, {date(l.t)}</button></td>
                     <td data-th="Lent by">{{ tutor: 'Tutor', paste: 'Pasted answer', helper: 'Someone with the pen' }[l.from]}{l.level === 'idea' ? ' (idea only)' : ''}</td>
                     <td data-th="Attempts alone">{l.tries.length ? <span className="tries">{l.tries.map((t, i) => <i key={i} className={t.ok ? 'hit' : 'out'} title={`${date(t.t)}: ${t.ok ? 'done alone' : t.note}`}>{t.ok ? '✓' : '✗'}</i>)}</span> : 'none yet'}</td>
                     <td data-th="Next check">{!paid(l) ? <span className="stamp small open">On loan</span> : isDue(l) ? <><span className="stamp small open">Check again</span> Done alone before. Still yours?</> : <><span className="stamp small">Paid back</span> {`Comes back ${dueText(l.due)}`}</>}</td>

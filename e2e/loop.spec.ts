@@ -49,7 +49,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await expect(page.getByRole('heading', { name: '1 of 4 steps still stands' })).toBeVisible()
     await fits(page)
 
-    await page.getByRole('button', { name: 'Do step 2 alone' }).click()
+    await page.getByRole('button', { name: 'Do line 2 alone' }).click()
     await expect(page.getByRole('heading', { name: 'Exam book' })).toBeVisible()
     await expect(page.locator('.exam').getByRole('button', { name: /borrow|idea|for me|ask/i })).toHaveCount(0)
     const [side, base] = (await page.locator('.prompt').innerText()).match(/\d+/g)!.map(Number)
@@ -80,7 +80,7 @@ test('a borrowed line on the figure is paid back by drawing, and a slanted line 
   await page.goto('/')
   await page.getByRole('button', { name: /Draw it for me/ }).click()
   await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
-  await page.getByRole('button', { name: 'Do step 1 alone' }).click()
+  await page.getByRole('button', { name: 'Do line 1 alone' }).click()
   await draw(page, 0.22)
   await expect(page.locator('.result')).toContainText('What angle does area need?')
   await page.getByRole('button', { name: 'Try another one' }).click()
@@ -125,7 +125,7 @@ test('a paid step comes back the next day', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Draw it for me/ }).click()
   await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
-  await page.getByRole('button', { name: 'Do step 1 alone' }).click()
+  await page.getByRole('button', { name: 'Do line 1 alone' }).click()
   await draw(page)
   await page.getByRole('button', { name: 'Tape it into my page' }).click()
   await page.clock.setFixedTime(new Date('2026-12-24T18:30:00'))
@@ -156,9 +156,10 @@ test('the example falls apart in one tap, says what it is, and leaves the loan c
   await expect(page.locator('.line.falls')).toHaveCount(2)
   await expect(page.getByRole('heading', { name: 'No step is left standing' })).toBeVisible()
   // The visitor pays the example back with their own line, on new numbers.
-  await page.getByRole('button', { name: 'Do step 1 alone' }).click()
-  const [, k, sign, d, c, e] = (await page.locator('.exam .prompt').innerText()).match(/Solve (\d+)\(x ([+−]) (\d+)\) = (\d*)x [+−] (\d+)/)!
-  await page.getByLabel('Your line').fill(`${k}x ${sign} ${Number(k) * Number(d)} = ${c}x ${(await page.locator('.exam .prompt').innerText()).match(/x ([+−]) \d+$/)![1]} ${e}`)
+  await page.getByRole('button', { name: 'Do line 1 alone' }).click()
+  // The numbers are random, so only the bracket is taken apart and the other side is copied.
+  const [, k, sign, d, right] = (await page.locator('.exam .prompt').innerText()).match(/Solve (\d+)\(x ([+−]) (\d+)\) = (.+)$/)!
+  await page.getByLabel('Your line').fill(`${k}x ${sign} ${Number(k) * Number(d)} = ${right}`)
   await page.keyboard.press('Enter')
   await expect(page.locator('.stamp')).toContainText('Paid back')
   await page.getByRole('button', { name: 'Tape it into my page' }).click()
@@ -182,7 +183,7 @@ test('a line pasted into the blue pen asks who wrote it, and Back closes the exa
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
   await expect(page.locator('.line.falls')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Do step 2 alone' }).click()
+  await page.getByRole('button', { name: 'Do line 1 alone' }).click()
   await page.getByLabel('Your line').fill('h = 1')
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Area of a triangle' })).toBeVisible()
@@ -202,7 +203,7 @@ test('an inequality is borrowed, lifted and done again alone on a phone', async 
   await expect(page.getByText('This line allows x = 4. With that, the problem says −1 > 1.')).toBeVisible()
   await page.getByRole('button', { name: /Write it for me/ }).click()
   await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
-  await page.getByRole('button', { name: 'Do step 2 alone' }).click()
+  await page.getByRole('button', { name: 'Do line 2 alone' }).click()
   const [, k, sign, d] = (await page.locator('.exam').innerText()).match(/You have ([−\d]*)x ([<>≤≥]) ([−\d]+)\. Finish/)!
   const num = (t: string) => Number(t.replace('−', '-') + (/\d/.test(t) ? '' : '1'))
   const turn: Record<string, string> = { '<': '>', '>': '<', '≤': '≥', '≥': '≤' }

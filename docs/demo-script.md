@@ -19,13 +19,13 @@ A = 1/2 * 13 * 12 = 78
 | **1. 0:00** | Show the blank triangle page. | "Last week I got a problem like this fully right. My tutor had told me to draw one line. Did I know how to do it? My homework says yes. My next test might say no." |
 | **2. 0:14** | Press **Draw it for me**. The red height appears. Type `h^2 + 5^2 = 13^2`, Enter. `h = 12`, Enter. `A = 60`, Enter. | "In Borrowed Ink, blue is what I wrote. Red is what somebody wrote for me. Three of these four steps are mine, and all of it is correct." |
 | **3. 0:36** | Press **Lift the borrowed ink**. Wait and let the lines fall. Say nothing for two seconds. | "This is my page without the tutor. My sums were right, but they were all standing on one line that I did not draw." |
-| **4. 0:50** | Press **Do step 1 alone**. Draw a slanted line first, on purpose. Read the feedback. Press **Try another one**, then draw the height. The stamp lands. | "So I pay it back. New triangle, turned around, no help in here. If I get it wrong, it measures my line and tells me why. If I get it right, the step is mine." |
+| **4. 0:50** | Press **Do line 1 alone**. Draw a slanted line first, on purpose. Read the feedback. Press **Try another one**, then draw the height. The stamp lands. | "So I pay it back. New triangle, turned around, no help in here. If I get it wrong, it measures my line and tells me why. If I get it right, the step is mine." |
 | | Press **Tape it into my page**. | "My own answer gets taped over the gap, and my work stands up again." |
 | **5. 1:18** | Press **New page**, choose **Area of a triangle**. Press **Paste an answer from a chatbot** and paste. | "It works with any helper. This is a chatbot's answer. The code checks every line, and it caught the wrong one. The rest goes on my page in red, because I did not write it." |
 | **6. 1:36** | Press **Loan card**. | "Every borrowed step is on this card. One success is not proof, so each step comes back tomorrow, then after three days, then a week, with new numbers." |
 | **7. 1:48** | Go back to a page. Drag slowly over the red and blue lines. | "In one school study, students who practised with plain ChatGPT-style help scored 17 percent lower once it was gone. Help is fine. You just have to pay it back. This is Borrowed Ink." |
 
-**30 second version:** on the blank page press **See it on an example**, **Lift the borrowed ink**, then **Do step 1 alone**. Type the line, press **Tape it into my page**. That is the whole idea in four taps and one line of maths.
+**30 second version:** on the blank page press **See it on an example**, **Lift the borrowed ink**, then **Do line 1 alone**. Type the line, press **Tape it into my page**. That is the whole idea in four taps and one line of maths.
 
 **If a judge asks**
 
