@@ -75,15 +75,15 @@ test('homework about expressions and rules opens the right page', () => {
     'A triangle has a 10 cm base and a 6 cm height. What is its area?': 'A triangle has a base of 10 cm and a height of 6 cm. Find its area. 30 cm²',
     'What is the circumference of a circle with a diameter of 10 inches?': 'A circle has a diameter of 10 in. Find its circumference. 31.42 in',
     'A trapezoid has parallel sides 4 cm and 10 cm and height 5 cm. Find its area.': 'A trapezoid has a top side of 4 cm, a bottom side of 10 cm and a height of 5 cm. Find its area. 35 cm²',
-    'A car travels 150 km in 2.5 hours. What is its average speed?': 'A trip has a distance of 150 km and a time of 2.5 h. Find the speed. 60 km/h',
+    'A car travels 150 km in 2.5 hours. What is its average speed?': 'A trip of 150 km takes 2.5 h. What is the average speed? 60 km/h',
     'A shirt costs $40. It is 25% off. What is the sale price?': 'Something costs $40 and is 25% off. What does it cost now? $30',
-    'A car travels 150 km in 2 hours 30 minutes. What is its speed?': 'A trip has a distance of 150 km and a time of 2.5 h. Find the speed. 60 km/h',
+    'A car travels 150 km in 2 hours 30 minutes. What is its speed?': 'A trip of 150 km takes 2.5 h. What is the average speed? 60 km/h',
     'What percent of 80 is 12?': 'What percent of 80 is 12? 15%',
     'Subtract 1/3 from 1/2': 'Work out 1/2 − 1/3. 1/6',
     'Find the volume of a cube with side 4 cm': 'A cube has an edge of 4 cm. Find its volume. 64 cm³',
     'A 10 ft ladder leans against a wall with its base 6 ft from the wall. How high does it reach?': 'The longest side of a right triangle is 10 ft and a short side is 6 ft. How long is the other short side? Call it x. 8 ft',
     'd/dx (x^2 + 3x)': 'Differentiate y = x² + 3x. y′ = 2x + 3',
-    'A 4 kg object accelerates at 5 m/s². What is the force?': 'An object has a mass of 4 kg and an acceleration of 5 m/s². Find the force. 20 N',
+    'A 4 kg object accelerates at 5 m/s². What is the force?': 'What force does it take to speed up a mass of 4 kg at 5 m/s²? 20 N',
   }
   for (const [t, page] of Object.entries(want)) assert.equal(got(t), page)
   for (const t of ['Factor x^2 + x + 1', 'Simplify 2x + 3y', 'Differentiate y = sin x', 'Simplify 3x + 4', 'A car travels 150 km in 2 hours 20 minutes. What is its speed?', 'x² − 5x + 10 = 4, x > 2', 'Solve x^2 = 9 where x < 0', 'A circle has radius 4 cm and a square has side 3 cm. Find the area.']) assert.match(got(t), /^NO [A-Z]/, t)
