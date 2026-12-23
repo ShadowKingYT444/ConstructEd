@@ -31,8 +31,8 @@ const Word = ({ x, y, children, of = 'middle', you }: { x: number; y: number; ch
 const G = { x: (n: number) => 230 + n * 24, y: (n: number) => 150 - n * 24 }
 const Grid = () => (
   <g className="grid">
-    {Array.from({ length: 19 }, (_, i) => i - 9).map((n) => <line key={`v${n}`} x1={G.x(n)} x2={G.x(n)} y1="0" y2="300" className={n ? '' : 'axis'} />)}
-    {Array.from({ length: 13 }, (_, i) => i - 6).map((n) => <line key={`h${n}`} y1={G.y(n)} y2={G.y(n)} x1="0" x2="460" className={n ? '' : 'axis'} />)}
+    {Array.from({ length: 19 }, (_, i) => i - 9).map((n) => <line key={`v${n}`} x1={G.x(n)} x2={G.x(n)} y1="-120" y2="300" className={n ? '' : 'axis'} />)}
+    {Array.from({ length: 17 }, (_, i) => i - 6).map((n) => <line key={`h${n}`} y1={G.y(n)} y2={G.y(n)} x1="0" x2="460" className={n ? '' : 'axis'} />)}
   </g>
 )
 const through = (m: number, c: number) => ({ x1: G.x(-10), y1: G.y(-10 * m + c), x2: G.x(10), y2: G.y(10 * m + c) })

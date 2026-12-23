@@ -30,7 +30,11 @@ export type Said = { t: number; by: 'you' | 'tutor'; text: string }
 export type Checked = { id: string; t: number; kind: string; seed: number; guess?: string; tries: number; ok: boolean; /** The figure as it stood when it was right. */ state?: Record<string, number> }
 /** The worksheet the student pasted or opened. It stays, so the next question is one press away. */
 export type Guide = { id: string; name: string; text: string; t: number }
-export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guides?: Guide[] }
+export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guides?: Guide[]; exam?: Exam; mocks?: Mock[] }
+/** The test the student is getting ready for. */
+export type Exam = { name: string; day: string; keys: string[] }
+/** One practice test: the questions, what was written, and whether it was right. */
+export type Mock = { id: string; t: number; items: { ref: Ref; said: string; ok?: boolean }[]; done?: number }
 
 export const day = 86_400_000
 /** Days until a step is checked again, after 1, 2, 3 and more successes in a row. */

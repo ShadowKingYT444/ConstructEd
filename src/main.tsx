@@ -14,6 +14,7 @@ import { SheetView } from './Sheet.tsx'
 import { Alone } from './Alone.tsx'
 import { LoanCard } from './Card.tsx'
 import { NewProblem } from './New.tsx'
+import { ExamPrep } from './Exam.tsx'
 import { Sidebar, Toast } from './Sidebar.tsx'
 import type { View } from './Sidebar.tsx'
 import { drop, titleOf, undo } from './threads.ts'
@@ -182,6 +183,8 @@ function App() {
         </main>
       ) : view === 'new' ? (
         <NewProblem book={book} edit={setBook} take={take} dropped={file} taken={() => setFile(null)} />
+      ) : view === 'exam' ? (
+        <ExamPrep book={book} edit={setBook} take={take} alone={alone} add={() => setView('new')} />
       ) : view === 'card' ? (
         <LoanCard book={book} alone={alone} open={show} close={() => setView('thread')} />
       ) : (

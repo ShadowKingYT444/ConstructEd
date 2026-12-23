@@ -133,7 +133,7 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
     const p = pick(seed, [1, 2, -1, -2])
     return {
       kind: 'roots', title: 'Why do some quadratics have no answer?',
-      guess: { ask: 'The answers to a quadratic equal to 0 are the places where its curve crosses the x-axis. How many can there be?', options: ['Always two', 'Two, one or none', 'One or two'], right: 1, why: 'If the curve floats above the axis it never crosses, so no real number works. If it only touches the axis, both answers are the same number.' },
+      guess: { ask: 'The answers to a quadratic equal to 0 are the places where its curve crosses the x‑axis. How many can there be?', options: ['Always two', 'Two, one or none', 'One or two'], right: 1, why: 'If the curve floats above the axis it never crosses, so no real number works. If it only touches the axis, both answers are the same number.' },
       task: 'Slide the curve until the equation has exactly one answer.',
       start: { p, q: pick(seed, [-3, -2, 2, 3], 1) },
       controls: [{ key: 'p', label: 'Left and right', min: -3, max: 3, step: 0.5 }, { key: 'q', label: 'Up and down', min: -4, max: 4, step: 0.5 }],
