@@ -146,6 +146,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   }
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
 
+  /** A tutor who opens a shared page reads about the student. */
+  const whose = (t: string) => (readOnly ? t.replace(/\byours\b/g, 'the student’s').replace(/\bYou did\b/g, 'They did').replace(/\byour tutor\b/g, 'the help').replace(/\byour\b/g, 'their').replace(/\bYour\b/g, 'Their').replace(/\bask you\b/g, 'ask them') : t)
   const full = (lines: Verdict[]) => lines.some((l) => l.line && page.way?.(l.line))
   /** An answer that jumps ahead leans on steps it does not show. Those go on the page, and on the card, as well. */
   const unshown = (lines: Verdict[], by: From, wrong = false): Entry[] => {
@@ -351,15 +353,15 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
         {!taken.length && example && <button className="solid big" onClick={example}>See it on an example</button>}
         {!lifted && taken.length > 0 && (
           <p className="tally">
-            {!onPage.length ? (readOnly && alone ? 'Nothing on this page is borrowed any more.' : next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
+            {whose(!onPage.length ? (readOnly && alone ? 'Nothing on this page is borrowed any more.' : next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
             : way ? `Finished, and every line is yours. ${way}`
             : taken.length + head.length < page.moves.length ? 'Finished, and the answer is yours. The page cannot show how you got it, so add a line if someone will read this.'
             : head.length ? `Finished, and every line is yours. You did ${head.length} ${head.length === 1 ? 'step' : 'steps'} in your head.`
             : 'Finished, and every step is yours. There is nothing to lift.')
-            : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`}
+            : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
           </p>
         )}
-        {lifted && <p className="tally">{falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.'}</p>}
+        {lifted && <p className="tally">{whose(falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.')}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key"><b>✓</b> finishes a step. <b>true</b> is right, but it does not finish a step yet.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (

@@ -44,7 +44,7 @@ function plainly(page: Page, raw: string) {
 }
 
 /** Only a value, with no sum that leads to it: "x = 4", "60" or "x = 2 or x = 3". */
-export const bareAnswer = (line?: Line) => !!line && line.parts.every((q) => q.length < 3 && q.every((n) => n.k === 'var' || isPlain(n)))
+export const bareAnswer = (line?: Line) => !!line && line.parts.every((q) => q.every((n) => n.k === 'var' || isPlain(n)) && (q.length < 3 || new Set(line.raw.split('=').map((t) => t.trim())).size < 3))
 
 export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
   if (raw.length > 400) return { status: 'huh', note: 'That is too long for one line. Write one step on each line.' }
@@ -60,6 +60,11 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
     const letter = page.moves[page.moves.length - 1].ink.match(/^([a-z]\w*) ?=/i)?.[1]
     const again = letter ? judge(page, plainly(page, `${letter} = ${raw.replace(/[=≈~]/, '')}`), done, seen) : mark
     if (again.status === 'ok') mark = again
+  }
+  // "48 = 80%" is shorthand. As plain numbers it is not true, so the page says how it was read.
+  if (page.ref.family === 'percent' && mark.status === 'ok' && !mark.note) {
+    const [, a, b] = raw.replace(/[$\s]/g, '').match(/^(\d+(?:\.\d+)?)%=(\d+(?:\.\d+)?)$/) ?? raw.replace(/[$\s]/g, '').match(/^(\d+(?:\.\d+)?)=(\d+(?:\.\d+)?)%$/)?.map((t, k, all) => (k === 1 ? all[2] : k === 2 ? all[1] : t)) ?? []
+    if (a) mark = { ...mark, note: `I read this as: ${a}% of the price before is $${b}.` }
   }
   // "v = 150/2.5 = 60" shows the rule and the answer, so it takes both steps.
   const cut = raw.lastIndexOf('=')
@@ -81,6 +86,7 @@ const kindOf = (u: string) => (/³|\^3|cubic/.test(u) ? 'volume' : /\/s²/.test(
 
 function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (page.ref.family === 'slope' && /[xy]_?[12](?!\d)/i.test(raw) && /y_?[12]/i.test(raw)) return { status: 'huh', note: 'That is the rule for any two points. Put the numbers of these two points in.' }
+  if (page.ref.family === 'triangle' && /s\s*[-−]\s*a\b/i.test(raw)) return { status: 'huh', note: 'That is Heron’s formula, and it works here. Put the numbers of this triangle in it, starting with s, half of the way around.' }
   // Many students carry on with "= x² + x − 12" under the line before.
   if (page.whole) raw = raw.replace(/^\s*=\s*/, '')
   let line: Line

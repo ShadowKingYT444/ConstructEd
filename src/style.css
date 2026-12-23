@@ -160,7 +160,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .example { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; max-width: 1356px; margin: 0 auto 14px; padding: 10px 16px; background: var(--card); }
 .others > div { flex: 1 1 240px; }
 .others h3 { font-size: 16px; font-weight: 600; padding: 6px 0 0; }
-.others > div button { width: 100%; margin-top: 8px; }
+.others > div button { width: auto; min-height: 36px; margin: 0 20px 0 0; padding: 4px 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .others { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 2px 20px; margin-top: 10px; }
 
 /* Lifting the ink */
@@ -341,6 +341,11 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .line.now input { scroll-margin: 40vh 0; }
   .example { margin: 0; }
   .owes .rail { position: sticky; top: auto; bottom: 0; }
+  /* While the student writes, the panel is one slim row, so it does not cover the keys. */
+  .owes:has(.keys):not(.is-lifted) .rail { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding-block: 8px calc(8px + env(safe-area-inset-bottom)); }
+  .owes:has(.keys):not(.is-lifted) .rail :is(.tally, .fine, .quiet) { display: none; }
+  .owes:has(.keys):not(.is-lifted) .rail .big { width: auto; margin: 0; padding: 10px 14px; }
+  .owes:has(.keys):not(.is-lifted) .rail .blocks { margin: 0; }
   .is-lifted .tally { display: none; }
   .rail { position: static; z-index: 2; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--desk); border-top: 2px solid var(--print); }
   .untouched .rail { order: -1; border: 0; padding: 4px 16px 16px; }

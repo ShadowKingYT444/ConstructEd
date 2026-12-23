@@ -431,7 +431,7 @@ export function fraction(p: Ref['p']): Page {
     ],
     terms: [[/denominator|bottom/, 'The bottom number says how many equal pieces make one whole.'], [/numerator|top/, 'The top number says how many of those pieces you have.']],
     moves,
-    partly: (l) => (wholes(l, page).length ? wholes(l, page).some(single) ? 'True. The top and the bottom share a factor, so it can be simpler.' : 'True. Now write it as one fraction.' : undefined),
+    partly: (l) => (wholes(l, page).length ? wholes(l, page).some((n) => over(bare(n)) && single(n)) && !/%/.test(l.raw) ? 'True. The top and the bottom share a factor, so it can be simpler.' : 'True. Now write it as one fraction.' : undefined),
   }
   return page
 }

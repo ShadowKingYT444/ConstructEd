@@ -2,7 +2,7 @@ import { story } from '../src/stories.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readAnswer, readGuide } from '../src/bring.ts'
-import { answer, judgeLine } from '../src/check.ts'
+import { answer, bareAnswer, judgeLine } from '../src/check.ts'
 import { build, fresh, starters } from '../src/pages.ts'
 
 // Ordinary textbook sentences, and the answer that each page has to lead to.
@@ -229,3 +229,28 @@ lines('What percent of 80 is 12?', { '12 = p*80': /^ok:put/, 'p = 0.15': /^work 
 lines('Find the voltage when the current is 2 A and the resistance is 2 ohms', { 'V = 2 + 2': /^work .*by luck/, 'V = 2 * 2': /^ok/, 'V = 4': /^ok:value/ })
 lines('Find the force on a 15 kg box with an acceleration of 8 m/s^2', { 'F = 15 + 105': /^work .*105 is not in the problem/, 'F = 15 * 8': /^ok:put/, 'F = 15*8 = 120': /^ok:value/ })
 lines('Work out 2/3 + 1/4', { '22/24': /^work .*simpler/, '8/12 + 3/12': /^ok:common/, '11/12': /^ok:work/ })
+
+// Judge 14: lists of questions, and an answer that only repeats itself.
+test('a numbered list keeps its questions apart and drops none of them', () => {
+  const list = readGuide('1. Find the slope of y = x^2 at x = 3\n2. Find the slope of y = x^3 at x = 2\n3. Describe the water cycle.\n4. Find the derivative of sin(x)')
+  assert.deepEqual(list.map((f) => !!f.ref), [true, true, false, false])
+  assert.match(list[3].why, /sin, cos/)
+  assert.equal(readGuide('1. y = x + 2\n2. y = 3x - 4').length, 2)
+  assert.equal(readGuide('x + y = 5\nx - y = 1').length, 1)
+  const system = readGuide('Solve the system:\n1. x + y = 5\n2. x - y = 1')
+  assert.equal(system.length, 1)
+  assert.equal(build(system[0].ref).answer, 'x = 3, y = 2')
+  assert.match(readGuide('If 3x + 5 = 20, what is 6x?')[0].why, /asks for 6x/)
+  assert.ok(readGuide('If 3x + 5 = 20, what is x?')[0].ref)
+})
+test('repeating an answer is not working', () => {
+  const page = build(starters[0])
+  const bare = (line) => bareAnswer(judgeLine(page, line).line)
+  assert.deepEqual(['A = 60', 'A = 60 = 60', 'A = 120/2 = 60'].map(bare), [true, true, false])
+  assert.match(judgeLine(page, 'A = sqrt(s(s-a)(s-b)(s-c))').note, /Heron/)
+})
+test('a percent shorthand says how it was read', () => {
+  const page = build(starters.find((r) => r.family === 'percent'))
+  for (const line of ['48 = 80%', '80% = 48', '80% = $48']) assert.match(judgeLine(page, line).note, /80% of the price before is \$48/)
+  assert.equal(judgeLine(page, '0.8p = 48').note, '')
+})

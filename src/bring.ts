@@ -214,19 +214,35 @@ export function readGuide(text: string): Found[] {
   const rows = plain(text).split(/\n+|(?<=[.?!])\s+(?=\(?\d+[.)]\s)/)
   // Two equations in x and y written under each other are one problem.
   const pair = (t = '') => /=/.test(t) && /(?<![a-z])x(?![a-z])/i.test(t) && /(?<![a-z])y(?![a-z])/i.test(t) && !/tangent|curve|f\(/i.test(t) && !/\band\b|;/.test(t)
-  for (let i = 0; i + 1 < rows.length; i++) if (pair(rows[i]) && pair(rows[i + 1])) rows.splice(i, 2, `${rows[i].trim()} and ${rows[i + 1].replace(/^\s*(?:\(?\d+[.)]|[-•*])\s+/, '').trim()}`)
+  const numbered = (t: string) => /^\s*(?:\(?\d+[.)]|[-•*])\s/.test(t)
+  for (let i = 0; i + 1 < rows.length; i++) {
+    if (!pair(rows[i]) || !pair(rows[i + 1]) || /slope|intercept|graph/i.test(rows[i] + rows[i + 1])) continue
+    // "Solve the system:" above two numbered equations keeps them together. Without it they are two questions.
+    const heading = i > 0 && !/=/.test(rows[i - 1]) && /system|simultaneous|(?:both|these|the|pair of|two) equations/i.test(rows[i - 1])
+    if (numbered(rows[i]) && numbered(rows[i + 1]) && !heading) continue
+    const both = [rows[i], rows[i + 1]].map((t) => t.replace(/^\s*(?:\(?\d+[.)]|[-•*])\s+/, '').trim())
+    if (!numbered(rows[i])) both[0] = rows[i].trim()
+    rows.splice(heading ? i - 1 : i, heading ? 3 : 2, both.join(' and '))
+  }
   for (const chunk of rows) {
     const line = chunk.replace(bullet, '').replace(/\s+/g, ' ').trim()
     if (line.length < 5) continue
     if (!/\d/.test(line) && !/^(?:differentiate|factor|expand|simplify|solve)\b/i.test(line)) {
       // A question without a number is left out, and the student is told so.
-      if (/\?$/.test(line)) out.push({ text: line, why: 'There are no numbers in this, and I only check maths.' })
+      if (/\?$/.test(line) || numbered(chunk) || /^(?:find|describe|explain|prove|show|calculate|draw|write|state|list|define|compare|discuss|evaluate|integrate)\b/i.test(line))
+        out.push({ text: line, why: /\b(?:sin|cos|tan|ln|log)\b|e\^/i.test(line) ? 'I can check powers of x so far, not sin, cos, logs or e.' : 'There are no numbers in this, and I only check maths.' })
       continue
     }
     // "x² = 9, x > 0" wants one of the two answers, and a page that drops the x > 0 would be wrong.
     const only = /=/.test(line.replace(/[<>]=|=[<>]/g, '')) && line.match(/(?:-?\d+(?:\.\d+)? ?(?:[<>]=?|[≤≥]) ?)?(?<![a-z])[a-z] ?(?:[<>]=?|[≤≥≠∈]|!=) ?-?[\d.π]+[^,;.]*/i)?.[0]
     if (only) {
       out.push({ text: line, why: `This one also says ${only.trim()}. I cannot keep to that yet, so I will not guess.` })
+      continue
+    }
+    // "If 3x + 5 = 20, what is 6x?" wants one step more than x.
+    const wants = line.match(/=[^=]*?\b(?:what is|what's|find|value of)\s+(?:the value of\s+)?((?:\d+ ?\*? ?)?\(?[a-z](?: ?[-+*/^²] ?[\da-z)]+)*)\s*[?.]?$/i)?.[1]
+    if (wants && /[a-z]/i.test(wants) && wants.replace(/\s/g, '').length > 1 && !/^[a-z]+$/i.test(wants)) {
+      out.push({ text: line, why: `This asks for ${wants}. I can only check the letter on its own so far, so take out the equation and solve that first.` })
       continue
     }
     const story = expressionRef(line) ?? lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
