@@ -118,14 +118,14 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
           )}
           {!result && drawing && <p className="caption">Drag on the figure, or tap two points. Your first real line counts.</p>}
           {!result && <p className="note" role="status">{note}</p>}
-          {!result && <button className="link" onClick={() => hand(false, 'Left blank.', '')}>I do not know this step yet</button>}
+          {!result && <button className="link" onClick={() => hand(false, 'Left blank.', '')}>I do not know this {loan.whole ? 'one' : 'step'} yet</button>}
           {result && (
             <div className={`result ${result.ok ? 'pass' : 'fail'}`} role="status">
               {!drawing && result.text && <p className="you final"><Ink text={result.text} page={page} /></p>}
               {result.ok ? (
                 <>
                   <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
-                  <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You made that decision with nobody in the room.</p>
+                  <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You {loan.whole ? 'did it' : 'made that decision'} with nobody in the room.</p>
                   {after.length > 0 && <p className="rest">Your step carries the rest: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
                   <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : loan.whole ? ' problem comes' : ' step comes'} back {dueText(loan.due, result.t)}, with different numbers.</p>
                   <button className="solid big" onClick={leave}>Tape it into my page</button>
@@ -134,9 +134,18 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
                 <>
                   <p className="say"><b>Still borrowed.</b> {result.note}</p>
                   <div className="shown lent">
-                    <p>{move.idea}</p>
-                    {!drawing && <Ink text={move.ink} page={page} />}
-                    <small>{move.why}</small>
+                    {loan.whole ? (
+                      <>
+                        <p>One way to do it. {page.moves[0].ink === 'draw' && `${page.moves[0].name}.`}</p>
+                        {page.moves.filter((m) => m.ink !== 'draw').map((m) => <div key={m.id}><Ink text={m.ink} page={page} /></div>)}
+                      </>
+                    ) : (
+                      <>
+                        <p>{move.idea}</p>
+                        {!drawing && <Ink text={move.ink} page={page} />}
+                        <small>{move.why}</small>
+                      </>
+                    )}
                     {misses > 1 && <small><b>Missed {misses} times in a row.</b> Before the next one, answer this out loud: {move.nudge}</small>}
                   </div>
                   <div className="row">
