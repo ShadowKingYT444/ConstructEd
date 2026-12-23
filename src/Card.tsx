@@ -26,7 +26,7 @@ export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: 
       <article className="loan-card">
         <header>
           <h1>Loan card</h1>
-          <p>A step stays on loan until you have done it alone. After that it comes back on a later day, on new numbers. Open a step to see what it was. The name alone can give it away.</p>
+          <p>A step stays on loan until you have done it alone. After that it comes back on a later day, in a new setting or with new numbers. Open a step to see what it was. The name alone can give it away.</p>
         </header>
         {!loans.length ? (
           <p className="empty">Nothing borrowed yet. When someone writes a step for you, it is listed here until you can do it yourself.</p>
