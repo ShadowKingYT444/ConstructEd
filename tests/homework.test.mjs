@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readAnswer, readGuide } from '../src/bring.ts'
-import { judgeLine } from '../src/check.ts'
+import { answer, judgeLine } from '../src/check.ts'
 import { build } from '../src/pages.ts'
 
 // Ordinary textbook sentences, and the answer that each page has to lead to.
@@ -113,3 +113,20 @@ pasted('Solve x^2 + 5x + 6 = 0', String.raw`We factor: $(x+2)(x+3) = 0$
 So $x + 2 = 0$ or $x + 3 = 0$, which gives $x = -2$ or $x = -3$.`, ['ok:split (x+2)(x+3) = 0', 'work x + 2 = 0 or x + 3 = 0', 'ok:roots x = -2 or x = -3'])
 pasted('Solve 4(x + 3) = 2x + 20', String.raw`\begin{aligned} 4x + 12 &= 2x + 20 \\ 2x &= 8 \\ x &= \boxed{4} \end{aligned}`, ['ok:open 4x + 12 = 2x + 20', 'ok:gather 2x = 8', 'ok:value x = 4'])
 pasted('Solve 4(x + 3) = 2x + 20', 'First 4x + 3 = 2x + 20, so 2x = 17 and x = 8.5.', ['no 4x + 3 = 2x + 20', 'no 2x = 17 and x = 8.5'])
+
+const asked = (text, rows) =>
+  test(`questions about: ${text}`, () => {
+    const page = build(readGuide(text)[0].ref)
+    for (const [q, want] of Object.entries(rows)) {
+      const reply = answer(page, q, undefined, page.moves[0])
+      assert.match(`${reply.offer ? '[offer] ' : ''}${reply.say}`, want, q)
+    }
+  })
+asked('Solve 5x + 3 = 28', { 'what is a variable?': /letter that stands for a number/, 'whats a like term': /same letter part/, 'what does coefficient mean': /multiplying a letter/, 'is 5*5 25?': /^Yes/, 'is 5 squared 10?': /^No/ })
+asked('A price goes up from $50 to $60. What is the percent increase?', { 'what is percent increase?': /value it started from/, 'is the change 10?': /^Yes/, 'is it 10?': /^No/, 'is it 20?': /^Yes/ })
+asked('A car travels 60 miles in 90 minutes. What is its speed?', { 'what is speed?': /one unit of time/, 'how many minutes are in an hour?': /60 minutes/, 'what does mph mean?': /miles per hour/ })
+asked('A square has side 6 cm. What is its area?', { 'what is area?': /flat space/, 'is it 24?': /^No/ })
+test('asking for the area itself is not a question about a word', () => {
+  const page = build(readGuide('Find the area of a circle with radius 5 cm')[0].ref)
+  assert.doesNotMatch(answer(page, 'what is the area?', undefined, page.moves[0]).say, /flat space|78/)
+})

@@ -1,4 +1,5 @@
 // The marker. It reads a line or a stroke, decides if it is true on this page, and finds which step it takes.
+import { meaning } from './glossary.ts'
 import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
 import type { Env, Line, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
@@ -269,6 +270,22 @@ function lineIn(page: Page, q: string): string | undefined {
 function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (/^(ok(ay)?|thanks?|thank you|thx|ty|cool|nice|got it|great|yes|yep|no|hi|hey|hello|lol|sure|alright|i see|oh)\b/.test(q) && q.split(/\s+/).length <= 5 && !/how|what|why|\?/.test(q))
     return { say: 'You are welcome. Nothing borrowed.' }
+  // What a word means is free. "What is the area?" on a page about an area asks for the answer.
+  const word = meaning(q)
+  if (word && !(word.the && page.names.some(([p]) => q.replace(/^.*\bthe /, '').match(p)?.index === 0))) {
+    const own = (page.first ?? []).concat(page.terms).find(([p]) => p.test(q))?.[1]
+    if (!own || word.long || /stands for/.test(own)) return { say: own && !word.long ? `${word.say} ${own}` : word.say }
+  }
+  if (/^how many (?:hours?|minutes?|seconds?)\b/.test(q) && /hour|minute|second/.test(q.replace(/^how many \w+/, ''))) return { say: 'There are 60 minutes in an hour and 60 seconds in a minute.' }
+  // "Is 13 squared 169?" is a sum to check.
+  const [, left_, right_] = q.match(/^(?:so )?is (.*\d.*?) (?:equal to |equals |the same as )?(-?\d+(?:\.\d+)?(?:\/\d+)?)\s*\??$/) ?? []
+  const sum = left_?.replace(/(?:the )?(?:square )?root of (\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/ squared/g, '^2').replace(/ cubed/g, '^3').replace(/ times /g, ' * ').replace(/ divided by /g, ' / ').replace(/ plus /g, ' + ').replace(/ minus /g, ' - ')
+  if (sum && /[-+*×·÷/^]|sqrt/.test(sum) && !/[a-z]{2,}/.test(sum.replace(/sqrt/g, ''))) {
+    const told = sayLine(page, `${sum} = ${right_}`)
+    if (told) return { say: told }
+  }
+  const moved = page.ref.family === 'formula' && /^(grow|drop)$/.test(String(page.ref.p.k)) ? q.match(/^(?:so )?is the (?:change|difference|increase|decrease|rise|drop) (\d+(?:\.\d+)?)\s*\??$/)?.[1] : undefined
+  if (moved) return { say: sayLine(page, `${Math.max(page.cases[0][0].W, page.cases[0][0].N)} - ${Math.min(page.cases[0][0].W, page.cases[0][0].N)} = ${moved}`)! }
   // "Is it x² − 12?" is a line with a question mark, so it gets the same check as a line.
   const line = page.whole || page.asks ? guessIn(page, q) : undefined
   if (line) {
