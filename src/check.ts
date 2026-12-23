@@ -124,6 +124,7 @@ export type Reply = { say: string; offer?: boolean }
 const words: [RegExp, string][] = [
   [/\bsine?\b/i, 'The sine of an angle is the side across from it divided by the longest side of the right triangle.'],
   [/\bcos(ine)?\b/i, 'The cosine of an angle is the side next to it divided by the longest side of the right triangle.'],
+  [/\bsolv/i, 'Solving an equation means finding the number that makes it true.'],
   [/right angle/i, 'A right angle is a square corner, 90°.'],
   [/pythag/i, 'Pythagoras: in a right triangle, the squares of the two short sides add up to the square of the longest.'],
   [/equation/i, 'An equation says that two things are equal. You may do the same thing to both sides.'],
@@ -169,14 +170,18 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   const fact = page.facts.find(([p]) => p.test(q))?.[1]
   // "is h 12?" and "why can't I use 13 as the height?" are claims, and checking a claim is free.
   const claim = claimIn(page, q)
-  if (claim && /\b(is|are|be|can|can't|cannot|could|isn't|not|use|equal|equals|right|correct|get|got|answer)\b|=/.test(q) && !/^(what|how)\b/.test(q)) {
+  // "can I divide by 3 first?" is about a move, not about a value.
+  if (claim && !/divid|multipl|\badd|subtract|plug|\bput\b|\bby -?\d/.test(q) && /\b(is|are|be|can|can't|cannot|could|isn't|not|use|equal|equals|right|correct|get|got|answer)\b|=/.test(q) && !/^(what|how)\b/.test(q)) {
     const said = claim.name ? `${claim.name} = ${claim.number}` : claim.number
-    const mark = judgeLine(page, said)
-    const yes = mark.status === 'ok' || (claim.name && mark.status === 'work')
+    let mark = judgeLine(page, said)
+    const unknown = [next, page.moves[page.moves.length - 1]].map((m) => m?.ink.match(/^([a-z]\w*) ?=/i)?.[1]).find(Boolean)
+    if (!claim.name && mark.status !== 'ok' && unknown) mark = judgeLine(page, `${unknown} = ${claim.number}`)
+    if (mark.status === 'work' && /^True.*[.] /.test(mark.note) && !/already|Kept/.test(mark.note)) return { say: mark.note }
+    const yes = mark.status === 'ok' || mark.status === 'work'
     if (yes && !why) return { say: `Yes, ${claim.name ? said : `${claim.number} fits`}. Write it as a line to put it on the page.` }
     if (yes) return { say: page.moves.find((m) => m.id === mark.move)?.why ?? 'Because it makes the line you started from true.' }
     if (mark.status !== 'huh') {
-      const because = fact ?? (claim.name && mark.note && !/^(Not true|Put your value)/.test(mark.note) ? mark.note : 'With this problem’s numbers it does not come out true.')
+      const because = fact ?? (mark.note && !/^(Not true|Put your value|Comes to|The two sides)/.test(mark.note) ? mark.note : 'With this problem’s numbers it does not come out true.')
       return { say: why ? because : `No. ${because}` }
     }
   }
@@ -195,5 +200,6 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (/help|hint|stuck|how (do|can|should|would|to)|next|what (do|should|now)|don'?t (know|get|understand)|idk|solve|answer|show me|start|explain|formula/.test(q))
     return { say: 'I can help with this step. Pick how much, and it goes on your loan card.', offer: true }
   if (fact) return { say: fact }
+  if (next && page.terms.some(([p]) => p.test(q))) return { say: `This question gets at it: ${next.nudge}` }
   return { say: 'I cannot answer that one reliably, so I will not guess. I can help with the next step, or explain a line you wrote.', offer: true }
 }

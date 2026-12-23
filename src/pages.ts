@@ -92,7 +92,7 @@ function triangle(p: Ref['p']): Page {
     title: 'Area of a triangle',
     subject: 'Geometry',
     prompt: `Two sides of a triangle are ${s} cm and the third is ${b} cm. Find its area.`,
-    names: [letter('h', 'height|altitude'), letter('A', 'area'), letter('b', 'base'), letter('s')],
+    names: [letter('h', 'height|altitude'), letter('A', 'area'), [/^([Bb]ase|b)/, 'b'], letter('s')],
     units: [],
     cases: [[{ h, A: (b * h) / 2, b, s: s + b / 2 }]],
     loose: Number.isInteger(h) ? 0 : 0.0015,
@@ -513,17 +513,19 @@ function linear(p: Ref['p']): Page {
       needs: [],
       match: (q) => q.parts[0].length > 1 && !/\(/.test(q.raw) && !settles(q, 'x') && q.parts[0].every((n) => poly(n)?.[0] === 0) && mentions(q.parts[0], 'x') && (a1 === 0 || a2 === 0 || q.parts[0].slice(0, 2).every((n) => mentions([n], 'x'))),
     })
-  if (!((a2 === 0 && b1 === 0) || (a1 === 0 && b2 === 0)))
+  // x/2 + x/3 = 10 has its numbers in place, but its x terms are still apart.
+  const apart = (eq.match(/x/g) ?? []).length > 1 && !moves.length
+  if (apart || !((a2 === 0 && b1 === 0) || (a1 === 0 && b2 === 0)))
     moves.push({
       id: 'gather',
-      name: a1 && a2 ? 'Gather x on one side' : 'Move the loose number',
+      name: a1 && a2 ? 'Gather x on one side' : b1 && b2 || (a1 ? b1 : b2) ? 'Move the loose number' : 'Collect the x terms',
       ask: 'Write a line with x on one side only and plain numbers on the other.',
       nudge: 'What could you do to both sides so that x appears only once?',
-      idea: a1 && a2 ? 'Take the smaller x term away from both sides, then move the plain numbers the other way.' : 'Undo the plain number next to the x term on both sides.',
+      idea: a1 && a2 ? 'Take the smaller x term away from both sides, then move the plain numbers the other way.' : (a1 ? b1 : b2) ? 'Undo the plain number next to the x term on both sides.' : 'Add the x terms together.',
       ink: a === 1 ? `x = ${fixed(flip ? b1 : b2)} ${(flip ? b2 : b1) < 0 ? '+' : '-'} ${fixed(Math.abs(flip ? b2 : b1))}` : `${sum(a, 0, 'x', frac)} = ${fixed(d, frac)}`,
       why: 'Doing the same thing to both sides keeps the balance and leaves one x term.',
       needs: moves.length ? ['open'] : [],
-      match: (q) => !settles(q, 'x') && q.parts[0].length > 1 && q.parts[0].some((n) => mentions([n], 'x') && poly(n)?.[2] === 0 && poly(n)?.[0] === 0 && !/\(/.test(q.raw)) && q.parts[0].some((n) => !mentions([n], 'x')),
+      match: (q) => !settles(q, 'x') && q.parts[0].length > 1 && q.parts[0].some((n) => mentions([n], 'x') && poly(n)?.[2] === 0 && poly(n)?.[0] === 0 && (!apart || (q.raw.match(/x/gi) ?? []).length === 1) && !/\(/.test(q.raw)) && q.parts[0].some((n) => !mentions([n], 'x')),
     })
   moves.push({
     id: 'value',
@@ -548,7 +550,7 @@ function linear(p: Ref['p']): Page {
     keys: ['x', '(', ')'],
     half: halfOf(l, r),
     facts: [
-      [/bracket|every|distribut|inside|both terms|expand/, 'A number in front of a bracket means that many copies of everything inside, so it multiplies each term.'],
+      [/bracket|every|distribut|inside|both terms|expand|\btoo\b|\balso\b/, 'A number in front of a bracket means that many copies of everything inside, so it multiplies each term.'],
       [/sign|minus|plus|negative|flip|positive/, 'A term does not jump across. You take it away from both sides, so it vanishes on one side and shows up on the other with the opposite sign.'],
       [/divid|multipl/, 'Dividing undoes multiplying. Do it to the whole of both sides and they stay equal.'],
       [/side|subtract|take|add|move/, 'An equation is a balance. Whatever you do to one side, do to the other, and it stays level.'],
@@ -876,7 +878,7 @@ function right(p: Ref['p']): Page {
       },
     ],
     wrong: (l) => {
-      if (fits(l, 'x', { x: leg ? k - a : a + k }, 0.0015)) return `Lengths do not ${leg ? 'subtract' : 'add up'} around a corner. Their squares do.`
+      if ([a + k, Math.abs(k - a)].some((v) => fits(l, 'x', { x: v }, 0.0015))) return 'Lengths do not add or subtract around a corner. Their squares do.'
       if (fits(l, 'x', { x: leg ? Math.hypot(a, k) : Math.sqrt(Math.abs(k * k - a * a)) }, 0.0015)) return leg ? `${k} is the longest side, so its square is the total and not one of the parts.` : 'x is the longest side here, so its square is the total and not one of the parts.'
       if (fits(l, 'x', { x: x * x }, 0.0015)) return 'That is x², the square built on that side. One more step turns it into a length.'
       if (fits(l, 'x', { x: (x * x) / 2 }, 0.0015)) return 'Halving does not undo a square. Which number times itself gives it?'

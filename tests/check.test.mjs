@@ -166,3 +166,14 @@ test('a question with a claim in it gets checked, and a why gets a reason', () =
   assert.match(ask('system', 'why can i add the equations?'), /keeps the result true/)
   assert.match(ask('right', 'why cant i just add the sides?'), /around a corner/)
 })
+
+table('one line, two statements', page('triangle'), [['h = 12, so A = 60', 'ok:area'], ['h = 12 so A = 60', 'ok:area'], ['cos(B) = 5/13', 'huh'], ['so h = 12', 'ok:solve']])
+table('one line, two letters', page('system'), [['x=4 y=3', 'ok:both'], ['x = 4 y = 2', 'no']])
+table('factored flight', page('launch'), [['t(11.47 - 4.9t) = 0', 'ok:time'], ['t(11.47 - 9.8t) = 0', 'work'], ['t(16.4 - 4.9t) = 0', 'no']])
+table('x terms apart', eq('x/2 + x/3 = 10'), [['5x/6 = 10', 'ok:gather'], ['5x = 60', 'ok:gather'], ['3x + 2x = 60', 'work'], ['x = 12', 'ok:value'], ['2x/5 = 10', 'no']])
+test('a claim about the wrong quantity is corrected, and a question about a move is not a claim', () => {
+  assert.match(answer(page('launch'), 'is t 1.17?', undefined, page('launch').moves[2]).say, /way up/)
+  assert.doesNotMatch(answer(page('linear'), 'can i divide by 3 first', undefined, page('linear').moves[0]).say, /^No/)
+  assert.match(answer(page('percent'), 'why is it not 57.6?', undefined, page('percent').moves[0]).say, /price now/)
+  assert.match(answer(page('right'), 'why not 18', undefined, page('right').moves[0]).say, /corner/)
+})

@@ -163,7 +163,9 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = [], t
   const times = names.some(([p]) => p.test('x')) ? '$&' : '·'
   for (const piece of tidy(raw)
     .replace(/(?<=[\d)]) ?x ?(?=[\d(a-wyz])/gi, times)
-    .split(/\s*(?:\bor\b|\band\b|;|,(?=\s*[a-z]\s*=)|,(?=\s*-?\d{1,2}(?!\d)))\s*/i)) {
+    // "x = 4 y = 3" is two statements with the comma left out.
+    .replace(/(=[^=]*?[\d)]) (?=[a-z] ?=)/gi, '$1; ')
+    .split(/\s*(?:\bor\b|\band\b|,?\s*\bso\b|;|,(?=\s*[a-z]\s*=)|,(?=\s*-?\d{1,2}(?!\d)))\s*/i)) {
     if (!piece) continue
     // "x = (5 ± 1)/2" is two statements written as one.
     if (piece.includes('±') && !typed) {
@@ -250,8 +252,13 @@ function rounding(sides: Node[]) {
   return slack
 }
 /** The largest term being added up, so "0 = 11.5 − 9.8t" is judged against 11.5 and not against 0. */
-const reach = (n: Node, env: Env): number =>
-  n.k === 'bin' && (n.op === '+' || n.op === '-') ? Math.max(reach(n.a, env), reach(n.b, env)) : Math.abs(value(n, env))
+const reach = (n: Node, env: Env): number => {
+  const m = bare(n)
+  if (m.k === 'neg') return reach(m.a, env)
+  if (m.k !== 'bin' || m.op === '^') return Math.abs(value(n, env))
+  if (m.op === '*') return reach(m.a, env) * reach(m.b, env)
+  return m.op === '/' ? reach(m.a, env) / Math.abs(value(m.b, env)) : Math.max(reach(m.a, env), reach(m.b, env))
+}
 export function holds(sides: Node[], env: Env, loose = 0) {
   if (sides.length < 2) return false
   const v = sides.map((s) => value(s, env))

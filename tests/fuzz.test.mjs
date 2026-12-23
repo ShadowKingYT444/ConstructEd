@@ -1,3 +1,4 @@
+import { equationRef } from '../src/bring.ts'
 // True lines, built by rearranging the real values, must never be called false. False ones must never pass.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -75,3 +76,37 @@ for (const s of starters)
       }
     }
   })
+
+const homework = ['x/3 + 2 = 7', '(x + 1)/2 = 4', '6 = 2(n + 1)', '(x+1)(x+2) = 0', 'x^2 + 4x + 1 = 0', '2x = 11', 'x^2 = 49', 'x/2 + x/3 = 10'].map((t) => equationRef(t).ref)
+for (const s of [...starters, ...homework])
+  test(`${build(s).prompt.slice(0, 50)}: the tutor's lines are true on 120 new problems, and each takes its own step`, () => {
+    for (let k = 0; k < 120; k++) {
+      const p = build(k ? fresh(s, k) : s)
+      const seen = []
+      for (const m of p.moves.filter((x) => x.ink !== 'draw')) {
+        const r = judgeLine(p, m.ink, [], seen)
+        assert.equal(`${r.status}:${r.move}`, `ok:${m.id}`, `${p.prompt} | ${m.ink} | ${r.note}`)
+        seen.push(m.ink)
+      }
+      assert.doesNotMatch(JSON.stringify([p.prompt, p.answer, p.moves]), /NaN|undefined|Infinity|\d\.\d{4,}/, p.prompt)
+    }
+  })
+test('pairs of equations and right triangles: 200 problems, no wrong verdict', () => {
+  for (let k = 0; k < 200; k++) {
+    const two = build(fresh(starters.find((s) => s.family === 'system'), k))
+    const { x, y } = two.cases[0][0]
+    want(two, `x = ${x}, y = ${y}`, 1)
+    want(two, `x = ${x}, y = ${y + 1}`, 0)
+    want(two, `x = ${x + 2}`, 0)
+    want(two, `x + y = ${x + y}`, 1)
+    want(two, `3x - 2y = ${3 * x - 2 * y + 1}`, 0)
+    const side = build(fresh(starters.find((s) => s.family === 'right'), k))
+    const { a, b, c } = side.ref.p
+    const v = side.cases[0][0].x
+    want(side, c ? `x^2 = ${c}^2 - ${a}^2` : `x^2 = ${a ** 2} + ${b ** 2}`, 1)
+    want(side, c ? `x^2 = ${c}^2 + ${a}^2` : `x^2 + ${a}^2 = ${b}^2`, 0)
+    want(side, `x = ${v}`, 1)
+    want(side, `x = ${v * v}`, 0)
+    want(side, `x = ${a + (b ?? c)}`, 0)
+  }
+})
