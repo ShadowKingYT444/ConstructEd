@@ -158,3 +158,23 @@ test('asking for the area itself is not a question about a word', () => {
   const page = build(readGuide('Find the area of a circle with radius 5 cm')[0].ref)
   assert.doesNotMatch(answer(page, 'what is the area?', undefined, page.moves[0]).say, /flat space|78/)
 })
+
+// A right final answer has to finish the page in any of the ways that people write it.
+const finals = {
+  'Solve x^2 - 5x + 6 = 0': ['x = 2 or x = 3', '{2, 3}', 'x₁ = 2, x₂ = 3', 'x=2 x=3', '2 and 3'],
+  'Solve the system: x + y = 5, x - y = 1': ['(3, 2)', '(x, y) = (3, 2)', 'x: 3, y: 2', 'y = 2, x = 3'],
+  'Solve 3x - 4 > 11': ['x > 5', '5 < x', '(5, ∞)', 'x is greater than 5'],
+  'Differentiate y = 3x^2 + 2x - 5': ['dy/dx = 6x + 2', 'd/dx = 6x + 2', "f'(x) = 6x + 2", 'y prime = 6x + 2'],
+  'Work out 3/4 + 1/6': ['11/12', 'x = 11/12', '0.9167', '0.91666'],
+  'A shirt costs $40 and is on sale for 20% off. What is the sale price?': ['$32', '32 dollars', 'the sale price is $32'],
+  'A price goes up from $50 to $60. What is the percent increase?': ['20 percent', '20% increase', 'p = 20'],
+  'Find the area of a circle with radius 5 cm': ['25π', '78.5 square centimeters', '≈ 78.5', 'Area = 78.54 cm^2'],
+  'A 5 m ladder makes an angle of 65° with the ground. How high up the wall does it reach?': ['4.5 m', 'h ≈ 4.5', '453 cm'],
+  'Solve 5x + 3 = 28': ['x: 5', 'x == 5', 'so x = 5', '5'],
+  'Factor x^2 + 7x + 12': ['(x + 3) x (x + 4)', '(4 + x)(3 + x)'],
+}
+for (const [text, answers] of Object.entries(finals))
+  test(`final answers to: ${text}`, () => {
+    const page = build(readGuide(text)[0].ref)
+    for (const line of answers) assert.equal(judgeLine(page, line).move, page.moves.at(-1).id, line)
+  })

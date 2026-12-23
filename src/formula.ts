@@ -52,7 +52,7 @@ export function solve(k: string, want: string, v: Env): number {
   return value(readLine(want === all[0] ? rules[k].rule : rules[k].back[want], names).parts[0][0], { ...v, pi: Math.PI })
 }
 /** Other names people use for the letter a rule starts with. */
-const also: Record<string, RegExp> = { speed: /^(speed|s)/i, density: /^(ρ|rho)/i, off: /^(new price|price|cost)/i, up: /^(new price|price|cost)/i }
+const also: Record<string, RegExp> = { speed: /^(speed|s)/i, density: /^(ρ|rho)/i, off: /^(new price|sale price|final price|price is|price|new cost|cost|total)/i, up: /^(new price|final price|price is|price|new cost|cost|total)/i }
 /** 25π and 5/π are finished answers, and exact ones. */
 const exact = (n: Node): boolean => {
   const m = bare(n)

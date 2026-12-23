@@ -14,14 +14,38 @@ export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: 
 const lengths: Record<string, number> = { mm: 0.1, cm: 1, m: 100, km: 100000 }
 /** 453 cm is 4.53 m on a page in metres, and "1 and 3/20" is 1 3/20. */
 function plainly(page: Page, raw: string) {
-  const own = ({ ladder: 'm', right: 'cm', triangle: 'cm' } as Record<string, string>)[page.ref.family]
-  const text = page.ref.family === 'fraction' ? raw.replace(/(\d) and (\d+ ?\/ ?\d+)/gi, '$1 $2') : raw
+  const { family, p } = page.ref
+  const own = ({ ladder: 'm', right: 'cm', triangle: 'cm' } as Record<string, string>)[family]
+  let text = raw
+    .replace(/[₁₂]/g, (d) => (d === '₁' ? '1' : '2'))
+    .replace(/={2,}/g, '=')
+    // "x: 3, y: 2"
+    .replace(/(^|[,;]\s*|\band\s+)([a-z])\s*:\s*(?=[-−+.\d])/gi, '$1$2 = ')
+    // An x between two brackets with space around it is a times sign.
+    .replace(/\)\s+x\s+\(/gi, ')(')
+  if (family === 'fraction') {
+    const [a, b = 1] = page.answer.replace('−', '-').split('/').map(Number)
+    text = text.replace(/^\s*[a-z]\s*=\s*/i, '').replace(/(\d) and (\d+ ?\/ ?\d+)/gi, '$1 $2')
+    // 0.91666 is 11/12 with the end cut off instead of rounded.
+    text = text.replace(/\d*\.\d{3,}/g, (d) => { const long = 10 ** d.split('.')[1].length; return Math.trunc((a / b) * long + 1e-9) / long === Number(d) ? String(a / b) : d })
+  }
+  if (/^(derive|tangent)$/.test(family)) text = text.replace(/^\s*d\s*\/\s*dx\s*=/i, "y' =").replace(/\b([yf]) prime\b/gi, "$1'")
+  if (family === 'formula') {
+    text = text.replace(/^\s*the\s+/i, '').replace(/^\s*[≈~]\s*(?=[\d$.])/, '')
+    if (/^(part|off|up|grow|drop)$/.test(String(p.k))) text = text.replace(/\s*percent\b/gi, '%').replace(/%\s*(?:increase|decrease|rise|drop|more|less|up|down)\s*$/i, '%')
+  }
   return own ? text.replace(/(\d+(?:\.\d+)?) ?(mm|cm|km|m)(?![a-z²³^\d])/g, (all, n, u) => (u === own ? all : `${Number(((Number(n) * lengths[u]) / lengths[own]).toFixed(6))} ${own}`)) : text
 }
 
 export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
   if (raw.length > 400) return { status: 'huh', note: 'That is too long for one line. Write one step on each line.' }
   let mark = judge(page, plainly(page, raw), done, seen)
+  // "4.5 m" on its own answers the question when that is what the page asks for.
+  if (mark.status === 'huh' && /^\s*[≈~]?\s*\d+(?:\.\d+)?\s*[a-z²³/]*\s*$/i.test(raw)) {
+    const letter = page.moves[page.moves.length - 1].ink.match(/^([a-z]\w*) ?=/i)?.[1]
+    const again = letter ? judge(page, plainly(page, `${letter} = ${raw.replace(/[≈~]/, '')}`), done, seen) : mark
+    if (again.status === 'ok') mark = again
+  }
   if (mark.status === 'no' && page.turned) mark = { ...mark, note: page.turned(raw, mark.note) }
   return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
 }
