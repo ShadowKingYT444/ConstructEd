@@ -4,11 +4,11 @@ import type { Line, Names, Node } from './math.ts'
 import { fixed, gcd, lcm, letter, ratio, spell, xNames } from './pages.ts'
 import type { Move, Page, Ref } from './pages.ts'
 import { bends } from './slips.ts'
-import { isWhole, addends, collect, collected, factors, isSum, pieces, splits, wholes } from './whole.ts'
+import { isWhole, addends, collect, collected, factors, isMono, isSum, pieces, splits, wholes } from './whole.ts'
 import type { Term, Whole } from './whole.ts'
 
-const ups = '⁰¹²³⁴⁵⁶'
-export const pretty = (t: string) => t.replace(/\^(\d)/g, (_, d) => ups[d]).replace(/-/g, '−').replace(/ ?\* ?/g, ' · ')
+const ups = '⁰¹²³⁴⁵⁶⁷⁸⁹'
+export const pretty = (t: string) => t.replace(/\^(\d+)/g, (_, d: string) => [...d].map((c) => ups[Number(c)]).join('')).replace(/-/g, '−').replace(/ ?\* ?/g, ' · ')
 const power = (p: number) => (p === 0 ? '' : p === 1 ? 'x' : `x^${p}`)
 export const write = (all: Term[]) =>
   all.map(([c, p], i) => `${i ? (c < 0 ? ' - ' : ' + ') : c < 0 ? '-' : ''}${p && Math.abs(c) === 1 ? '' : fixed(Math.abs(c))}${power(p)}`).join('') || '0'
@@ -71,6 +71,56 @@ export function expand(p: Ref['p']): Page {
       needs: moves.map((m) => m.id),
       match: some(collected),
     })
+  // x² · x³, (2x)³ and x⁵/x²: the work is in counting the x's.
+  const raised: Node[] = []
+  let over = false
+  let joined = false
+  walk(node, (m) => {
+    if (m.k !== 'bin' || !mentions([m], 'x')) return
+    if (m.op === '^' && bare(m.a).k !== 'var') raised.push(m)
+    if (m.op === '/' && mentions([m.b], 'x')) over = true
+    if (m.op === '*' && mentions([m.a], 'x') && mentions([m.b], 'x')) joined = true
+  })
+  const powers = !moves.length
+  const numbers = (given.replace(/\^\d+/g, '').match(/\d+/g) ?? []).length
+  if (powers)
+    moves.push({
+      id: 'powers',
+      name: raised.length ? 'Work out the power' : over ? 'Divide the powers' : joined ? 'Multiply the powers' : 'Shorten it',
+      ask: `Write ${end.length > 1 ? 'every term' : 'it'} with one number and one power of x.`,
+      nudge: raised.length ? 'A power tells you how many times to write the bracket. Write it out that many times. What do you get?' : over ? 'Write out every x on top and every x at the bottom. How many are left when you cancel?' : joined ? 'x² means x · x. If you write out every x, how many are multiplied together?' : 'Which numbers here can be worked out already?',
+      idea: raised.length ? `The power outside belongs to everything in the bracket. ${numbers ? 'Raise the number to it, and multiply' : 'Multiply'} the exponent of x by it.${joined ? ' Then add the exponents of the parts that are multiplied.' : ''}` : over ? `${numbers > 1 ? 'Divide the numbers. For x, subtract' : 'Subtract'} the exponent at the bottom from the one on top.` : joined ? (numbers > 1 ? 'Multiply the numbers. For x, add the exponents.' : 'Add the exponents. An x on its own counts as one.') : 'Work out the numbers first and leave x alone.',
+      ink: write(end),
+      why: raised.length ? `The whole bracket is multiplied by itself${numbers ? ', so the number in it is multiplied just as often as the x' : ', so you get that many rows of x’s'}.` : over ? 'Every x at the bottom cancels one x on top.' : joined ? 'An exponent counts how many x’s are multiplied, and here the two counts are put together.' : 'The numbers can be worked out without knowing x.',
+      needs: [],
+      match: some(collected),
+    })
+  /** Names the slip in one power of x. */
+  const miscount = (c: number, q: number) => {
+    const [C, P] = end[0]
+    const [m] = raised
+    if (m?.k === 'bin') {
+      const [[ic, ip]] = pieces(m.a)!
+      const k = value(m.b, {})
+      const inside = pretty(write([[ic, ip]]))
+      if (!joined && q === P && ic !== 1 && same(c, ic)) return `The power belongs to the ${fixed(ic)} too. It’s in the bracket with the x.`
+      if (!joined && q === P && same(c, ic * k)) return `That’s ${fixed(ic)} times ${k}. A power of ${k} multiplies ${fixed(ic)} by itself instead.`
+      if (!joined && ip > 1 && q === ip + k) return `That adds the exponents. Write ${inside} down ${k} times. How many x’s is that?`
+    } else {
+      const f = over ? [] : factors(node).filter((x) => mentions([x], 'x')).map((x) => pieces(x)![0][1])
+      if (f.length > 1 && P !== q && q === f.reduce((a, b) => a * b)) return `That multiplies the exponents. Count the x’s instead: ${f.slice(0, -1).join(', ')} and then ${f[f.length - 1]} more.`
+      if (f.length > 1 && f.includes(1) && q === P - f.filter((x) => x === 1).length) return 'An x without an exponent is still one x, so it counts too.'
+      const g = over ? [] : factors(node).map((x) => pieces(x)![0][0]).filter((x) => x !== 1)
+      if (g.length > 1 && q === P && same(c, g.reduce((a, b) => a + b))) return 'The numbers in front are multiplied, not added.'
+      const top = over && node.k === 'bin' ? [pieces(node.a)![0], pieces(node.b)![0]] : null
+      if (top && q !== P && q === top[0][1] / top[1][1]) return 'That divides the exponents. Write out the x’s on top and at the bottom, and cancel them one by one.'
+      if (top && q === top[0][1] + top[1][1]) return 'That adds the exponents. The bottom takes x’s away.'
+      if (top && q === P && same(c, top[0][0] - top[1][0])) return 'The numbers are divided too, not subtracted.'
+    }
+    if (q === P) return `The power of x is right. Look at the number in front again.`
+    if (same(c, C)) return `The number in front is right. Count the x’s again.`
+    return `Take the numbers and the x’s one at a time. How many x’s are there in all?`
+  }
   const page: Page = {
     ...base({
       at: (x) => value(node, { x }),
@@ -81,6 +131,7 @@ export function expand(p: Ref['p']): Page {
         const q = pieces(n) && collect(pieces(n)!)
         if (!q) return
         const is = (t: Term[] | null) => !!t && JSON.stringify(collect(t)) === JSON.stringify(q)
+        if (isMono(node)) return q.length === 1 ? miscount(...q[0]) : 'That’s a sum, and there’s nothing to add in the problem.'
         for (const [note, bent] of bends(node)) if (is(pieces(bent)) && !is(all)) return note
         if (q.length === 1 && end.length === 2 && q[0][0] === end[0][0] + end[1][0]) return 'Those terms aren’t alike, so they can’t be joined into one.'
         const off = [5, 4, 3, 2, 1, 0].filter((k) => !same(at(q, k), at(end, k)))
@@ -98,11 +149,12 @@ export function expand(p: Ref['p']): Page {
       },
     }),
     ref: { family: 'expand', p },
-    title: open ? 'Multiply out' : 'Simplify',
+    title: open ? 'Multiply out' : isMono(node) ? 'Exponents' : 'Simplify',
     subject: 'Algebra',
     prompt: `${open ? (moves.length > 1 ? 'Expand and simplify' : 'Expand') : 'Simplify'} ${pretty(given)}.`,
     answer: pretty(write(end)),
     facts: [
+      ...(powers ? [[/exponent|power|small number|add|count|x’s|multipl|divid|cancel/, 'x³ is short for x · x · x. When you’re not sure of a rule for exponents, write out every x and count them.'] as [RegExp, string]] : []),
       [/sign|minus|negative/, /-\s*\d*\(/.test(given) ? 'A minus in front of a bracket is the same as −1 times the bracket, so every sign inside changes.' : 'Each term keeps the sign in front of it. A positive number times a negative one is negative, and two negatives make a positive.'],
       [/bracket|every|distribut|expand|multipl|both/, 'A bracket is one thing. Two lots of (x + 3) is two lots of x and two lots of 3.'],
       [/middle|four|cross/, 'The x of each bracket also meets the number in the other one. Those two products make the middle term.'],
@@ -110,7 +162,7 @@ export function expand(p: Ref['p']): Page {
       [/square|power/, 'A power says how many times something is multiplied by itself, and (x + 3)² is (x + 3)(x + 3).'],
     ],
     moves,
-    partly: (l) => (wholes(l, page).some((n) => splits(n)) ? 'True. There is still a bracket to multiply out.' : wholes(l, page).length ? 'True. There are still like terms to collect.' : undefined),
+    partly: (l) => (!powers && wholes(l, page).some((n) => splits(n)) ? 'True. There is still a bracket to multiply out.' : wholes(l, page).length ? (powers || wholes(l, page).some((n) => addends(n).length === end.length) ? 'True. It can still be written shorter.' : 'True. There are still like terms to collect.') : undefined),
   }
   return spell(page, p.v)
 }
@@ -152,7 +204,7 @@ export function factor(p: Ref['p']): Page {
         id: 'pair',
         name: 'Find the two numbers',
         ask: `You have ${pretty(write(rest))}. Which two numbers do you need? Write them as a sum or a product.`,
-        nudge: 'Think of (x + m)(x + n) multiplied out. What becomes of m and n?',
+        nudge: 'Two brackets such as (x + 2)(x + 5) are multiplied out. What happens to the 2 and the 5?',
         idea: `Find two numbers that multiply to ${pretty(String(A * C))} and add to ${pretty(String(B))}.`,
         ink: `${m} + ${two(n)} = ${B}`,
         why: `They also multiply to ${pretty(String(A * C))}, and both have to be right.`,

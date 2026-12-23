@@ -6,6 +6,7 @@ import type { State } from './kinds.ts'
 
 type Props = { s: State; set: (next: Partial<State>) => void }
 const snap = (n: number, step: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n / step) * step))
+const raise = (n: number) => (n === 1 ? '' : [...String(n)].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]).join(''))
 const r2 = (n: number) => String(Number(n.toFixed(2))).replace('-', '−')
 
 /** An SVG whose handles follow the pointer. */
@@ -55,7 +56,9 @@ export const figures: Record<string, (p: Props) => ReactNode> = {
     )
   },
   squares: ({ s, set }) => {
-    const k = 21
+    // The size stays the same while the angle moves, so it's chosen to fit the widest angle.
+    const tall = Math.max(...[30, 60, 90, 110, 130, 150].map((d) => { const r = (d * Math.PI) / 180; return s.b * Math.sin(r) + Math.max(0, s.a - s.b * Math.cos(r)) }))
+    const k = Math.min(21, 184 / tall)
     const o = [205, 196]
     const t = (s.angle * Math.PI) / 180
     const [A, B] = [[o[0] + s.a * k, o[1]], [o[0] + s.b * k * Math.cos(t), o[1] - s.b * k * Math.sin(t)]]
@@ -109,6 +112,25 @@ export const figures: Record<string, (p: Props) => ReactNode> = {
       </Board>
     )
   },
+  rows: ({ s }) => (
+    <Board name={`${s.a} x's in one row and ${s.b} in the next`}>
+      {[s.a, s.b].map((n, r) => Array.from({ length: n }, (_, i) => (
+        <g key={`${r}-${i}`}><rect x={36 + i * 56} y={54 + r * 84} width="48" height="48" className={r ? 'fill' : 'plain'} /><Word x={60 + i * 56} y={84 + r * 84}>x</Word></g>
+      )))}
+      <Word x={230} y={262} you>{`x${raise(s.a)} · x${raise(s.b)} is ${s.a + s.b} x’s, so x${raise(s.a + s.b)}`}</Word>
+    </Board>
+  ),
+  reach: ({ s }) => (
+    <Board name={`${s.rows} rows with one x and ${s.dots} dots in each`}>
+      {Array.from({ length: s.rows }, (_, r) => (
+        <g key={r}>
+          <rect x="30" y={22 + r * 44} width="150" height="34" className="fill" /><Word x={105} y={45 + r * 44}>x</Word>
+          {Array.from({ length: s.dots }, (_, i) => <circle key={i} cx={214 + i * 38} cy={39 + r * 44} r="13" className="weight" />)}
+        </g>
+      ))}
+      <Word x={230} y={278} you>{`${s.rows}(x + ${s.dots}) = ${s.rows === 1 ? '' : s.rows}x + ${s.rows * s.dots}`}</Word>
+    </Board>
+  ),
   bag: ({ s }) => (
     <Board name={`A bag with ${s.dark} dark and ${s.white} white marbles`}>
       <path d="M90 60Q60 280 120 284H340Q400 280 370 60" className="solid-line" />

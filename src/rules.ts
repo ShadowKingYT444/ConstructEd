@@ -3,7 +3,7 @@ import { readLine } from './math.ts'
 import { unitsIn } from './units.ts'
 import { gcd, xNames } from './pages.ts'
 import { rules } from './formula.ts'
-import { collect, pieces, splits } from './whole.ts'
+import { collect, collected, pieces } from './whole.ts'
 import type { Node } from './math.ts'
 import type { Ref } from './pages.ts'
 import type { Term } from './whole.ts'
@@ -19,7 +19,7 @@ function oneLetter(raw: string): { why?: string; node?: Node; terms?: Term[]; e?
   try {
     const node = readLine(raw.replace(new RegExp(v, 'g'), 'x'), xNames).parts[0][0]
     const terms = pieces(node)
-    if (!terms || terms.some(([, p]) => p > 6 || p < 0)) return { why: 'I can check powers of one letter so far, not letters under a fraction.' }
+    if (!terms || terms.some(([, p]) => p > (terms.length > 1 ? 6 : 12) || p < 0)) return { why: 'I can check powers of one letter so far, not letters under a fraction.' }
     return { node, terms, e: raw.replace(new RegExp(v, 'g'), 'x').trim(), ...(v === 'x' ? {} : { v }) }
   } catch {
     return { why: 'I can’t read this expression.' }
@@ -52,9 +52,9 @@ export function expressionRef(text: string): Read {
   const sign = t.match(/^(?:find )?d ?\/ ?dx ?(?:of )?[([]?(.+?)[)\]]?$/i)
   if (sign && /x/.test(sign[1])) return expressionRef(`differentiate ${sign[1]}`)
   // Only an expression, with no word about what to do with it.
-  if (/^[-+*·^().\d\sa-z]+$/i.test(t) && !/[a-z]{2}/i.test(t) && /[a-z]/i.test(t) && /\d/.test(t) && /[-+(]/.test(t)) {
+  if (/^[-+*·^/().\d\sa-z]+$/i.test(t) && !/[a-z]{2}/i.test(t) && /[a-z]/i.test(t) && /\d/.test(t) && (/[-+(]/.test(t) || (/\^.*[*·/a-z]/i.test(t) && !collected(oneLetter(t).node ?? { k: 'num', v: 0 } as Node)))) {
     const got = oneLetter(t)
-    if (got.terms && (splits(got.node!) || collect(got.terms).length < got.terms.length)) return expressionRef(`expand ${t}`)
+    if (got.terms && !collected(got.node!)) return expressionRef(`expand ${t}`)
     return { why: got.why ?? 'Say what to do with this one: factor it, differentiate it, or set it equal to something.' }
   }
   if (/^(?:differentiate|derive)\s+(?:y ?= ?|f\(x\) ?= ?)?-?\d+(?:\.\d+)?\s*\.?$/i.test(t)) return { why: 'A number on its own never changes, so its derivative is 0. There’s no step in it to check.' }
@@ -67,11 +67,11 @@ export function expressionRef(text: string): Read {
     if (got.v) return { why: 'I can differentiate with respect to x so far.' }
     return { ref: { family: 'derive', p: { e: got.e!, ...(x === undefined ? {} : { x: Number(x) }) } } }
   }
-  const ex = t.match(/^(?:expand(?: and simplify)?|multiply(?: out| the (?:binomials|polynomials|brackets))?|find the product(?: of)?|use foil(?: to (?:multiply|expand))?|distribute|simplify|(?:collect|combine) (?:the )?like terms(?: in)?)\s*:?\s*([^=]+)$/i)
+  const ex = t.replace(/^write (?:this |it )?(?:as|using) (?:a single|one) (?:power|exponent)\s*:?\s*/i, 'simplify ').match(/^(?:expand(?: and simplify)?|multiply(?: out| the (?:binomials|polynomials|brackets))?|find the product(?: of)?|use foil(?: to (?:multiply|expand))?|distribute|simplify|(?:collect|combine) (?:the )?like terms(?: in)?)\s*:?\s*([^=]+)$/i)
   if (ex) {
     const got = oneLetter(ex[1])
     if (!got.terms) return { why: got.why }
-    if (!splits(got.node!) && collect(got.terms).length === got.terms.length) return { why: 'This is already as short as it gets.' }
+    if (collected(got.node!)) return { why: 'This is already as short as it gets.' }
     if (!collect(got.terms).length) return { why: 'Everything in this one cancels out.' }
     return { ref: { family: 'expand', p: { e: got.e!, ...(got.v ? { v: got.v } : {}) } } }
   }

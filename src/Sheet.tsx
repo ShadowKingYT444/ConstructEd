@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { readLine } from './math.ts'
-import { build } from './pages.ts'
+import { build, proof } from './pages.ts'
 import type { Pt } from './pages.ts'
 import { answer, bareAnswer, judgeLine, judgeStroke } from './check.ts'
 import type { Mark as Verdict, } from './check.ts'
@@ -172,9 +172,9 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   const leans = (n: number, wrong = false) => (n ? { text: `${wrong ? 'I left out a wrong line.' : `That skips ${n === 1 ? 'a step' : `${n} steps`}.`} ${wrong ? (n === 1 ? 'The right one is' : 'The right ones are') : n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
 
   /** Opens something to play with that tests the idea behind this page. */
-  const check = () => {
+  const check = (about?: string) => {
     const id = uid()
-    update((s) => ({ ...s, checks: [...(s.checks ?? []), { id, t: Date.now(), kind: kindFor(page.ref), seed: (s.checks?.length ?? 0) + (s.t % 97), tries: 0, ok: false }] }))
+    update((s) => ({ ...s, checks: [...(s.checks ?? []), { id, t: Date.now(), kind: about ?? kindFor(page.ref), seed: (s.checks?.length ?? 0) + (s.t % 97), tries: 0, ok: false }] }))
     setTimeout(() => document.querySelector('.check:last-of-type')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60)
   }
   const write = (text: string, who: 'you' | From = helper ? 'helper' : 'you') => {
@@ -313,7 +313,13 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             </div>
           )}
           <p ref={said} className={`note ${note?.bad ? 'bad' : ''}`} role="status">{note?.text}</p>
-          {note?.bad && slips > 1 && !readOnly && !sheet.checks?.length && <p className="note try">Not clicking yet? <button className="link" onClick={check}>Play with the idea for a minute</button>, then come back to this line.</p>}
+          {!next && !lifted && by === 'you' && taken.length > 0 && (
+            <div className="solved">
+              <b>{onPage.length ? 'Finished, with some help' : 'Solved'}</b>
+              {onPage.length ? `${onPage.length === 1 ? 'One step on this page is' : `${onPage.length} steps on this page are`} borrowed. Lift the red ink and see what’s left.` : proof(page) ?? 'Every step that counts is on the page.'}
+            </div>
+          )}
+          {note?.bad && slips > 1 && !readOnly && !sheet.checks?.length && <p className="note try">Not clicking yet? <button className="link" onClick={() => check(/bracket/.test(note.text) && /^(linear|inequality|expand)$/.test(page.ref.family) ? 'reach' : undefined)}>Play with the idea for a minute</button>, then come back to this line.</p>}
           {!readOnly && !lifted && next && (
             <>
               {keys && <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />}
@@ -365,7 +371,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           )}
         </div>
         {!lifted && sheet.checks?.map((c) => (
-          <CheckView key={c.id} of={page.ref} at={c} save={(to) => update((s) => ({ ...s, checks: s.checks?.map((x) => (x.id === to.id ? to : x)) }))} next={c === sheet.checks!.at(-1) ? check : undefined} />
+          <CheckView key={c.id} of={page.ref} at={c} save={(to) => update((s) => ({ ...s, checks: s.checks?.map((x) => (x.id === to.id ? to : x)) }))} next={c === sheet.checks!.at(-1) ? () => check() : undefined} />
         ))}
       </article>
 
@@ -390,7 +396,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
           </p>
         )}
-        {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on the borrowed one. Your arithmetic was fine, but it started from a step you didn’t do yourself.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}
+        {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id) && sheet.entries.some((e) => e.by === 'you' && e.move === s.id)) ? 'The lines that fell were built on the borrowed one. Your arithmetic was fine, but it started from a step you didn’t do yourself.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key">Lines marked <b>working</b> are right too. They just don’t finish a step on their own.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (
@@ -409,7 +415,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           </>
         )}
         {!next && !owed.length && !readOnly && !after && <button className="solid big" onClick={newPage}>Start a new problem</button>}
-        {!readOnly && !lifted && sheet.checks?.at(-1)?.ok !== false && <button className={!next && !owed.length && !sheet.checks?.length ? 'quiet big' : 'quiet'} onClick={check}>{sheet.checks?.length ? 'Another check' : 'Check I get it'}</button>}
+        {!readOnly && !lifted && sheet.checks?.at(-1)?.ok !== false && <button className={!next && !owed.length && !sheet.checks?.length ? 'quiet big' : 'quiet'} onClick={() => check()}>{sheet.checks?.length ? 'Another check' : 'Check I get it'}</button>}
         {lifted && <button className="quiet" onClick={() => update((s) => ({ ...s, lifted: false }))}>Put the ink back</button>}
         {sheet.entries.length > 1 && !lifted && upTo !== -1 && <button className="quiet" onClick={() => setUpTo(upTo === null || upTo >= sheet.entries.length ? 0 : null)}>{upTo !== null && upTo < sheet.entries.length ? 'Stop the replay' : 'Replay this page'}</button>}
       </aside>

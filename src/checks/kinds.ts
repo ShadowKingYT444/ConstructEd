@@ -4,6 +4,9 @@ import { build } from '../pages.ts'
 import type { Family, Ref } from '../pages.ts'
 import { rules, solve } from '../formula.ts'
 import { shapeOf } from '../turn.ts'
+import { readLine } from '../math.ts'
+import { xNames } from '../pages.ts'
+import { isMono } from '../whole.ts'
 
 export type State = Record<string, number>
 export type Control = { key: string; label: string; min: number; max: number; step: number; unit?: string }
@@ -88,6 +91,33 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
       ok: (s) => s.lx * s.x + s.ln === s.rx * s.x + s.rn && ((s.lx === 1 && !s.ln && !s.rx) || (s.rx === 1 && !s.rn && !s.lx)),
       hint: (s) => (s.lx * s.x + s.ln !== s.rx * s.x + s.rn ? 'The scale isn’t level, so the two sides aren’t equal any more. What did you take from one side only?' : `It’s level, so this is still true: ${side(s.lx, s.ln)} = ${side(s.rx, s.rn)}. What else can you take off both sides?`),
       done: `One x box weighs the same as ${x} weights, so x = ${x}. That’s what solving is.`,
+    }
+  },
+  rows: (seed) => {
+    const want = pick(seed, [7, 8, 6, 9])
+    return {
+      kind: 'rows', title: 'What does an exponent count?',
+      guess: { ask: 'x² · x³ is written out as one long row of x’s. How many x’s are in it?', options: ['5', '6', '23'], right: 0, why: 'There are two, and then three more. That’s why exponents are added when powers are multiplied.' },
+      task: `Pick two different exponents so that the powers multiply to x${'⁰¹²³⁴⁵⁶⁷⁸⁹'[want]}.`,
+      start: { a: 2, b: 3 },
+      controls: [{ key: 'a', label: 'First exponent', min: 1, max: 7, step: 1 }, { key: 'b', label: 'Second exponent', min: 1, max: 7, step: 1 }],
+      ok: (s) => s.a + s.b === want && s.a !== s.b,
+      hint: (s) => (s.a + s.b === want ? 'That’s the right number of x’s. Now do it with two different exponents.' : `${s.a} and ${s.b} make ${s.a + s.b} x’s in a row. You need ${want}.`),
+      done: `Count them: the two rows hold ${want} x’s together. Multiplying the exponents would have given a different number.`,
+    }
+  },
+  reach: (seed) => {
+    const [n, k] = [[3, 4], [2, 5], [4, 3], [3, 2]][Math.abs(seed) % 4]
+    const [N, K] = [[4, 5], [3, 4], [2, 6], [5, 3]][Math.abs(seed) % 4]
+    return {
+      kind: 'reach', title: 'How far does a number in front reach?',
+      guess: { ask: `There are ${n} rows. Each row has one x and ${k} dots. How many dots are there in all?`, options: [String(k), String(n * k), String(n + k)], right: 1, why: `Every row brings its own ${k}. So ${n}(x + ${k}) is ${n}x + ${n * k}, not ${n}x + ${k}.` },
+      task: `Build ${N}x + ${N * K}.`,
+      start: { rows: n, dots: k },
+      controls: [{ key: 'rows', label: 'Rows', min: 1, max: 5, step: 1 }, { key: 'dots', label: 'Dots in each row', min: 1, max: 6, step: 1 }],
+      ok: (s) => s.rows === N && s.dots === K,
+      hint: (s) => `You have ${s.rows}(x + ${s.dots}), and that’s ${s.rows === 1 ? '' : s.rows}x + ${s.rows * s.dots}. ${s.rows === N ? 'The x’s are right. Look at the dots.' : 'Start with the number of x’s.'}`,
+      done: `${N}(x + ${K}) = ${N}x + ${N * K}. Each row has its own x and its own ${K}, so the ${N} reaches both.`,
     }
   },
   bag: (seed) => {
@@ -339,6 +369,8 @@ const byRule: Record<string, string> = { third: 'corners', fall: 'drop', tri: 's
 
 const side = (x: number, n: number) => [x ? `${x === 1 ? '' : x}x` : '', n ? String(n) : ''].filter(Boolean).join(' + ') || '0'
 const byShape = { root: 'rooted', abs: 'apart', under: 'share' }
-export const kindFor = (ref: Ref) => (ref.family === 'turn' ? byShape[(shapeOf(String(ref.p.eq)) as { kind: 'root' }).kind] : ref.family === 'formula' ? byRule[String(ref.p.k)] ?? 'scale' : byFamily[ref.family]!)
+/** One bracket with something in front of it, one term made of powers, or two brackets. */
+const expandKind = (e: string) => (isMono(readLine(e, xNames).parts[0][0]) ? 'rows' : (e.match(/\(/g) ?? []).length === 1 && !/\)\s*(?:\^|²)/.test(e) ? 'reach' : 'tiles')
+export const kindFor = (ref: Ref) => (ref.family === 'expand' ? expandKind(String(ref.p.e)) : ref.family === 'turn' ? byShape[(shapeOf(String(ref.p.eq)) as { kind: 'root' }).kind] : ref.family === 'formula' ? byRule[String(ref.p.k)] ?? 'scale' : byFamily[ref.family]!)
 export const checkFor = (ref: Ref, seed: number, kind = kindFor(ref)): Check => kinds[kind](seed, ref)
 export const allKinds = Object.keys(kinds)

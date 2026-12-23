@@ -55,7 +55,8 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
   const v: Record<string, string> = letters.length === 1 && letters[0] !== 'x' ? { v: letters[0] } : {}
   const joined = text.match(/(?<![a-z])([a-z])(\d)(?![\d.]*[a-z(])/i)
   if (joined && /=/.test(text)) return { why: `Is ${joined[0]} a power or a product? Write ${joined[1]}^${joined[2]} or ${joined[2]}${joined[1]}, and I can take it.` }
-  if (letters.length > 1) return { why: 'There’s more than one letter in this equation. With two letters I need two equations.' }
+  if (letters.length > 1 && /^\s*(?:solve|rearrange|make|express)\b[^=:]*\b(?:for|subject)\b/i.test(text)) return { why: 'I can’t rearrange an equation with two letters yet. Add a second equation and I can check both letters.' }
+  if (letters.length > 1) return { why: 'There’s more than one letter in this equation, and I can’t rearrange those yet. If you have a second equation, add it and I’ll check both letters.' }
   if ('v' in v) eq = eq.replace(new RegExp(`(?<![a-z])${letters[0]}(?![a-z])`, 'gi'), 'x')
   try {
     const { parts, rel } = readLine(eq, xNames)
@@ -279,7 +280,7 @@ export function readGuide(text: string): Found[] {
     }
     const eq = line.replace(/^(solve|find [a-z]|solve for [a-z]|factor and solve)( for [a-z])?( if| when)?\s*[:.]?\s*/i, '').replace(/[.?]$/, '')
     if (!/[=<>≤≥]/.test(eq)) {
-      if (item || /[?]|find|solve|calculate|factor|simplif|expand|differentiat|deriv|evaluat|graph|sketch|draw|plot|prove|show that|convert|multiply|divide|subtract|\badd\b|round|estimate|integra|express|determine|work out|write|increase|decrease|explain|describe|identify|compare|classify|\border\b/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
+      if (item || /[?]|find|solve|calculate|factor|simplif|expand|differentiat|deriv|evaluat|graph|sketch|draw|plot|prove|show that|convert|multiply|divide|subtract|\badd\b|round|estimate|integra|express|determine|work out|write|increase|decrease|explain|describe|identify|compare|classify|\border\b/i.test(line)) out.push({ text: line, why: /\d/.test(line) && line.split(' ').length >= 10 ? 'I can’t turn this story into an equation, and that’s the step worth doing yourself. Type your equation here and I’ll check everything after it.' : 'No equation or figure I can check.' })
       continue
     }
     const whole = equationRef(eq)

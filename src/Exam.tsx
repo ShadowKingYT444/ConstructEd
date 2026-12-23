@@ -7,7 +7,7 @@ import type { Book, Mock } from './book.ts'
 import { judgeLine } from './check.ts'
 import { readFile } from './files.ts'
 import { problemsIn } from './New.tsx'
-import { daysLeft, finish, makeMock, notesOn, onTest, plan, score, topicOf, topics } from './exam.ts'
+import { daysLeft, finish, makeMock, named, notesOn, onTest, plan, score, topicOf, topics } from './exam.ts'
 import { known, pointsIn } from './notes.ts'
 import type { Task } from './exam.ts'
 import { Ink } from './Ink.tsx'
@@ -86,6 +86,8 @@ function Setup({ book, edit, done }: { book: Book; edit: Props['edit']; done: ()
       .then(({ text }) => {
         const list = problemsIn(text)
         const refs = list.flatMap((f) => (f.ref ? [f.ref] : []))
+        // A guide can also just name its topics: "Pythagorean theorem", "Inequalities".
+        const names = named(text).filter((r) => !refs.some((x) => topicOf(x) === topicOf(r)))
         const points = pointsIn(text, list.filter((f) => f.ref).map((f) => f.text))
         const id = uid()
         if (points.length > 1 || (points.length && !refs.length)) {
@@ -93,13 +95,13 @@ function Setup({ book, edit, done }: { book: Book; edit: Props['edit']; done: ()
           setKeys((s) => [...s, `notes.${id}`])
         }
         const learnt = points.length > 1 || (points.length && !refs.length) ? ` I also found ${points.length === 1 ? 'one thing' : `${points.length} things`} to know by heart.` : ''
-        if (!refs.length && learnt) return setSaid({ text: `${points.length === 1 ? 'One thing' : `${points.length} things`} to know by heart in ${file.name}. I’ll spread them over the days you have left.` })
-        if (!refs.length) return setSaid({ bad: true, text: `I couldn’t find any problems or notes in ${file.name}. You can still tick topics yourself.` })
-        const now = [...new Set(refs.map(topicOf))]
+        if (!refs.length && !names.length && learnt) return setSaid({ text: `${points.length === 1 ? 'One thing' : `${points.length} things`} to know by heart in ${file.name}. I’ll spread them over the days you have left.` })
+        if (!refs.length && !names.length) return setSaid({ bad: true, text: `I couldn’t find any problems or notes in ${file.name}. You can still tick topics yourself.` })
+        const now = [...new Set([...refs, ...names].map(topicOf))]
         edit((b) => ({ ...b, guides: [{ id: uid(), name: file.name, text: text.trim().slice(0, 40_000), t: Date.now() }, ...(b.guides ?? []).filter((g) => g.text !== text.trim().slice(0, 40_000))].slice(0, 12) }))
         setKeys((s) => [...new Set([...s, ...now])])
         const rest = list.length - refs.length
-        setSaid({ text: `${refs.length === 1 ? 'One problem' : `${refs.length} problems`} in ${file.name}, so I ticked ${now.map((k) => build(refs.find((r) => topicOf(r) === k)!).title).join(', ')}.${rest ? ` There ${rest === 1 ? 'is one more' : `are ${rest} more`} I can’t check yet.` : ''}${learnt}` })
+        setSaid({ text: `${refs.length ? `${refs.length === 1 ? 'One problem' : `${refs.length} problems`} in ${file.name}, so I ticked` : `From ${file.name} I ticked`} ${now.map((k) => build([...refs, ...names].find((r) => topicOf(r) === k)!).title).join(', ')}.${rest ? ` There ${rest === 1 ? 'is one more' : `are ${rest} more`} I can’t check yet.` : ''}${learnt}` })
       })
       .catch(() => setSaid({ bad: true, text: 'I can’t open that kind of file. PDF, Word, text files and photos (JPG or PNG) all work.' }))
   }

@@ -14,6 +14,7 @@ test('Back, Forward and reload go where they go on any website', async ({ page }
   await page.getByRole('button', { name: 'Solve for x', exact: true }).click()
   await write(page, '3x - 12 = x + 6')
   await page.getByRole('button', { name: 'New problem' }).first().click()
+  await page.getByText(/^All \d+ kinds of problem/).click()
   await page.getByRole('button', { name: 'Factor', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Factor' })).toBeVisible()
   await page.reload()

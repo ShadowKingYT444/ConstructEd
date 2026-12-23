@@ -66,10 +66,12 @@ export function pieces(n: Node): Term[] | null {
   if (b.op === '+') return [...l, ...r]
   if (b.op === '-') return [...l, ...r.map(([c, p]): Term => [-c, p])]
   if (b.op === '*') return l.flatMap(([c, p]) => r.map(([d, q]): Term => [c * d, p + q]))
+  // x⁵ over x² is a power again, as long as the bottom has no more x's than the top.
+  if (b.op === '/' && l.length === 1 && r.length === 1 && r[0][0] && r[0][1] && l[0][1] >= r[0][1]) return [[l[0][0] / r[0][0], l[0][1] - r[0][1]]]
   if (r.length !== 1 || r[0][1] !== 0) return null
   if (b.op === '/') return l.map(([c, p]): Term => [c / r[0][0], p])
   const k = r[0][0]
-  if (!Number.isInteger(k) || k < 0 || k > 6) return null
+  if (!Number.isInteger(k) || k < 0 || k > (l.length === 1 ? 20 : 6)) return null
   if (l.length === 1) return [[l[0][0] ** k, l[0][1] * k]]
   let out: Term[] = [[1, 0]]
   for (let i = 0; i < k; i++) out = out.flatMap(([c, p]) => l.map(([d, q]): Term => [c * d, p + q]))
@@ -99,12 +101,22 @@ export const factors = (n: Node): Node[] => {
   const b = bare(n)
   return b.k === 'neg' ? factors(b.a) : b.k === 'bin' && b.op === '*' ? [...factors(b.a), ...factors(b.b)] : [b]
 }
+const whole = (a: number, b: number): number => (b ? whole(b, a % b) : Math.abs(a))
+/** 3x/2 is finished. 4x/2 and x⁵/x² can still be divided. */
+const divided = (m: Extract<Node, { k: 'bin' }>) => {
+  if (mentions([m.b], 'x')) return false
+  if (!mentions([m.a], 'x')) return true
+  const [top, low] = [pieces(m.a), value(m.b, {})]
+  return finished(m.a) && top?.length === 1 && !(Number.isInteger(top[0][0]) && Number.isInteger(low) && whole(top[0][0], low) !== 1)
+}
 /** 6x² is finished. 2 · 3x² and x · x still have a product left in them. */
-const finished = (n: Node) => {
+const finished = (n: Node): boolean => {
   const f = factors(n)
-  return f.filter((m) => !mentions([m], 'x')).length <= 1 && f.filter((m) => mentions([m], 'x')).length <= 1 && f.every((m) => m.k !== 'bin' || m.op !== '^' || bare(m.a).k === 'var')
+  return f.filter((m) => !mentions([m], 'x')).length <= 1 && f.filter((m) => mentions([m], 'x')).length <= 1 && f.every((m) => m.k !== 'bin' || (m.op === '^' ? bare(m.a).k === 'var' : m.op !== '/' || divided(m)))
 }
 export const collected = (n: Node) => {
   const all = pieces(n)
   return !!all && !splits(n) && addends(n).every(finished) && addends(n).length === Math.max(1, collect(all).length)
 }
+/** One term that isn't in its shortest form yet, such as (2x³)(4x²), (2x)³ or x⁵/x². */
+export const isMono = (n: Node) => { const t = pieces(n); return !!t && t.length === 1 && t[0][1] >= 0 && mentions([n], 'x') && !splits(n) && !collected(n) }

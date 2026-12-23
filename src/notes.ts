@@ -86,13 +86,14 @@ const bullet = /^\s*(?:[-•*–▪◦‣·●○]|\(?\d{1,2}[.)]|\(?[a-z][.)])\
 const vague = /^(?:equation|definition|examples?|function|structure|location|purpose|causes?|effects?|results?|dates?|where|when|why|who|what|how|formula|symptoms?|treatment|(?:key )?features?|process|products?|reactants?|uses?|setting|themes?|author|advantages?|disadvantages?|pros|cons)$/i
 const junk = /^(?:page\s*)?\d+$|^(?:name|date|class|period|teacher)\b.*(?:_{2,}|:\s*$)|https?:|www\.|@\w+\.|^©|all rights reserved/i
 /** The words of a title that say what the page is for and not what it is about. */
-const title = /(?<![\p{L}\p{N}])(?:my|our|class|lecture|revision|study|review|notes?|guide|summary|cheat ?sheet|sheet|for|the|final|finals|mid-?terms?|test|exam|quiz|on|unit|chapter|topic|week|lesson|module|section|key (?:facts|points|terms|ideas)|to (?:know|learn|remember)|things|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:[’']s)?|tomorrow(?:[’']s)?|\d+)(?![\p{L}\p{N}])/giu
-const heading = /\b(?:notes|study guide|revision|review|cheat ?sheet|(?:for|the|my|our|[’']s) (?:\w+ )?(?:test|exam|quiz|final|mid-?term))\b/i
+const title = /(?<![\p{L}\p{N}])(?:my|our|class|lecture|revision|study|review|notes?|guide|summary|cheat ?sheet|sheet|for|the|final|finals|mid-?terms?|test|exam|quiz|on|unit|chapter|topic|week|lesson|module|section|ch\.?|terms|vocab\w*|this|next|key (?:facts|points|terms|ideas)|to (?:know|learn|remember)|things|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:[’']s)?|tomorrow(?:[’']s)?|\d+)(?![\p{L}\p{N}])/giu
+const heading = /\b(?:notes|study guide|revision|review|cheat ?sheet|(?:for|the|my|our|[’']s) (?:\w+ )?(?:test|exam|quiz|final|mid-?term)|(?:test|exam|quiz|mid-?term) (?:on |this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun|tomorrow|\d)\w*|(?:unit|ch(?:apter)?\.?) ?\d+ (?:terms|vocab\w*|words|facts))\b/i
 /** A question with no answer beside it, or an order to do something. It asks for a fact and doesn't give one. */
 const order = /^(?:please )?(?:find|calculate|work out|solve|simplify|factori[sz]e|factor|expand|evaluate|determine|prove|show that|sketch|draw|explain|describe|compare|contrast|discuss|define|convert|estimate|round|complete|fill in|answer|write|give|name|list|state|identify|choose|circle|label|match)\b/i
 const asks = (t: string) => /\?$/.test(t) || (order.test(t) && !/^[^.?!]{2,60}?(?::|\s[-–—=])\s+\S/.test(t)) || /(?:[.,;]) (?:then )?(?:find|calculate|work out|determine|solve|estimate|explain|describe)\b[^.?!]*[.?]?$/i.test(t)
 const verb = '(?:is|are|was|were|means|refers to|consists? of|occurs?|happens?|describes?|states?|includes?|contains?|produces?|causes?|stands for)'
 
+const subject = /^(?:(?:ap|ib|honou?rs|gcse|a-?level) )?(?:bio(?:logy)?|chem(?:istry)?|physics|science|(?:(?:us|u\.s\.|world|european|american|art) )?hist(?:ory)?|apush|geo(?:graphy|logy)?|econ(?:omics)?|psych(?:ology)?|gov(?:ernment)?|civics|sociology|english|lit(?:erature)?|spanish|french|german|latin|music|art|health|anatomy|astronomy)\s*(?:[–—-]|:)\s+(.{3,60})$/i
 /** Finds the things worth remembering in a page of notes: terms, questions with an answer, and what stands under a heading. */
 export function pointsIn(text: string, skip: string[] = []): Point[] {
   const lines: { text: string; item: boolean; head: boolean; gap: boolean }[] = []
@@ -106,8 +107,10 @@ export function pointsIn(text: string, skip: string[] = []): Point[] {
     const t = raw.replace(bullet, '').replace(/^\s*#+\s*/, '').replace(/\s+/g, ' ').trim()
     if (!t) { open = false; continue }
     // "Cell energy, my notes for Friday's test" is a title. What is left of it names the first part.
-    if (!lines.length && !topic && heading.test(t) && t.split(' ').length <= 16 && !/[.;]$/.test(t)) {
-      topic = t.replace(title, ' ').replace(/[’']s\b/g, ' ').replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim()
+    // "Bio - Cell respiration" on top of a page: the subject, and then what the page is about.
+    const [, about] = (!lines.length && !topic && t.split(' ').length <= 9 && !/[.;]$/.test(t) && t.match(subject)) || []
+    if (!lines.length && !topic && (about || heading.test(t)) && t.split(' ').length <= 16 && !/[.;]$/.test(t)) {
+      topic = (about ?? t).replace(title, ' ').replace(/[’']s\b/g, ' ').replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim()
       if (/^(?:and|of|in|about) /i.test(topic)) topic = topic.replace(/^\S+ /, '')
       open = false
       continue
@@ -144,7 +147,9 @@ export function pointsIn(text: string, skip: string[] = []): Point[] {
     }
     const [, q, a] = l.text.match(/^(?:q(?:uestion)?\s*[:.]\s*)?([^?]{6,140}\?)\s*(?:a(?:nswer)?\s*[:.]\s*)?(\S.*)$/i) ?? []
     const [, term, def] = l.text.match(/^([^:.;!?=]{2,60}?)\s*(?::|\s[-–—=]|\s=)\s+(\S.*)$/) ?? []
-    const [, name] = l.text.match(new RegExp(`^(?:the |an? )?((?:[^\\s.,:;]+ ){0,4}[^\\s.,:;]+) ${verb} `, 'i')) ?? []
+    // Under a title, a full sentence is about its own subject: "The Krebs cycle takes place in ..."
+    const [, own] = (!l.item && (!head || head === topic) && l.text.match(/^(?:the |an? )?((?:[^\s.,:;]+ ){0,3}[^\s.,:;]+) (?:takes?|took|has|have|had|makes?|made|forms?|gives?|helps?|carr(?:y|ies)|controls?|converts?|releases?|breaks?|turns?|led|began|started|ended|signed|fought|won|lost|allowed?s?|creates?d?|uses?d?) /i)) || []
+    const [, name = own] = l.text.match(new RegExp(`^(?:the |an? )?((?:[^\\s.,:;]+ ){0,4}[^\\s.,:;]+) ${verb} `, 'i')) ?? []
     if (q) { flush(); out.push({ cue: q, text: a.replace(/^a(?:nswer)?\s*[:.]\s*/i, '') }) }
     else if (term && term.split(' ').length <= (/^[“"'‘]/.test(term) ? 16 : 7) && !/^(?:e\.?g|i\.?e|note|example|remember|and|or)$/i.test(term)) { if (!l.item) flush(); out.push({ cue: head && vague.test(term) ? `${head}: ${term.toLowerCase()}` : term.replace(/^(?:q|a)$/i, head), text: def }) }
     else if (name && !/^[“"'‘(]/.test(name) && !/^(?:it|this|these|those|they|there|he|she|we|you|that|which|what|who|both|each|some|many|most|all)\b/i.test(name)) { flush(); out.push({ cue: name, text: l.text }) }

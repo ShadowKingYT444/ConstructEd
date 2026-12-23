@@ -19,6 +19,7 @@ test('someone new sees the idea in one click, asks a question, and finds it agai
 
 test('a check asks for a guess first, then marks what was built, and stays in the thread', async ({ page }) => {
   await page.goto('/')
+  await page.getByText(/^All \d+ kinds of problem/).click()
   await page.getByRole('button', { name: 'Ladder on a wall', exact: true }).click()
   await page.getByRole('button', { name: 'Check I get it' }).click()
   await expect(page.getByRole('button', { name: 'Check it', exact: true })).toHaveCount(0)
@@ -60,3 +61,31 @@ for (const width of [390, 1440])
     await go('Exam prep')
     await expect(page.locator('.today')).toContainText('You missed this on a practice test')
   })
+
+test('the first screen shows the idea by itself, and a finished page says how to check it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'That’s what happens on the test' })).toBeVisible({ timeout: 6000 })
+  await page.getByLabel('Type or paste a problem').fill('Simplify (2x^3)(4x^2)')
+  await page.keyboard.press('Enter')
+  const line = page.getByRole('textbox').first()
+  await line.fill('6x^5')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('The numbers in front are multiplied, not added.')).toBeVisible()
+  await line.fill('8x^5')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Solved', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Both come to 256/)).toBeVisible()
+  // Nothing hangs over the edge of the page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('a study guide that only names topics ticks them for the exam', async ({ page }) => {
+  await page.goto('/')
+  if (await page.getByRole('button', { name: 'Threads' }).isVisible()) await page.getByRole('button', { name: 'Threads' }).click()
+  await page.getByRole('button', { name: 'Exam prep' }).click()
+  await page.getByLabel('Add a study guide').setInputFiles({ name: 'final.txt', mimeType: 'text/plain', buffer: Buffer.from('Algebra final\n- Pythagorean theorem\n- Inequalities\n- Exponents') })
+  await expect(page.getByText(/From final\.txt I ticked/)).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Exponents' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Side of a right triangle' })).toBeChecked()
+})

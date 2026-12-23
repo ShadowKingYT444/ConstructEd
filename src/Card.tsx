@@ -20,7 +20,7 @@ export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: 
       <article className="loan-card">
         <header>
           <h1>Loan card</h1>
-          <p>Every step someone helped you with is listed here. Do it once on your own and it’s paid back. A few days later it comes back with new numbers, to make sure you still know it. Step names are tucked away, because the name alone can give the answer away.</p>
+          <p>Every step someone helped you with is listed here. Do it once on your own and it’s paid back. It comes back with new numbers the next day, and after that the gaps get longer, to make sure you still know it. Step names are tucked away, because the name alone can give the answer away.</p>
         </header>
         {!loans.length ? (
           <p className="empty">Nothing borrowed yet. When you get help with a step, it goes on this card until you can do it yourself.</p>

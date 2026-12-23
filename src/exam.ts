@@ -1,16 +1,19 @@
 // Getting ready for a test. Everything here counts what the student really did: nothing is predicted or scored by guesswork.
 import { gapsFrom, known, like } from './notes.ts'
-import { build, fresh, starters } from './pages.ts'
+import { build, fresh, starters, xNames } from './pages.ts'
 import type { Ref } from './pages.ts'
 import { doneMoves, isDue, loansOn, paid, uid } from './book.ts'
 import type { Book, Loan, Mock } from './book.ts'
+import { readLine } from './math.ts'
+import { shapeOf } from './turn.ts'
+import { isMono } from './whole.ts'
 import { judgeLine } from './check.ts'
 import { readGuide } from './bring.ts'
 import { touched } from './threads.ts'
 
 const DAY = 86_400_000
 const dawn = (t: number) => new Date(t).setHours(0, 0, 0, 0)
-export const topicOf = (r: Ref) => (r.family === 'formula' ? `formula.${r.p.k}` : r.family)
+export const topicOf = (r: Ref) => (r.family === 'formula' ? `formula.${r.p.k}` : r.family === 'turn' ? `turn.${(shapeOf(String(r.p.eq)) as { kind?: string }).kind}` : r.family === 'expand' && isMono(readLine(String(r.p.e), xNames).parts[0][0]) ? 'expand.powers' : r.family)
 export const daysLeft = (day: string, now = Date.now()) => Math.round((new Date(`${day}T00:00:00`).getTime() - dawn(now)) / DAY)
 
 export type Topic = { key: string; title: string; subject: string; ref: Ref; tried: number; finished: number; owed: Loan[]; right: number; wrong: number; last: number }
@@ -76,7 +79,7 @@ export function plan(b: Book, now = Date.now()): Day[] {
     for (let j = 0; j < n; j++) {
       const topic = list[(i * 2 + j) % list.length]
       if (tasks.some((x) => x.topic === topic) || tasks.some((x) => x.loan && topicOf(x.loan.ref) === topic.key)) continue
-      tasks.push({ id: topic.key, kind: 'topic', topic, text: topic.tried + topic.right + topic.wrong ? `Do another “${topic.title}” problem` : `Try “${topic.title}”`, why: topic.wrong > topic.right ? 'You missed this on a practice test' : topic.tried ? 'To keep it fresh' : 'You haven’t tried this one yet', done: !i && b.sheets.some((s) => topicOf(s.ref) === topic.key && today(touched(s)) && s.t >= dawn(now) && doneMoves(s).includes(build(s.ref).moves.at(-1)!.id)) })
+      tasks.push({ id: topic.key, kind: 'topic', topic, text: topic.tried + topic.right + topic.wrong ? `Do another “${topic.title}” problem` : `Try “${topic.title}”`, why: topic.wrong > topic.right ? 'You missed this on a practice test' : topic.tried || topic.right ? 'To keep it fresh' : 'You haven’t tried this one yet', done: !i && b.sheets.some((s) => topicOf(s.ref) === topic.key && today(touched(s)) && s.t >= dawn(now) && doneMoves(s).includes(build(s.ref).moves.at(-1)!.id)) })
     }
     return { t, tasks }
   })
@@ -109,3 +112,38 @@ export function isRight(ref: Ref, said: string): boolean {
 }
 export const finish = (m: Mock): Mock => ({ ...m, done: Date.now(), items: m.items.map((i) => ({ ...i, ok: isRight(i.ref, i.said) })), ...(m.gaps ? { gaps: m.gaps.map((g) => ({ ...g, ok: !!g.said.trim() && like(g.said.trim(), g.word) })) } : {}) })
 export const score = (m: Mock) => ({ right: m.items.filter((i) => i.ok).length + (m.gaps ?? []).filter((g) => g.ok).length, of: m.items.length + (m.gaps?.length ?? 0) })
+
+const is = (family: string, more: (r: Ref) => boolean = () => true) => (r: Ref) => r.family === family && more(r)
+const rule = (...k: string[]) => is('formula', (r) => k.includes(String(r.p.k)))
+/** What teachers call the topics on a study guide, and the problems here that belong to each. */
+const called: [RegExp, (r: Ref) => boolean][] = [
+  [/pythag|hypotenuse|right triangles?/i, is('right')],
+  [/inequalit/i, is('inequality')],
+  [/quadratic|parabola/i, is('quadratic')],
+  [/\bfactor(?:ing|i[sz]\w+)?\b/i, is('factor')],
+  [/\bexpand|\bfoil\b|distributive|polynomial|like terms/i, (r) => topicOf(r) === 'expand'],
+  [/exponent|laws? of indices|powers? of (?:x|a product)/i, (r) => topicOf(r) === 'expand.powers'],
+  [/systems? of|simultaneous|pairs? of equations/i, is('system')],
+  [/\bslope|equations? of (?:a |the )?(?:straight )?lines?|linear functions?|y ?= ?mx/i, is('slope')],
+  [/linear equations?|(?:multi|two|one)-?\s?step equations?|solving equations|solv\w+ for x/i, is('linear')],
+  [/percent|discount|mark-?up|sales tax/i, (r) => is('percent')(r) || rule('off')(r)],
+  [/^\W*(?:adding |subtracting |multiplying |dividing )?fractions?\b/i, is('fraction')],
+  [/derivative|differentiat/i, is('derive')],
+  [/tangent (?:line|to)/i, is('tangent')],
+  [/\btrig|\bsine\b|cosine|soh/i, is('ladder')],
+  [/projectile/i, is('launch')],
+  [/free[- ]?fall|falling (?:object|bod)/i, rule('fall')],
+  [/circumference|areas? of (?:a )?circles?|^\W*circles?\W*$/i, rule('circle')],
+  [/distance.{1,8}time|^\W*(?:average )?speed\W*$|speed.{1,16}(?:distance|time)/i, rule('speed')],
+  [/probabilit/i, is('chance')],
+  [/absolute value/i, is('turn', (r) => /\|/.test(String(r.p.eq)))],
+  [/radical|root equations?|square roots?/i, is('turn', (r) => /sqrt|√/.test(String(r.p.eq)))],
+  [/rational (?:equation|expression)/i, is('turn', (r) => /\//.test(String(r.p.eq)))],
+  [/angles? (?:in|of) (?:a )?triangles?|triangle (?:angles?|sum)|angle sum/i, rule('third')],
+  [/areas? of (?:a )?triangles?/i, is('triangle')],
+]
+/** Only short lines count: a list of topics, or a heading. A sentence that happens to say "percent" is not a topic. */
+export const named = (text: string): Ref[] => {
+  const lines = text.split(/\n|[;•]/).map((l) => l.trim()).filter((l) => l && l.split(/\s+/).length <= 9 && !/[=?]/.test(l)).flatMap((l) => l.replace(/^[^:]{3,40}:/, '').split(/,| and | & /))
+  return starters.filter((r) => called.some(([words, fits]) => fits(r) && lines.some((l) => words.test(l))))
+}

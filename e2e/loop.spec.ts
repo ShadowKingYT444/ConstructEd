@@ -329,6 +329,7 @@ test('a bare right answer waits for a line it can come from', async ({ page }) =
 test('substitution after a borrowed elimination step stands on its own', async ({ page }) => {
   await first(page)
   await page.getByRole('button', { name: 'New problem', exact: true }).click()
+  await page.getByText(/^All \d+ kinds of problem/).click()
   await page.getByRole('button', { name: 'Two equations', exact: true }).click()
   await page.getByRole('button', { name: /Write it for me/ }).click()
   const line = page.getByLabel('Write a line of working')

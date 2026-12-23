@@ -48,8 +48,17 @@ function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref:
 }
 
 /** The whole idea in one click, for someone who has never been here. */
+/** One from each shelf, so the first screen shows the range without a wall of buttons. */
+const few = ['triangle', 'linear', 'right', 'quadratic', 'chance', 'launch', 'derive'].map((f) => starters.find((r) => r.family === f)!)
+
 function Idea({ example }: { example: () => void }) {
   const [up, setUp] = useState(false)
+  // It plays once on its own, so nobody has to find the button to see the point.
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = setTimeout(() => setUp(true), 2200)
+    return () => clearTimeout(t)
+  }, [])
   return (
     <section className={up ? 'idea lifted' : 'idea'}>
       <div className="mini" aria-hidden="true">
@@ -189,6 +198,9 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
       {!text && !guides.length && !book.loans.length && <Idea example={example} />}
       <section>
         <h2>No homework on you? Try one of these</h2>
+        <p className="few">{few.map((r) => <button key={build(r).title} onClick={() => take(r, true)}>{build(r).title}</button>)}</p>
+        <details className="more-kinds">
+        <summary>All {starters.length} kinds of problem</summary>
         <div className="found kinds">
           {[...new Set(starters.map(shelf))].map((name) => (
             <div key={name}>
@@ -197,6 +209,7 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
             </div>
           ))}
         </div>
+        </details>
       </section>
     </main>
   )

@@ -7,7 +7,7 @@ import { formula, rules, solve } from './formula.ts'
 import { another, turn } from './turn.ts'
 import { chance, otherChance } from './chance.ts'
 import { badFraction, joined, leftOut, linearHint, quadraticSlip, sidesOf, systemSlip } from './mistakes.ts'
-import { collected } from './whole.ts'
+import { collected, isMono, pieces } from './whole.ts'
 import type { Whole } from './whole.ts'
 
 export type Pt = [number, number]
@@ -828,7 +828,7 @@ function quadratic(p: Ref['p']): Page {
       [/divid/, 'x could be 0, and dividing by it would throw that answer away.'],
       [/root|formula/, 'Taking a root works once x appears only inside one square. Completing the square gets you there, and the formula does it for you.'],
     ],
-    way: (q) => (q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' && bare(w.a).k !== 'var' }) && roots[0] !== roots[1] ? 'Completing the square is a full method, so nothing is missing.' : undefined),
+    way: (q) => (/±|\+\/?-/.test(q.raw) && !/√|sqrt/i.test(q.raw) ? 'Taking the root of both sides is a full method, so nothing is missing.' : q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' && bare(w.a).k !== 'var' }) && roots[0] !== roots[1] ? 'Completing the square is a full method, so nothing is missing.' : undefined),
     skips: ['split'],
     instead: (text) => (roots[0] !== roots[1] && /√|sqrt|±|\+\/?-|\([a-z][-+][\d./]+\)(\^2|²)|^(?:d|δ|delta|disc[a-z]*|b(?:\^2|²)-4ac)=/i.test(tight(text)) ? 'split' : undefined),
     first: [[/discriminant/, 'The discriminant is b² − 4ac, the part under the root in the quadratic formula. Its sign tells you how many answers there are.'], [/complet\w* the square/, 'Completing the square means writing x² + bx as (x + b/2)² minus the extra (b/2)².'], [/formula/, 'For ax² + bx + c = 0 the formula gives x = (−b ± √(b² − 4ac)) / (2a). It only works when one side is 0. Factoring works too, and I check both.'], [/how many (answers|solutions|roots)/, 'A quadratic has two answers, one or none.']],
@@ -1335,7 +1335,17 @@ export function fresh(ref: Ref, seed: number): Ref {
         const [s, b] = pick(triples, n(0, 99))
         return { family, p: { s, b, turn: pick([-68, 38, 142, -34, 74, 180], n(0, 99, 2)) } }
       }
-      case 'expand':
+      case 'expand': {
+        // One term: other exponents too, or the last answer could be copied.
+        const e = String(p.e)
+        if (isMono(readLine(e, xNames).parts[0][0]))
+          for (let i = 0; i < 60; i++) {
+            const out = e.replace(/\^(\d+)|\d+/g, (_, up, i0) => (up ? `^${n(2, 5, Number(i0) + 3 + i * 7)}` : String(n(2, 6, Number(i0) + 2 + i * 5))))
+            const t = pieces(readLine(out, xNames).parts[0][0])
+            if (out !== e && t?.length === 1 && t[0][1] >= 2 && t[0][1] <= 12 && Number.isInteger(t[0][0]) && Math.abs(t[0][0]) <= 1000 && isMono(readLine(out, xNames).parts[0][0])) return { family, p: { ...p, e: out } }
+          }
+      }
+      // falls through
       case 'derive':
         // The same shape with other numbers in it, so it needs the same steps and the same care with signs.
         return { family, p: { ...p, e: /(?<![\^\d.])\d/.test(String(p.e)) ? String(p.e).replace(/(?<![\^\d.])\d+(?:\.\d+)?/g, (_, i) => String(n(2, 9, Number(i) + 2))) : String(p.e).replace(/\^\d/g, () => `^${n(2, 6)}`), ...(p.x === undefined ? {} : { x: pick([1, 2, 3, -1, -2], n(0, 99)) }) } }
@@ -1496,6 +1506,24 @@ function interval(raw: string) {
   return set ? set[1] : low ? `x ${low[2] === ']' ? '≤' : '<'} ${low[1]}` : up ? `x ${up[1] === '[' ? '≥' : '>'} ${up[2]}` : raw
 }
 
+/** How a student can check a finished answer without this app, or nothing when there is no short way. */
+export function proof(page: Page): string | undefined {
+  const { family, p } = page.ref
+  try {
+    if (page.whole && (family === 'expand' || family === 'factor')) return `On a test, check it with a number. Put 2 in for ${p.v ?? 'x'} in the problem and in your answer. Both come to ${show(page.whole.at(2))}.`
+    const v = String(p.v ?? 'x')
+    const eqs = family === 'system' ? [p.e1, p.e2] : /^(linear|quadratic|turn)$/.test(family) && p.eq ? [p.eq] : []
+    if (!eqs.length || !page.cases.length) return
+    if (family === 'system') return 'On a test, put both numbers back into both equations. Each one has to be true.'
+    const [[l, r]] = readLine(String(eqs[0]), xNames).parts
+    const xs = [...new Set(page.cases.map((c) => (c as unknown as Env[]).find((e) => typeof e === 'object' && 'x' in e)?.x ?? (c as unknown as Env).x))].filter((x): x is number => Number.isFinite(x))
+    if (!xs.length || !xs.every((x) => same(value(l, { x }), value(r, { x })) && String(show(x)).length < 6)) return
+    return `On a test, put ${xs.map((x) => show(x)).join(' and then ')} back in for ${v}. ${xs.length > 1 && xs.some((x) => !same(value(l, { x }), value(l, { x: xs[0] }))) ? 'Both sides have to match each time.' : `Both sides come to ${show(value(l, { x: xs[0] }))}${xs.length > 1 ? ' each time' : ''}.`}`
+  } catch {
+    return
+  }
+}
+
 export const starters: Ref[] = [
   { family: 'triangle', p: { s: 13, b: 10 } },
   { family: 'linear', p: { eq: '3(x - 4) = x + 6' } },
@@ -1521,4 +1549,5 @@ export const starters: Ref[] = [
   { family: 'chance', p: { of: 'red 3, blue 5', pick: 'red', thing: 'marbles' } },
   { family: 'formula', p: { k: 'third', a: 50, b: 60 } },
   { family: 'formula', p: { k: 'fall', h: 20 } },
+  { family: 'expand', p: { e: '(2x^3)(4x^2)' } },
 ]

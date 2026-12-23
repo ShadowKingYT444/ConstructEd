@@ -4,7 +4,7 @@ import { allKinds, checkFor, kindFor } from '../src/checks/kinds.ts'
 import { starters } from '../src/pages.ts'
 import { readGuide } from '../src/bring.ts'
 
-const refs = [...starters, ...['A car drives 150 km in 2 hours. Find its speed.', 'Find the area of a circle with radius 5 cm.', 'Find the volume of a cylinder with radius 3 cm and height 10 cm.', 'Find the volume of a box 3 cm by 4 cm by 5 cm.', 'A force of 20 N acts on a 4 kg mass. Find the acceleration.', 'Find the perimeter of a rectangle with length 8 cm and width 3 cm.'].map((t) => readGuide(t)[0].ref)]
+const refs = [...starters, { family: 'expand', p: { e: '3(x + 4)' } }, ...['A car drives 150 km in 2 hours. Find its speed.', 'Find the area of a circle with radius 5 cm.', 'Find the volume of a cylinder with radius 3 cm and height 10 cm.', 'Find the volume of a box 3 cm by 4 cm by 5 cm.', 'A force of 20 N acts on a 4 kg mass. Find the acceleration.', 'Find the perimeter of a rectangle with length 8 cm and width 3 cm.'].map((t) => readGuide(t)[0].ref)]
 /** Every setting the sliders can reach. */
 const settings = (c) => c.controls.reduce((all, k) => all.flatMap((s) => Array.from({ length: Math.round((k.max - k.min) / k.step) + 1 }, (_, i) => ({ ...s, [k.key]: Number((k.min + i * k.step).toFixed(6)) }))), [c.start])
 /** Every state the buttons can reach. */
