@@ -21,7 +21,7 @@ npm run dev
 
 1. On the triangle, press **Draw it for me**. The height appears in red and step 1 is on loan.
 2. Write `h^2 + 5^2 = 13^2` and `h = 12`. Each line is checked and stays blue.
-3. Press **Lift the borrowed ink**. The red line leaves the page and your own lines fall, because they stood on it.
+3. Press **Lift the borrowed ink**. The red line leaves the page and your own lines fall, because they stood on it. A line that never used the red one stays.
 4. Press **Do line 1 alone**. The triangle has new sides and is turned. Draw the line that helps.
 5. Tape your answer into the first page. The gap is filled with your ink, and the step comes back tomorrow with other numbers.
 
@@ -29,10 +29,10 @@ npm run dev
 
 | | |
 | --- | --- |
-| **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12 = 60` are all read. |
+| **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12 = 60` are all read. A right answer with nothing under it waits until one line shows where it comes from. |
 | **When a line is wrong** | It names the slip, or tries your own number in the problem: “with x = 5 the problem says 3 = 11”. It never says what the right line is, so this is free. |
 | **Help on one step** | A question is free, and so is what a school word means. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
-| **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. A step the answer skips goes on your card too, because the answer leans on it. Or pass the pen to a person sitting next to you. |
+| **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. A step the answer skips goes on your card too, because the answer leans on it. A complete other method, such as Heron's formula, is paid back with a whole new problem. Or pass the pen to a person sitting next to you. |
 | **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |
 | **The loan card** | Every borrowed step, each attempt at it alone, and the date it comes back: 1, 3, 7 and 21 days after each success. A miss puts it back on loan. |
 | **Your homework** | Type an equation, paste problems, or open a study guide as PDF or text. It lists the problems it can check and gives a reason for each one it cannot. |
