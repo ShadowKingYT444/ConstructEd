@@ -115,13 +115,23 @@ export function formulaRef(text: string): Read {
   const off = is(/\$ ?\d/) && is(/\d ?(?:%|percent)/i) && !is(/original|before|was the price|used to/i)
   const newton = is(/\bforce\b|\d ?N\b|newton|accelerat/i) && is(/\d ?kg\b/i)
   const amounts = (t.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((q) => read(q)!)
-  if (amounts.length === 2 && !is(/\d ?(?:%|percent)/i) && is(/(?:percent|percentage|%) ?(?:of )?(?:increase|decrease|change|rise|drop|growth|reduction|discount)|(?:what|which) (?:percent|percentage)[^.?]*\b(?:go|goes|gone|went|up|down|rise|rose|drop\w*|fell|fall|increas\w*|decreas\w*|chang\w*|grow|grew|off)\b/i)) {
+  const whichPercent = is(/(?:what|which) (?:percent|percentage)/i) && !is(/(?:percent|percentage|%) of\b|out of/i)
+  const moved = whichPercent && is(/\bfrom\b|\bwas\b|\bwere\b|\bnow\b|used to/i)
+  if (amounts.length === 2 && !is(/\d ?(?:%|percent)/i) && (moved || is(/(?:percent|percentage|%) ?(?:of )?(?:increase|decrease|change|rise|drop|growth|reduction|discount)|(?:what|which) (?:percent|percentage)[^.?]*\b(?:go|goes|gone|went|up|down|rise|rose|drop\w*|fell|fall|increas\w*|decreas\w*|chang\w*|grow|grew|off|discount|reduction|saving|saved?|cheaper|rais\w*)\b/i))) {
     // "to 60 from 50" names the new value first.
     const turned = /\bto \$? ?\d[\d,.]*[^.?]{0,12}? from \$? ?\d/i.test(t)
-    const [W, N] = turned ? [amounts[1], amounts[0]] : amounts
+    // "It was $40" and "used to cost $40" name the first value, wherever they stand.
+    const old = read(t.match(/\b(?:was|were|from|originally|normally|usually|regular(?:ly)?|used to (?:be|cost)|before)[^.?\d]{0,14}\$? ?(\d+(?:,\d{3})*(?:\.\d+)?)/i)?.[1])
+    const other = old === amounts[1] && !/\bfrom\b/i.test(t)
+    const [W, N] = turned || other ? [amounts[1], amounts[0]] : amounts
+    if (/discount|\boff\b|\bsale\b|reduc|sav(?:e|ing)/i.test(t) && N > W) return { why: 'A discount makes a price smaller, and here the new price is bigger. Say which price came first.' }
     return !W ? { why: 'It starts at 0, and nothing can be compared with 0.' } : W === N ? { why: 'These two values are the same, so nothing changed.' } : { ref: { family: 'formula', p: { k: N > W ? 'grow' : 'drop', W, N } } }
   }
-  const k = newton ? 'force' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
+  if (whichPercent && amounts.length === 2 && !is(/\d ?(?:%|percent)/i)) return { why: 'I cannot tell what the percent is a part of. Ask “what percent of 80 is 12”, or say what it was before and what it is now.' }
+  // The amount that comes off or goes on is a part of the first price, not the new price.
+  const change = off && is(/how much (?:money )?(?:(?:do|did|does|would|will|can) \w+(?: \w+)? sav|(?:is|was) (?:the |an? )?(?:\d+(?:\.\d+)? ?(?:%|percent) )?(?:discount|tip|tax|sav))|\b(?:find|what is|what's|calculate) the (?:discount|tip|tax|saving|amount (?:saved|off|of (?:the )?(?:discount|tip|tax)))/i)
+  if (change && is(/\bpaid\b|\bpays?\b|after|now cost/i)) return { why: 'That takes two steps: first the price before, then the difference. Ask for the price before, or type an equation such as 0.9p = 90.' }
+  const k = newton ? 'force' : change ? 'part' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
   if (!k) return null
   const rule = rules[k]
   const all = Object.keys(rule.letters)

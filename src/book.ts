@@ -45,8 +45,9 @@ export const isDue = (l: Loan, now = Date.now()) => l.kept > 0 && l.due <= now
 /** Which line of the page took this step, counted as the page shows them. */
 export const lineOf = (s: Sheet, move: string) => s.entries.filter((e) => e.kind === 'line' || e.move).findIndex((e) => e.status === 'ok' && e.move === move) + 1
 /** A bare answer counts once there is a drawing, a step or a sum on the page that it can rest on. */
+export const holdsUp = (entries: Entry[]) => entries.some((e) => !e.waits && (e.move || (e.kind === 'line' && /\d\s*[-−+*·×÷/^²³]|√|sqrt/i.test(e.text))))
 export const support = (entries: Entry[]): Entry[] =>
-  entries.some((e) => !e.waits && (e.move || (e.kind === 'line' && /\d\s*[-−+*·×÷/^²³]|√|sqrt/i.test(e.text))))
+  holdsUp(entries)
     ? entries.map((e) => (e.waits ? { ...e, status: 'ok' as const, move: e.waits, waits: undefined, note: '' } : e))
     : entries
 export const doneMoves = (s: Sheet) => [...new Set(s.entries.flatMap((e) => (e.status === 'ok' && e.move ? [e.move, ...(e.also ?? [])] : [])))]

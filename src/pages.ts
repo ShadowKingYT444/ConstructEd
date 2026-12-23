@@ -450,7 +450,7 @@ function ladder(p: Ref['p']): Page {
     ref: { family: 'ladder', p },
     title: 'Ladder on a wall',
     subject: 'Trigonometry',
-    prompt: `A ${length} m ladder leans on a wall and makes an angle of ${angle}° with the ground. ${foot ? 'How far is its foot from the wall?' : 'How high up the wall does it reach?'} Call that length h.`,
+    prompt: `${/^(8|11|18)/.test(String(length)) ? 'An' : 'A'} ${length} m ladder leans on a wall and makes an angle of ${angle}° with the ground. ${foot ? 'How far is its foot from the wall?' : 'How high up the wall does it reach?'} Call that length h.`,
     names: [letter('h', 'height|distance')],
     units: ['m'],
     cases: [[{ h }]],

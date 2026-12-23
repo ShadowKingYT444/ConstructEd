@@ -122,7 +122,7 @@ const lines = (text, rows) =>
   })
 lines('A car travels 60 miles in 90 minutes. What is its speed?', { '90 min = 1.5 h': /^work/, 'v=60/1.5': /^ok:put/, 'v = 40 mph': /^ok:value/, 'v = 60/90': /^huh .*mi\/min/, 'v = 60/90 = 0.667 mi/min': /^ok:value/, 'v = 0.67 miles per minute': /^ok:value/, '1.5': /^huh .*already gives/ })
 lines('How far does a car go in 90 minutes at 40 mph?', { 'd = 40*1.5': /^ok/, 'd = 40*90': /^no .*smaller units/ })
-lines('A price goes up from $50 to $60. What is the percent increase?', { '20%': /^ok:value/, 'p = 10/60*100': /^no .*old one/, 'p = 10': /^no .*how much it changed/, 'p = 0.2': /^no .*decimal/, '0.2': /^work/ })
+lines('A price goes up from $50 to $60. What is the percent increase?', { '20%': /^ok:value/, 'p = 10/60*100': /^no .*old one/, 'p = 10': /^no .*how much it changed/, 'p = 0.2': /^work .*as a percent/, '0.2': /^work/ })
 lines('Find the area of a circle with diameter 10 cm', { 'A = 79': /^ok:value/, 'A = 78': /^no/, 'A = 80': /^no/ })
 lines('What percent of 80 is 20?', { '20/80': /^work .*decimal/, '20/80 = 0.25': /^work/ })
 lines('A shirt costs $40 and is on sale for 25% off. What is the sale price?', { 30: /^ok:value/, 32: /^huh .*undoes a rise/, 10: /^huh .*taken off/, '40*0.25 = 10': /^work/, '40-0.25=39.75': /^no .*not money/, '40*0.75 = 30': /^ok|^work/ })
@@ -201,3 +201,31 @@ test('every story asks for the same numbers as its page', () => {
     }
   assert.ok(told > 300, String(told))
 })
+
+// Judge 13: which way a price went, what a discount is a part of, and sums that are right by luck.
+for (const [text, want] of Object.entries({
+  'After a 10% raise she earns $44 an hour. What did she earn before?': 'p = 40',
+  'After gaining 10%, a stock is worth $55. What was it worth before?': 'p = 50',
+  'A shirt is on sale for $30. It was $40. What percent is the discount?': '25%',
+  'A jacket is $60 after a 25% discount. What was the original price?': 'p = 80',
+  'A $40 shirt is 25% off. How much do you save?': '10',
+  'What percent of 80 is 12?': '15%',
+  'A meal costs $50. How much is a 20% tip?': '10',
+  'A bag was $80 and is now $60. What percent was it reduced?': '25%',
+  'A stock went from $20 to $25. What percent did it gain?': '25%',
+  'A bag is now $60. It used to cost $80. What percent off is that?': '25%',
+  'After losing 20% of its value, a car is worth $8000. What was it worth before?': 'p = 10000',
+  'With 8% tax a book costs $27. What was the price before tax?': 'p = 25',
+}))
+  test(`the answer to: ${text}`, () => {
+    const page = build(readGuide(text)[0].ref)
+    assert.equal(judgeLine(page, want).move, page.moves.at(-1).id)
+  })
+test('a price that moved in no known direction, or takes two steps, is refused with a reason', () => {
+  assert.match(readGuide('I paid $90 for shoes that were 10% off. How much did I save?')[0].why, /two steps/)
+  assert.match(readGuide('A 10% change left the price at $90. What was it before?')[0].why, /up or down/)
+})
+lines('What percent of 80 is 12?', { '12 = p*80': /^ok:put/, 'p = 0.15': /^work .*as a percent/, 'p = 12/80 = 0.15': /^ok:alone/, 'p = 15': /^ok:value/, 'p = 0.51': /^no/ })
+lines('Find the voltage when the current is 2 A and the resistance is 2 ohms', { 'V = 2 + 2': /^work .*by luck/, 'V = 2 * 2': /^ok/, 'V = 4': /^ok:value/ })
+lines('Find the force on a 15 kg box with an acceleration of 8 m/s^2', { 'F = 15 + 105': /^work .*105 is not in the problem/, 'F = 15 * 8': /^ok:put/, 'F = 15*8 = 120': /^ok:value/ })
+lines('Work out 2/3 + 1/4', { '22/24': /^work .*simpler/, '8/12 + 3/12': /^ok:common/, '11/12': /^ok:work/ })

@@ -3,7 +3,7 @@
 import { has, letter, only, reaches, uses } from './pages.ts'
 import type { Move, Page, Pt, Ref } from './pages.ts'
 import { bare, isName, isPlain, readLine, same, show, Unreadable, value } from './math.ts'
-import type { Env, Names, Node } from './math.ts'
+import type { Env, Line, Names, Node } from './math.ts'
 import { kindName, unitOf, unitText } from './units.ts'
 
 type Rule = {
@@ -61,6 +61,35 @@ const exact = (n: Node): boolean => {
 }
 const near = (v: number) => show(v, 4).replace('−', '-')
 
+/** Every number in a sum, and the same sum with other numbers in their places. */
+const numbers = (n: unknown): { v: number }[] => (n && typeof n === 'object' ? ((n as Node).k === 'num' ? [n as { v: number }] : Object.values(n).flatMap(numbers)) : [])
+const swap = (n: unknown, to: Map<unknown, number>): unknown => (n && typeof n === 'object' ? (to.has(n) ? { k: 'num', v: to.get(n), s: String(to.get(n)) } : Array.isArray(n) ? n.map((m) => swap(m, to)) : Object.fromEntries(Object.entries(n).map(([k, m]) => [k, swap(m, to)]))) : n)
+
+/**
+ * 2 + 2 gives the same as 2 · 2, so a wrong sum can be right by luck. Put other values in the same places:
+ * a sum that follows the rule still gives what the rule gives.
+ */
+export function byLuck(sum: Node, given: Env, target: (v: Env) => number): 'mixed' | number | undefined {
+  const spots = numbers(sum)
+  const keys = Object.keys(given)
+  const views: ((v: Env) => number)[] = keys.flatMap((g) => [(v: Env) => v[g], (v: Env) => v[g] ** 2, (v: Env) => v[g] ** 3, (v: Env) => v[g] / 2, (v: Env) => 2 * v[g], (v: Env) => v[g] / 100, (v: Env) => 1 - v[g] / 100, (v: Env) => 1 + v[g] / 100, (v: Env) => 100 - v[g], (v: Env) => 100 + v[g], ...keys.filter((h) => h !== g).flatMap((h) => [(v: Env) => v[g] * v[h], (v: Env) => v[g] / v[h], (v: Env) => (v[g] * v[h]) / 100, (v: Env) => v[g] + v[h], (v: Env) => v[g] - v[h]])])
+  const near = (x: number, y: number) => same(x, y, 0.004)
+  const usual = [0.5, 1, 2, 3, 4, 100, 3.14, 3.142, 3.1416, 9.8, 1000, 60, 22, 7]
+  const roles = spots.map((q) => [...views.filter((f) => near(f(given), q.v)), ...(usual.includes(q.v) || Math.abs(q.v - Math.PI) < 0.002 ? [() => q.v] : [])])
+  const strange = spots.find((_, i) => !roles[i].length)
+  if (strange) return strange.v
+  // 40/4*3 is a fair way to take 25% off. Only a sum of nothing but the given numbers can be blamed.
+  if (!spots.every((q) => keys.some((g) => near(given[g], q.v)))) return
+  const tries = [[0.83, 0.71, 0.91, 0.77], [0.93, 0.87, 0.67, 0.81]].map((by) => Object.fromEntries(keys.map((g, i) => [g, given[g] * by[i % 4]])) as Env)
+  let left = 4000
+  const search = (i: number, chosen: ((v: Env) => number)[]): boolean => {
+    if (left-- < 0) return true
+    if (i === spots.length) return tries.every((v) => near(value(swap(sum, new Map(spots.map((q, j) => [q, chosen[j](v)]))) as Node, { pi: Math.PI }), target(v)))
+    return roles[i].some((f) => search(i + 1, [...chosen, f]))
+  }
+  return search(0, []) ? undefined : 'mixed'
+}
+
 export function formula(p: Ref['p']): Page {
   const k = String(p.k)
   const r = rules[k]
@@ -72,6 +101,17 @@ export function formula(p: Ref['p']): Page {
   const want = all.find((l) => v[l] === undefined)!
   v[want] = solve(k, want, v)
   const known = all.filter((l) => l !== want)
+  /** Why a sum that comes to the right answer is still not the rule. */
+  const luck = (line: Line, seen: string[] = []): string | undefined => {
+    const given = Object.fromEntries(known.map((l) => [l, v[l]])) as Env
+    for (const q of line.parts)
+      for (const n of q) {
+        if (isPlain(n) || !Number.isFinite(value(n, { pi: Math.PI })) || !same(value(n, { pi: Math.PI }), v[want], 0.004)) continue
+        const odd = byLuck(n, given, (w) => solve(k, want, { pi: Math.PI, ...w }))
+        if (odd === 'mixed') return 'That gives the right number only by luck. With other numbers in the problem, this sum would be wrong. What does the rule do with them?'
+        if (odd !== undefined && !seen.some((t) => t.includes(String(odd)))) return `The total is right, but ${show(odd)} is not in the problem. Show where it comes from.`
+      }
+  }
   const put = (text: string) => text.replace(letters, (l) => (l === want ? l : near(v[l])))
   const unit = (l: string) => (k === 'speed' ? { d: String(p.du ?? 'km'), t: String(p.tu ?? 'h'), v: `${p.du ?? 'km'}/${p.tu ?? 'h'}` }[l]! : r.letters[l][1])
   const size = (l: string) => (unit(l) === '$' ? `$${show(v[l], 4)}` : `${show(v[l], 4)}${unit(l) === '%' ? '%' : unit(l) ? ` ${unit(l)}` : ''}`)
@@ -115,6 +155,7 @@ export function formula(p: Ref['p']): Page {
       needs: ['put'],
       match: (l) => l.parts.some((q) => q.some((n) => isName(n, want)) && q.some((n) => (!isPlain(n) || raw(n)) && Number.isFinite(value(n, { pi: Math.PI })))) && uses(l, ...Object.values(v)),
     })
+  for (const m of moves) if (m.id === 'put' && m.match) { const fits = m.match; m.match = (l, seen) => fits(l, seen) && !luck(l, seen) }
   const rule = moves[moves.length - 1]
   moves.push({
     id: 'value',
@@ -127,6 +168,11 @@ export function formula(p: Ref['p']): Page {
     needs: [moves[moves.length - 1].id],
     match: (l) => (reaches(l, want) && !l.parts.every((q) => q.filter(isPlain).every(raw))) || only(l, v[want]) || (!!rule.match?.(l, []) && l.parts.some((q) => q.length > 1 && q.every((n) => Number.isFinite(value(n, pi))) && isPlain(q[q.length - 1]) && same(value(q[q.length - 1], pi), v[want], 0.004))) || l.parts.some((q) => q.some((n) => isName(n, want)) && q.some(exact)),
   })
+  const last = moves[moves.length - 1]
+  const fits = last.match!
+  // p = 0.15 is true, and the page asks for 15%.
+  const decimal = (l: Line) => want === 'p' && l.parts.some((q) => q.some((n) => isPlain(n) && same(value(n, {}), v.p / 100, 0.004)))
+  last.match = (l, seen) => fits(l, seen) && !decimal(l) && !luck(l, seen)
   const clash = (l: string) => all.some((o) => o !== l && o.toLowerCase() === l.toLowerCase())
   const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...(also[k] ? [[also[k], out] as Names[0]] : []), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l)))), ...(all.includes('x') ? [] : [[/^x/i, want] as Names[0]])]
   const at = Object.fromEntries(all.map((l) => [l, unitOf(unit(l))]))
@@ -178,7 +224,8 @@ export function formula(p: Ref['p']): Page {
     prompt: r.asks?.[want]?.(v) ?? even ?? `${an(r.thing)[0].toUpperCase()}${an(r.thing).slice(1)} has ${given.join(' and ').replace(/ and (?=.* and )/g, ', ')}. Find ${r.subject === 'Geometry' ? 'its' : 'the'} ${word(want)}.`,
     names,
     units: [],
-    cases: [[v]],
+    // p = 0.15 is how many people write 15%.
+    cases: want === 'p' ? [[v], [{ ...v, p: v.p / 100 }]] : [[v]],
     loose: ends || /π/.test(r.rule) ? 0.0015 : 0,
     keys: [...(/π/.test(r.rule) ? ['π'] : []), want, ...(want === out ? [] : [out]), ...(p.dia === undefined ? [] : ['r']), '(', ')'],
     turned: (typed, note) => {
@@ -206,7 +253,7 @@ export function formula(p: Ref['p']): Page {
         return raw
       }
     },
-    partly: (l) => (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
+    partly: (l) => luck(l) ?? (decimal(l) ? 'True as a decimal. Now write it as a percent.' : undefined) ?? (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
     figure: figure(k, v, (l) => (l === want ? l : l === 'r' && p.dia !== undefined ? 'r' : show(v[l]))),
     // 40 − 10 = 30 works from the size of the change, not from the rule.
     instead: (text) => { const n = (text.match(/\d*\.?\d+/g) ?? []).map(Number); return /^(off|up)$/.test(k) && want === out && n.includes(v.W) && n.some((m) => same(m, (v.W * v.p) / 100)) && /\d\s*[-−+]\s*\$?\d/.test(text) ? 'put' : undefined },

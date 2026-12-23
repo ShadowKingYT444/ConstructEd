@@ -5,7 +5,7 @@ import type { Pt } from './pages.ts'
 import { answer, bareAnswer, judgeLine, judgeStroke } from './check.ts'
 import type { Mark as Verdict, Reply } from './check.ts'
 import { readAnswer } from './bring.ts'
-import { borrow, date, doneMoves, inHead, lineOf, loansOn, nextMove, paid, shaky, steps, uid, support } from './book.ts'
+import { borrow, date, doneMoves, inHead, lineOf, loansOn, nextMove, paid, shaky, steps, uid, support, holdsUp } from './book.ts'
 import type { Book, Entry, From, Loan, Sheet } from './book.ts'
 import { Figure, plot, tutorStroke } from './Figure.tsx'
 import type { Mark } from './Figure.tsx'
@@ -125,6 +125,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
     if (e.move && ((owedMoves.has(e.move) && !needless) || falls.has(e.move))) weak = true
     else if (!e.move && e.kind === 'line' && weak && !standsAlone(e.text)) leaning.add(e.id)
   }
+  // On a phone the answer to a line can land below the edge of the screen.
+  const said = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (note && innerWidth <= 820) said.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [note])
   const count = useRef(sheet.entries.length)
   useEffect(() => {
     if (count.current !== sheet.entries.length && innerWidth <= 820 && !sheet.lifted) input.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -165,7 +170,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
     }
     // The right answer alone proves nothing, so it waits for one line that it can come from.
     const last = page.moves[page.moves.length - 1]
-    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !sheet.entries.length && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
+    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !holdsUp(sheet.entries) && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
+      if (sheet.entries.some((e) => e.waits)) return setNote({ text: 'That answer is on the page already. Show one line it comes from.' })
       const ask = 'That is right. Now show one line it comes from, and the page is finished.'
       add([entry({ text, by, status: 'work', waits: last.id, note: '' })])
       setDraft('')
@@ -286,7 +292,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
               <button className="quiet" onClick={() => write(draft, 'paste')}>Someone else</button>
             </div>
           )}
-          <p className={`note ${note?.bad ? 'bad' : ''}`} role="status">{note?.text}</p>
+          <p ref={said} className={`note ${note?.bad ? 'bad' : ''}`} role="status">{note?.text}</p>
           {!readOnly && !lifted && next && (
             <>
               <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />
@@ -319,11 +325,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
                 </form>
                 {reply && <p className="reply" role="status">{reply.say}</p>}
                 <div className="others">
-                  <details open={helper || undefined}>
-                    <summary>Help from somewhere else</summary>
+                  <div>
+                    <h3>Help from somewhere else</h3>
                     <button className="quiet chatbot" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
                     <button className="quiet" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone is helping me: pass the pen'}</button>
-                  </details>
+                  </div>
                   {sheet.entries.some((e) => e.by === 'you') && <button className="link" onClick={undo}>Undo my last line</button>}
                 </div>
               </section>

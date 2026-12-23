@@ -145,8 +145,10 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
   const rate = '(\\d+(?:\\.\\d+)?) ?(?:%|percent)'
   const late = text.match(new RegExp(`${rate}[^$.]*?${money}`, 'i'))
   const sale = text.match(new RegExp(`${money}[^.]*?${rate}`, 'i')) ?? (late && [late[0], late[2], late[1]])
-  if (sale && /before|original|was the price/i.test(text)) {
-    const up = /increas|rise|rose|went up|raised|tax|tip/i.test(text)
+  if (sale && /before|original|was the price|used to/i.test(text)) {
+    const up = /increas|\bris(?:e|es|en|ing)\b|\brose\b|(?:went|goes|gone|going|go) up|rais(?:e|ed|es)\b|\btax\b|\btip\b|gain|\bgr[eo]w|\bmore\b|higher|added|mark-?up|jump|climb/i.test(text)
+    const down = /\boff\b|discount|\bsale\b|reduc|decreas|drop|\bf[ea]ll|lost|los(?:e|es|ing)\b|cheaper|\bless\b|lower|\bcut\b|(?:went|goes|gone|going|go) down|mark(?:ed)?-? ?down|shr[aiu]nk/i.test(text)
+    if (up === down) return { why: 'I cannot tell if the amount went up or down. Say “10% off” or “10% more”.' }
     const item = text.match(/\b(?:a|an|the) (\w+) (?:costs?|is|sells|now)/i)?.[1] ?? 'item'
     return { ref: { family: 'percent', p: { after: Number(sale[1]), rate: Number(sale[2]), dir: up ? 'up' : 'down', item } } }
   }

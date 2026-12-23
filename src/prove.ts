@@ -80,7 +80,7 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
     if (same(v * v, k + sign * a, 0.002)) return `The other two sides have to be squared too, not only ${name}.`
     if (same(v * v, 2 * (k + sign * a), 0.002)) return `Squaring ${k} means ${k} times ${k}, not ${k} times 2.`
     if ([k + a, k - a].some((x) => same(v, Math.abs(x), 0.002))) return 'Lengths do not add or subtract around a corner. Their squares do.'
-    if (leg && v >= k) return half ? `The slanted side is ${k} cm and the height goes straight down, so the height has to be shorter.` : `The longest side is ${k} cm, so x has to be shorter than that.`
+    if (leg && v >= k) return half ? `The slanted side is ${k} cm and the height is the shortest way to the other side, so it has to be shorter than that.` : `The longest side is ${k} cm, so x has to be shorter than that.`
     if (!leg && v <= Math.max(a, k)) return `x is the longest side, so it has to be more than ${Math.max(a, k)} cm.`
     if (!leg && v >= a + k) return `Going around the corner is ${show(a + k)} cm. x goes straight across, so it has to be shorter.`
     if (done.includes('setup')) return leg ? `Try it: ${show(v)}² + ${show(a)}² is ${show(v * v + a * a)}, and ${k}² is ${k * k}.` : `Try it: ${a}² + ${k}² is ${show(true2)}, and ${show(v)}² is ${show(v * v)}.`

@@ -370,7 +370,8 @@ export function fraction(p: Ref['p']): Page {
     ink: `${top}/${under}`,
     why: adds ? 'The bottom only names the size of the pieces, so it stays.' : 'A part of a part gets smaller pieces, so both numbers multiply.',
     needs: moves.map((m) => m.id),
-    match: some(single),
+    // 22/24 is right and not finished, unless the next step on this page is to simplify.
+    match: some((n) => single(n) && (lq !== under || lowest(n) || !over(bare(n)))),
   })
   if (lq !== under)
     moves.push({
@@ -430,7 +431,7 @@ export function fraction(p: Ref['p']): Page {
     ],
     terms: [[/denominator|bottom/, 'The bottom number says how many equal pieces make one whole.'], [/numerator|top/, 'The top number says how many of those pieces you have.']],
     moves,
-    partly: (l) => (wholes(l, page).length ? 'True. Now write it as one fraction.' : undefined),
+    partly: (l) => (wholes(l, page).length ? wholes(l, page).some(single) ? 'True. The top and the bottom share a factor, so it can be simpler.' : 'True. Now write it as one fraction.' : undefined),
   }
   return page
 }

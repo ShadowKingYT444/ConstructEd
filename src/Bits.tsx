@@ -21,8 +21,11 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
 /** Symbols that are slow to reach on a phone keyboard. */
 export function Keys({ keys, press, erase }: { keys: string[]; press: (k: string) => void; erase: () => void }) {
   const all = [...keys, '²', '√(', '(', ')', '·', '/', '='].filter((k, i, a) => a.indexOf(k) === i)
+  // One row, or two rows of the same length, so no key is left alone on a line.
+  const n = all.length + 1
+  const half = Math.ceil(n / 2)
   return (
-    <div className="keys" aria-label="Maths keys">
+    <div className="keys" aria-label="Maths keys" style={{ '--row': n > 10 || all.some((k) => k.length > 2) ? half : n, '--half': n > 7 ? half : n } as React.CSSProperties}>
       {all.map((k) => (
         <button key={k} type="button" onClick={() => press(k === 'or' ? ' or ' : k)}>{k === '√(' ? '√' : k}</button>
       ))}

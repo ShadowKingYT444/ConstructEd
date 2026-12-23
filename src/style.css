@@ -86,7 +86,6 @@ button:disabled { cursor: default; opacity: 0.45; }
 .caption { font-size: 15px; color: var(--soft); margin-top: 10px; }
 
 .work { min-width: 0; display: flex; flex-direction: column; }
-.paper:not(.exam) .work::after { content: ''; flex: 1; min-height: 20px; margin-top: 26px; background: repeating-linear-gradient(transparent 0 60.5px, var(--rule) 60.5px 62px); }
 .line { display: grid; grid-template-columns: 74px minmax(0, 1fr) 24px; gap: 14px; align-items: center; min-height: 62px; border-bottom: 1.5px solid var(--rule); }
 .line .tag { font-size: 13px; line-height: 1.2; color: var(--soft); }
 .line .body { min-width: 0; padding: 6px 0; }
@@ -134,8 +133,9 @@ button:disabled { cursor: default; opacity: 0.45; }
 .note:empty { min-height: 0; padding: 4px; }
 .note.bad { font-weight: 600; }
 .note.bad::before { content: '?'; display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 0 9px 0 -31px; border: 2px solid; border-radius: 50%; font-size: 14px; }
-.keys { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 0 0 88px; }
-.keys button { min-width: 36px; height: 34px; padding: 0 9px; border: 1px solid #93a7b3; border-radius: 2px; background: #fff; font-size: 16px; }
+.keys { display: grid; grid-template-columns: repeat(var(--row), minmax(max-content, 46px)); gap: 5px; padding: 6px 0 0 88px; }
+.has-figure .keys { grid-template-columns: repeat(var(--row), minmax(max-content, 1fr)); }
+.keys button { min-width: 0; height: 34px; padding: 0 4px; border: 1px solid #93a7b3; border-radius: 2px; background: #fff; font-size: 16px; }
 .keys button:hover { border-color: var(--print); }
 .whose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0 0 88px; font-weight: 600; }
 .margin-note { margin: 16px 0 0 88px; font-size: 18px; max-width: 34em; }
@@ -158,9 +158,9 @@ button:disabled { cursor: default; opacity: 0.45; }
 .reply { padding: 10px 0 0; max-width: 36em; }
 .chatbot { width: 100%; margin-top: 16px; }
 .example { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; max-width: 1356px; margin: 0 auto 14px; padding: 10px 16px; background: var(--card); }
-.others details { flex: 1 1 240px; }
-.others summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
-.others details button { width: 100%; margin-top: 8px; }
+.others > div { flex: 1 1 240px; }
+.others h3 { font-size: 16px; font-weight: 600; padding: 6px 0 0; }
+.others > div button { width: 100%; margin-top: 8px; }
 .others { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 2px 20px; margin-top: 10px; }
 
 /* Lifting the ink */
@@ -333,7 +333,8 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .preview, .note, .keys { padding-left: 0; }
   .note.bad::before { margin-left: 0; }
   .margin-note, .help, .whose { margin-left: 0; }
-  .keys button { min-width: 40px; height: 44px; }
+  .keys, .has-figure .keys { grid-template-columns: repeat(var(--half), minmax(max-content, 1fr)); }
+  .keys button { height: 44px; }
   .help-row button { padding: 9px 9px 10px; }
   .others { gap: 4px 18px; }
   .others .link { min-height: 40px; }

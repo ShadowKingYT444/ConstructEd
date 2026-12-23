@@ -27,7 +27,7 @@ const table = [
   [two('2x + y = 11', 'x - y = 1'), { '2 + y + y = 11': /reach every term/, '3x = 10': /add the right sides/ }],
   [two('3x + 2y = 16', 'x - y = 2'), { '5x = 18': /Multiply the whole line/, '2x - 2y = 2': /right side has to be multiplied by 2/ }],
   [less('7 - 2x > 1'), { 'x > 3': /The 3 is right. Look at which way the sign points/, '2x > 6': /numbers are right. Look at which way/, '-2x > 8': /kept its sign/ }],
-  [rule({ k: 'part', P: 18, W: 72 }), { 'p = 0.25': /part as a decimal/, 'p = 4': /wrong way round/ }],
+  [rule({ k: 'part', P: 18, W: 72 }), { 'p = 4': /wrong way round/ }],
   [rule({ k: 'speed', v: 60, t: 2 }), { 'd = 30': /were divided here/, 'd = 62': /cannot be added/ }],
   [rule({ k: 'round', r: 6 }), { 'C = 2*6': /width of the circle/, 'C = 2*π*12': /doubles the radius twice/ }],
   [rule({ k: 'trap', a: 4, b: 10, h: 5 }), { 'A = 10*5': /only one of the two parallel sides/ }],
