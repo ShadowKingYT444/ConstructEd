@@ -1308,7 +1308,7 @@ export function fresh(ref: Ref, seed: number): Ref {
         const [row, k] = [rules[String(p.k)], String(p.k)]
         const all = Object.keys(row.letters)
         const v: Env = {}
-        for (const l of Object.keys(row.size)) v[l] = n(row.size[l][0], row.size[l][1], l.charCodeAt(0))
+        for (const l of Object.keys(row.size)) v[l] = n(row.size[l][0], row.size[l][1], l.charCodeAt(0)) * (row.size[l][2] ?? 1)
         if (v[all[0]] === undefined) v[all[0]] = solve(k, all[0], v)
         else for (const l of all) if (v[l] === undefined) v[l] = solve(k, l, v)
         const round = (l: string) => l === 'r' && p.dia !== undefined

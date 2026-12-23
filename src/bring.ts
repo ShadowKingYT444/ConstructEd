@@ -151,7 +151,9 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
     const nums = (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
     const long = find(text, `(?:hypotenuse|longest side)\\D{0,24}?${n}`, `${n} ?(?:cm|m|in|ft)?\\s*(?:long )?hypotenuse`)?.[0]
     if (nums.length !== 2) return { why: 'I need exactly two sides of this right triangle.' }
-    if (long === undefined || /(find|what|how long|length of)[^.?]*(hypotenuse|longest)/i.test(text) && /legs?|short|sides/i.test(text)) return { ref: { family: 'right', p: { a: nums[0], b: nums[1] } } }
+    // "With hypotenuse 13 and leg 5" says which one it is.
+    const tight = new RegExp(`(?:hypotenuse|longest side)(?: (?:is|of|measures|equals|length|has (?:a )?length(?: of)?))* ?[:=]? ?\\d|\\d ?(?:cm|m|in|ft)?[- ]?(?:long )?hypotenuse`, 'i').test(text)
+    if (long === undefined || !tight && /(find|what|how long|length of)[^.?]*(hypotenuse|longest)/i.test(text) && /legs?|short|sides/i.test(text)) return { ref: { family: 'right', p: { a: nums[0], b: nums[1] } } }
     const leg = nums[0] === long ? nums[1] : nums[0]
     return leg < long ? { ref: { family: 'right', p: { a: leg, c: long } } } : { why: 'The hypotenuse has to be the longest side.' }
   }

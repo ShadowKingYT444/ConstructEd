@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readGuide } from '../src/bring.ts'
+import { judgeLine } from '../src/check.ts'
+import { build } from '../src/pages.ts'
+
+// Ordinary textbook sentences, and the answer that each page has to lead to.
+const sentences = {
+  'Solve for x: 5x + 3 = 28': 'x = 5',
+  'Solve the equation 2(x + 3) = 14.': 'x = 4',
+  'Find the value of x if 3x - 7 = 11': 'x = 6',
+  'If 4x + 9 = 33, what is x?': 'x = 6',
+  'What is x when 6x = 42?': 'x = 7',
+  'Solve x/3 = 7': 'x = 21',
+  'Solve: 7 = 2x - 1': 'x = 4',
+  'Solve 5 - x = 2': 'x = 3',
+  'Solve 3(2x - 1) = 5x + 4': 'x = 7',
+  'Solve x^2 + 5x + 6 = 0 by factoring': 'x = −3 or x = −2',
+  'Solve x² − 9 = 0': 'x = −3 or x = 3',
+  'Use the quadratic formula to solve 2x^2 - 3x - 5 = 0': 'x = −1 or x = 2.5',
+  'Factor x^2 + 7x + 12': '(x + 4)(x + 3)',
+  'Factorise x² − 5x + 6': '(x − 2)(x − 3)',
+  'Expand (x + 3)(x - 2)': 'x² + x − 6',
+  'Expand and simplify (2x + 1)(x - 4)': '2x² − 7x − 4',
+  'Simplify 4x + 3x - 2': '7x − 2',
+  'Simplify 3(x + 2) - x': '2x + 6',
+  'Solve the system: x + y = 10, x - y = 4': 'x = 7, y = 3',
+  'Solve the system of equations y = 2x + 1 and y = -x + 7': 'x = 2, y = 5',
+  'Solve the inequality 3x - 4 > 11': 'x > 5',
+  'Solve -2x + 1 ≤ 9': 'x ≥ −4',
+  'Find the area of a circle with radius 5 cm': '78.54 cm²',
+  'What is the area of a circle with a diameter of 12 cm?': '113.1 cm²',
+  'Find the circumference of a circle with radius 7 cm.': '43.98 cm',
+  'Find the volume of a cylinder with radius 3 cm and height 10 cm': '282.74 cm³',
+  'Find the hypotenuse of a right triangle with legs 6 and 8.': '10 units',
+  'Find the hypotenuse if the legs are 6 and 8': '10 units',
+  'In a right triangle the hypotenuse is 10 cm and one leg is 6 cm. Find the other leg.': '8 cm',
+  'Find the missing side of a right triangle with hypotenuse 13 and leg 5': '12 units',
+  'Find the other leg when the hypotenuse is 17 and one leg is 8': '15 units',
+  'An isosceles triangle has equal sides of 10 cm and a base of 12 cm. Find the area.': '48 cm²',
+  'A 10 foot ladder leans against a wall. The bottom is 6 feet from the wall. How high does it reach?': '8 ft',
+  'What is 15% of 80?': '12',
+  '30 is what percent of 120?': '25%',
+  '45 is 30% of what number?': '150',
+  'A shirt costs $40 and is on sale for 20% off. What is the sale price?': '$32',
+  'A phone costs $300 plus 8% tax. What is the total?': '$324',
+  'After a 20% discount a bag costs $48. What was the original price?': '$60',
+  'A price goes up from $50 to $60. What is the percent increase?': '20%',
+  'A TV was $400 and is now $300. What is the percentage decrease?': '25%',
+  'By what percent does the price change when it goes to $45 from $60?': '25%',
+  'What is 3/4 + 1/6?': '11/12',
+  'Calculate 5/6 - 1/4': '7/12',
+  'Work out 2/3 × 3/5': '2/5',
+  '3/4 ÷ 2/5': '15/8',
+  'What is the slope of the line through (1, 2) and (4, 8)?': 'm = 2',
+  'Find the equation of the line through (1, 3) and (3, 7)': 'y = 2x + 1',
+  'Find the derivative of x^3 - 4x': 'y′ = 3x² − 4',
+  'Find the tangent line to f(x) = x^2 - 4x + 1 at x = 1': 'y = −2x',
+  'A ball is thrown at 20 m/s at an angle of 30°. How long is it in the air?': '2.04 s',
+  'A car travels 180 km in 3 hours. Find its average speed.': '60 km/h',
+  'A car travels 60 miles in 90 minutes. What is its speed?': '40 mi/h',
+  'A cyclist rides 12 km in 45 minutes. Find the speed in km/h.': '16 km/h',
+  'How far does a car go in 90 minutes at 40 mph?': '60 mi',
+  'How long does it take to drive 240 miles at 60 mph?': '4 h',
+  'A snail crawls 90 cm in 3 minutes. What is its speed?': '30 cm/min',
+  'A block has a mass of 54 g and a volume of 20 cm3. What is its density?': '2.7 g/cm³',
+  'A 10 N force acts on a 2 kg object. What is the acceleration?': '5 m/s²',
+  'A current of 2 A flows through a 6 ohm resistor. Find the voltage.': '12 V',
+  'triangle with base 10 cm and height 4 cm': '20 cm²',
+  'Find the area of a triangle with base 10 cm and height 4 cm.': '20 cm²',
+  'Find the area of a rectangle with sides 4 cm and 7 cm': '28 cm²',
+  'The area of a rectangle is 48 cm² and its length is 8 cm. Find the width.': '6 cm',
+  'A square has side 6 cm. What is its area?': '36 cm²',
+  'Find the volume of a cube with edge 4 cm': '64 cm³',
+  'Find the area of a trapezoid with bases 6 and 10 and height 4': '32 units²',
+}
+for (const [text, answer] of Object.entries(sentences))
+  test(`homework: ${text}`, () => {
+    const [found] = readGuide(text)
+    assert.ok(found?.ref, found?.why ?? 'nothing was found')
+    assert.equal(build(found.ref).answer, answer)
+  })
+
+test('a question without numbers is refused out loud', () => assert.match(readGuide('What is the capital of France?')[0].why, /no numbers/))
+
+const lines = (text, rows) =>
+  test(`lines for: ${text}`, () => {
+    const page = build(readGuide(text)[0].ref)
+    for (const [line, want] of Object.entries(rows)) {
+      const mark = judgeLine(page, line)
+      assert.match(`${mark.status}${mark.move ? `:${mark.move}` : ''} ${mark.note}`, want, line)
+    }
+  })
+lines('A car travels 60 miles in 90 minutes. What is its speed?', { '90 min = 1.5 h': /^work/, 'v=60/1.5': /^ok:put/, 'v = 40 mph': /^ok:value/, 'v = 60/90': /^huh .*mi\/min/, 'v = 60/90 = 0.667 mi/min': /^ok:value/, 'v = 0.67 miles per minute': /^ok:value/, '1.5': /^huh .*already gives/ })
+lines('How far does a car go in 90 minutes at 40 mph?', { 'd = 40*1.5': /^ok/, 'd = 40*90': /^no .*smaller units/ })
+lines('A price goes up from $50 to $60. What is the percent increase?', { '20%': /^ok:value/, 'p = 10/60*100': /^no .*old one/, 'p = 10': /^no .*how much it changed/, 'p = 0.2': /^no .*decimal/, '0.2': /^work/ })
+lines('Find the area of a circle with diameter 10 cm', { 'A = 79': /^ok:value/, 'A = 78': /^no/, 'A = 80': /^no/ })
+lines('What percent of 80 is 20?', { '20/80': /^work .*decimal/, '20/80 = 0.25': /^work/ })
+lines('A shirt costs $40 and is on sale for 25% off. What is the sale price?', { 30: /^ok:value/, 32: /^huh .*undoes a rise/, 10: /^huh .*taken off/, '40*0.25 = 10': /^work/, '40-0.25=39.75': /^no .*not money/, '40*0.75 = 30': /^ok|^work/ })
+lines('A 5 m ladder makes an angle of 65° with the ground. How high up the wall does it reach?', { 'h=453 cm': /^ok:value/, 'h = 453': /^no/ })
+lines('Work out 3/4 + 2/5', { '1 and 3/20': /^ok/ })
+lines('Solve 7 - 2x > 1', { 'x = 3': /^huh .*edge/ })
+lines('Find the equation of the tangent to y = x^2 - 4x + 3 at x = 3', { 'y=(2x-4)(x-3)': /^no .*curve/, 'y = 2x - 6': /^ok/ })

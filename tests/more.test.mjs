@@ -80,7 +80,7 @@ test('homework about expressions and rules opens the right page', () => {
     'A car travels 150 km in 2 hours 30 minutes. What is its speed?': 'A trip has a distance of 150 km and a time of 2.5 h. Find the speed. 60 km/h',
     'What percent of 80 is 12?': 'What percent of 80 is 12? 15%',
     'Subtract 1/3 from 1/2': 'Work out 1/2 − 1/3. 1/6',
-    'Find the volume of a cube with side 4 cm': 'A box has a length of 4 cm, a width of 4 cm and a height of 4 cm. Find its volume. 64 cm³',
+    'Find the volume of a cube with side 4 cm': 'A cube has an edge of 4 cm. Find its volume. 64 cm³',
     'A 10 ft ladder leans against a wall with its base 6 ft from the wall. How high does it reach?': 'The longest side of a right triangle is 10 ft and a short side is 6 ft. How long is the other short side? Call it x. 8 ft',
     'd/dx (x^2 + 3x)': 'Differentiate y = x² + 3x. y′ = 2x + 3',
     'A 4 kg object accelerates at 5 m/s². What is the force?': 'An object has a mass of 4 kg and an acceleration of 5 m/s². Find the force. 20 N',

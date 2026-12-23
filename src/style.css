@@ -98,11 +98,19 @@ button:disabled { cursor: default; opacity: 0.45; }
 .lent .ink:has(.frac) { line-height: 1.5; }
 .ink .tk { display: inline-block; }
 .ink .op { margin: 0 0.28em; }
+/* A long line breaks before an equals sign, not after it. */
+.ink .side { display: inline-block; }
+.ink .side:has(.root) { padding-top: 0.2em; }
 .ink .comma { margin-right: 0.45em; }
 .tick small { font: 500 13px/1 var(--type); color: var(--soft, #55636b); }
 .ink .unit { font-size: 0.86em; }
 .ink sup, .ink sub { font-size: 0.66em; line-height: 0; }
-.ink .over { border-top: 2px solid currentColor; padding: 0 3px; margin-left: -3px; }
+.ink .root { position: relative; display: inline-block; padding-left: 0.56em; line-height: 1.12; }
+.ink .hook { position: absolute; left: 0; top: 0; bottom: 0; width: 0.56em; }
+.ink .hook b { position: absolute; opacity: 0; }
+.ink .hook svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+.ink .hook path { vector-effect: non-scaling-stroke; }
+.ink .over { display: inline-block; border-top: 2px solid currentColor; padding: 0 3px 0 2px; }
 .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.74em; line-height: 1.12; margin: 0 0.16em; }
 .frac > span + span { border-top: 2px solid currentColor; }
 .frac > span { padding: 0 4px; }
@@ -209,7 +217,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .how .you-text { font: 400 20px/1.1 var(--hand-you); color: var(--you); }
 .how .lent-text { font: 700 24px/1 var(--hand-lent); }
 .tally { font-size: 16px; margin-bottom: 16px; text-wrap: pretty; }
-.rail .key { margin: 0 0 16px; line-height: 1.45; }
+.rail .key { margin: 14px 0 16px; line-height: 1.45; }
 .rail .big, .rail .quiet { width: 100%; }
 .rail .quiet { margin-top: 10px; }
 .owed li + li { margin-top: 8px; }
