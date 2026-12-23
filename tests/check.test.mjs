@@ -18,7 +18,7 @@ const cases = {
   ],
   launch: [
     ['vy = 20 sin 35', 'ok:part'], ['vy = 20sin(35°) = 11.5 m/s', 'ok:part'], ['0 = 11.5 - 9.8t', 'ok:time'], ['t = 2*11.5/9.8', 'ok:time'],
-    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'ok:time'], ['v sin(35)', 'ok:part'], ['vsin35', 'ok:part'], ['v cos(35)', 'work'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
+    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'ok:time'], ['v sin(35)', 'ok:part'], ['vy = 20 sin(35) m/s', 'ok:part'], ['total time = 2.34 s', 'ok:total'], ['vsin35', 'ok:part'], ['v cos(35)', 'work'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
   ],
   tangent: [
     ["f'(x) = 2x - 4", 'ok:derive'], ['dy/dx = 2x − 4', 'ok:derive'], ['m = 2(3) - 4 = 2', 'ok:slope'], ["f'(3) = 2", 'ok:slope'],
@@ -29,7 +29,7 @@ const cases = {
     ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:gather'], ['3x - 12 = x - 6', 'no'], ['x = -9', 'no'], ['x = x', 'work'],
   ],
   quadratic: [
-    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['(x - 2)(x - 4) = 0', 'no'], ['x^2 = 4', 'no'], ['x - 2 = 0', 'work'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'], ['x(x - 5) = -6', 'work'], ['x = (5 ± √1)/2', 'ok:split'],
+    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['(x - 2)(x - 4) = 0', 'no'], ['x^2 = 4', 'no'], ['x - 2 = 0', 'work'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x=2,3', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'], ['x(x - 5) = -6', 'work'], ['x = (5 ± √1)/2', 'ok:split'],
   ],
   percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 57.60', 'no'], ['80% of p = 48', 'ok:setup'], ['80% = 48', 'ok:setup'], ['1% = 0.6', 'ok:setup'], ['100% = 60', 'ok:solve'], ['20% = 48', 'no'], ['p*80% = 48', 'ok:setup'], ['p = 48/0.8', 'ok:setup'], ['48 + 20% = p', 'no'], ['p = 48 + 20%', 'no'], ['100% - 20% = 80%', 'work'], ['48/80 = 0.6', 'work'], ['0.6 * 100 = 60', 'ok:solve'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
 }
@@ -101,6 +101,7 @@ test('the wrong verdicts the first judge found stay fixed', () => {
   assert.equal(judgeLine(build(equationRef('2x = 11').ref), 'x = 5 1/2').move, 'value')
   assert.match(judgeLine(page('linear'), '3x - 12 = x - 6').note, /left side is right/)
   assert.match(answer(page('triangle'), 'what is a height?').say, /90°/)
+  assert.match(answer(page('triangle'), 'what is a derivative').say, /steep/)
   assert.match(answer(page('launch'), 'what is vy?').say, /upward/)
   assert.match(answer(page('triangle'), 'explain my line', 'setup').say, /height cuts the base/)
 })

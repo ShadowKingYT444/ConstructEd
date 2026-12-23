@@ -108,7 +108,7 @@ class Reader {
   power(): Node {
     const a = this.atom()
     const out: Node = this.eat('^') ? { k: 'bin', op: '^', a, b: this.exponent(), s: '^' } : a
-    const unit = a.k === 'num' || a.k === 'par' ? (this.take(unitPattern) ?? (this.units && this.take(this.units))) : null
+    const unit = a.k === 'num' || a.k === 'par' || a.k === 'fn' ? (this.take(unitPattern) ?? (this.units && this.take(this.units))) : null
     if (unit) return { k: 'unit', a: out, s: unit.replace('^2', '²').replace(/2$/, '²') }
     if (a.k === 'num' && this.eat('%')) return { k: 'bin', op: '/', a: out, b: num(100), s: '%' }
     return out
@@ -158,7 +158,7 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = []): 
   const times = names.some(([p]) => p.test('x')) ? '$&' : '·'
   for (const piece of tidy(raw)
     .replace(/(?<=[\d)]) ?x ?(?=[\d(a-wyz])/gi, times)
-    .split(/\s*(?:\bor\b|\band\b|;|,(?=\s*[a-z]\s*=)|,(?=\s+-?\d))\s*/i)) {
+    .split(/\s*(?:\bor\b|\band\b|;|,(?=\s*[a-z]\s*=)|,(?=\s*-?\d{1,2}(?!\d)))\s*/i)) {
     if (!piece) continue
     // "x = (5 ± 1)/2" is two statements written as one.
     if (piece.includes('±')) {

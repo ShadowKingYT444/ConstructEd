@@ -130,7 +130,7 @@ function triangle(p: Ref['p']): Page {
         match: (l) => l.parts.some((x) => (mentions(x, 'A') || !mentions(x, 'h')) && either(x, (n) => isPlain(n) && same(value(n, {}), (b * h) / 2, 0.006))),
       },
     ],
-    terms: [[/\bh\b|height|altitude/, 'h is the height: the line from a corner to the opposite side that meets it at 90°.'], [/\ba\b|area/, 'A is the area: how much flat space the triangle covers.'], [/\bb\b|base/, `The base is the side the height stands on. Here that is the ${b} cm side.`]],
+    terms: [[/\bh\b|height|altitude/, 'h is the height: the line from a corner to the opposite side that meets it at 90°.'], [/area|(is|does) a( mean)?\??$/, 'A is the area: how much flat space the triangle covers.'], [/\bb\b|base/, `The base is the side the height stands on. Here that is the ${b} cm side.`]],
     trap: (l) => {
       if (either(l.parts[0], (n) => same(value(n, { h, b }), (s * h) / 2, 0.006))) return `The height stands on the ${b} cm side, so that side is the base to use.`
       if (either(l.parts[0], (n) => same(value(n, { h, b }), (b * s) / 2, 0.006))) return `${s} is a slanted side. Area needs a length at a right angle to the base.`
@@ -164,7 +164,7 @@ function launch(p: Ref['p']): Page {
     names: [
       [/^(v_?y0?|vertical velocity|vertical speed)(?![a-z])/i, 'y'],
       [/^(v_?x)(?![a-z])/i, 'vx'],
-      [/^(time|t_?up|t)(?![a-z])/i, 't'],
+      [/^(total time|time|t_?up|t)(?![a-z])/i, 't'],
       letter('v'),
       letter('g'),
       [/^(θ|theta)/i, 'q'],
@@ -356,7 +356,7 @@ function ladder(p: Ref['p']): Page {
         ink: `h = ${show(h)}`,
         why: `Multiplying by ${length} leaves h alone.`,
         needs: ['ratio'],
-        match: (l) => settles(l, 'h') || (l.parts[0].length === 1 && same(value(l.parts[0][0], {}), h, 0.006)),
+        match: (l) => settles(l, 'h') || (!mentions(l.parts[0], 'h') && either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), h, 0.006))),
       },
     ],
     wrong: (l) => {

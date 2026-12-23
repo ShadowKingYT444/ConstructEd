@@ -173,7 +173,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .slip::before { content: ''; position: absolute; top: -9px; left: 50%; width: 74px; height: 19px; margin-left: -37px; background: #f3e9c4c9; transform: rotate(1.5deg); }
 .slip .ink { font: 400 26px/1.25 var(--hand-you) !important; color: var(--you) !important; animation: none !important; }
 .slip small { display: block; font-size: 13px; }
-.taped { position: absolute; width: 35%; top: -28px; right: -20px; z-index: 1; }
+.taped { position: absolute; width: 32%; top: -4px; right: -22px; z-index: 1; }
 .taped.launch { right: auto; left: -14px; }
 .taped .slip { padding: 8px 8px 5px; }
 .taped .figure { border-width: 1px; }

@@ -113,6 +113,8 @@ export function judgeStroke(page: Page, pts: Pt[]): Stroke {
 /** What a question in the margin is really asking for, and what the answer would cost. */
 export type Reply = { say: string; offer?: boolean }
 const words: [RegExp, string][] = [
+  [/\bsine?\b/i, 'The sine of an angle is the side across from it divided by the longest side of the right triangle.'],
+  [/\bcos(ine)?\b/i, 'The cosine of an angle is the side next to it divided by the longest side of the right triangle.'],
   [/right angle/i, 'A right angle is a square corner, 90°.'],
   [/pythag/i, 'Pythagoras: in a right triangle, the squares of the two short sides add up to the square of the longest.'],
   [/equation/i, 'An equation says that two things are equal. You may do the same thing to both sides.'],
