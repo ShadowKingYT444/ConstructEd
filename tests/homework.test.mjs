@@ -1,8 +1,9 @@
+import { story } from '../src/stories.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readAnswer, readGuide } from '../src/bring.ts'
 import { answer, judgeLine } from '../src/check.ts'
-import { build } from '../src/pages.ts'
+import { build, fresh, starters } from '../src/pages.ts'
 
 // Ordinary textbook sentences, and the answer that each page has to lead to.
 const sentences = {
@@ -183,3 +184,20 @@ lines('Find the equation of the line through (1, 2) and (3, 8)', { 'm = 3, b = -
 lines('In a right triangle the hypotenuse is 13 cm and one leg is 5 cm. Find the other leg.', { '5, 12, 13': /^ok:solve/, '5-12-13': /^ok:solve/, '5, 11, 13': /^no/ })
 lines('Find the derivative of y = 2x^3 - 5x^2 + 4x - 7 at x = 2', { 8: /^ok:value/, 9: /^no/ })
 lines('A car travels 180 km in 3 hours. Find its average speed.', { '180/3 = 60': /^ok:value/, '180/3': /^ok:put/, '180/3 = 90': /^no/ })
+
+// A step that comes back is told in another setting. The numbers have to be the same ones.
+test('every story asks for the same numbers as its page', () => {
+  const numbers = (text) => (text.replace(/−/g, '-').match(/\d+(\.\d+)?/g) ?? []).filter((d) => d !== '9.8' && d !== '2').sort()
+  let told = 0
+  for (const ref of starters)
+    for (let seed = 1; seed <= 40; seed++) {
+      const page = build(fresh(ref, seed))
+      const text = story(page, seed)
+      if (!text) continue
+      told++
+      assert.doesNotMatch(text, /undefined|NaN|-\d/, text)
+      if (ref.family === 'slope') continue
+      assert.deepEqual([...new Set(numbers(text))], [...new Set(numbers(page.prompt))], text)
+    }
+  assert.ok(told > 300, String(told))
+})

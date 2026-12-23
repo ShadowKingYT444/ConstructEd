@@ -34,7 +34,7 @@ npm run dev
 | **Help on one step** | A question is free, and so is what a school word means. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
 | **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. A step the answer skips goes on your card too, because the answer leans on it. A complete other method, such as Heron's formula, is paid back with a whole new problem. Or pass the pen to a person sitting next to you. |
 | **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |
-| **The loan card** | Every borrowed step, each attempt at it alone, and the date it comes back: 1, 3, 7 and 21 days after each success. A miss puts it back on loan. |
+| **The loan card** | Every borrowed step, each attempt at it alone, and the date it comes back: 1, 3, 7 and 21 days after each success. It comes back in another setting where it can, so a kite string takes the place of the ladder. A miss puts it back on loan. |
 | **Your homework** | Type an equation, paste problems, or open a study guide as PDF or text. It lists the problems it can check and gives a reason for each one it cannot. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 

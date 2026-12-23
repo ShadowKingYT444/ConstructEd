@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { build, fresh } from './pages.ts'
 import type { Pt } from './pages.ts'
 import { judgeLine, judgeStroke } from './check.ts'
+import { story } from './stories.ts'
 import { date, dueText, settle } from './book.ts'
 import type { Loan, Try } from './book.ts'
 import { Figure, plot, tutorStroke } from './Figure.tsx'
@@ -15,13 +16,16 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
   const [round, setRound] = useState(0)
   // The numbers depend on the loan and the tries so far, so leaving the book does not deal an easier problem.
   const [seed] = useState(() => [...loan.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 99_991, 7) + loan.tries.length * 7)
+  // A step that was done alone before comes back in another setting. After a miss it is the plain kind again.
+  const back = start.kept > 0 && round === 0
   const ref = useMemo(() => {
     const seen = loan.tries.map((t) => JSON.stringify(t.ref.p))
     let next = fresh(loan.ref, seed + round * 7)
-    for (let i = 1; i < 12 && seen.includes(JSON.stringify(next.p)); i++) next = fresh(loan.ref, seed + round * 7 + i)
+    for (let i = 1; i < 12 && (seen.includes(JSON.stringify(next.p)) || (back && !story(build(next), seed))); i++) next = fresh(loan.ref, seed + round * 7 + i)
     return next
   }, [round]) // eslint-disable-line
   const page = useMemo(() => build(ref), [ref])
+  const told = back ? story(page, seed) : undefined
   const [draft, setDraft] = useState('')
   const [note, setNote] = useState('')
   /** True lines written for this attempt, so x = 4 and then x = −4 count together. */
@@ -89,7 +93,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
         <header className="cover">
           <div>
             <h1>Exam book</h1>
-            <p>{loan.whole ? 'One problem' : 'One step'}. New numbers. No help in here.</p>
+            <p>{loan.whole ? 'One problem' : 'One step'}. {told ? 'A new setting' : 'New numbers'}. No help in here.</p>
           </div>
           <dl>
             <div><dt>Subject</dt><dd>{page.subject}</dd></div>
@@ -97,7 +101,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
             <div><dt>Attempt</dt><dd>{start.tries.length + round + 1}</dd></div>
           </dl>
         </header>
-        <p className="prompt">{page.prompt}</p>
+        <p className="prompt">{told ?? page.prompt}</p>
         {f && <div className="fig-wrap"><Figure page={page} marks={marks} onStroke={drawing && !result ? stroke : undefined} /></div>}
         <div className="work">
           {before.some((m) => m.ink !== 'draw') && (
@@ -127,7 +131,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
                   <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
                   <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You {loan.whole ? 'did it' : 'made that decision'} with nobody in the room.</p>
                   {after.length > 0 && <p className="rest">Your step carries the rest: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
-                  <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : loan.whole ? ' problem comes' : ' step comes'} back {dueText(loan.due, result.t)}, with different numbers.</p>
+                  <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : loan.whole ? ' problem comes' : ' step comes'} back {dueText(loan.due, result.t)}, {story(page, seed) ? 'in a different setting' : 'with different numbers'}.</p>
                   <button className="solid big" onClick={leave}>Tape it into my page</button>
                 </>
               ) : (

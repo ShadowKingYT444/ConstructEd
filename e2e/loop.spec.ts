@@ -133,7 +133,12 @@ test('a paid step comes back the next day', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.card-tab b')).toHaveText('1')
   await page.getByRole('button', { name: /Loan card/ }).click()
-  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible()
+  await page.getByRole('button', { name: 'Check again' }).click()
+  // It comes back in another setting, so the same words cannot give the step away.
+  await expect(page.getByText('A new setting.')).toBeVisible()
+  await expect(page.locator('.exam .prompt')).toContainText(/sail|flag/)
+  await draw(page)
+  await expect(page.getByText('Paid back')).toBeVisible()
 })
 
 test('the figure can be drawn on with the keyboard alone', async ({ page }) => {

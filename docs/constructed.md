@@ -8,9 +8,9 @@ In a [field experiment in high school maths](https://pmc.ncbi.nlm.nih.gov/articl
 
 ## The idea
 
-Treat every hint as a loan. Borrowed steps are written in red on the student's own page. Lift the red ink, and every line that rested on it falls. The student pays the step back by doing only that step, alone, on a new problem. The rest of that problem is already worked out for them.
+Treat every hint as a loan. Borrowed steps are written in red on the student's own page. Lift the red ink, and every line that rested on it falls. The student pays the step back by doing only that step, alone, on a new problem. The rest of that problem is already worked out for them. Later the step comes back in a different setting, because knowing it in one kind of question is not yet knowing it.
 
-That last part follows research on worked examples. [Renkl, Atkinson and Große](https://eric.ed.gov/?id=EJ732331) found that students learned most about the steps that had been removed from an example. Here, the step that is removed is the one that student borrowed.
+Showing the rest of the problem follows research on worked examples. [Renkl, Atkinson and Große](https://eric.ed.gov/?id=EJ732331) found that students learned most about the steps that had been removed from an example. Here, the step that is removed is the one that student borrowed.
 
 ## What is new
 
