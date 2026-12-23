@@ -47,7 +47,7 @@ const table = [
   [derive('2x^3 - 5x^2 + 4x - 7', 2), { 'dy/dx = 6x² − 10x + 4': 'derive', '6x^2 - 10x + 4': 'derive', '3*2x^2 = 6x^2': 'power', "y' = 6x^2 - 10x + 4 - 7": /flat/, 'y = 6x² - 10x + 4': 'huh', "y' = 2x^2 - 5x + 4": /comes down in front/, "y' = 6x^3 - 10x^2 + 4x": /go down by one/, "y' = 6x^2 + 10x + 4": /keeps its own sign/, '2x^3 = 6x^2': 'huh', "y'(2) = 8": 'value', 'm = 24': /every term/, 'm = -3': 'no' }],
   [fraction(3, 4, '+', 2, 5), { '15/20 + 8/20': 'common', '(15+8)/20': 'common', '23/20': 'work', '1 3/20': 'work', '1.15': 'work', '5/9': /do not get added/, '5/20': /tops did not change/ }],
   [fraction(3, 4, '/', 2, 5), { '3/4 * 5/2': 'flip', '15/8': 'work', '6/20': /turn it over/, '4/3 * 2/5': /Only the second/ }],
-  [formula({ k: 'circle', dia: 10 }), { 'r = 5': 'half', '10/2 = 5': 'half', 'r = 10': /all the way across/, 'A = π * 5^2': 'put', '25π': 'value', 'A = 25π cm²': 'value', 'A = 7854 mm²': 'value', 'A = 78.5': 'value', 'A = 314.16': /diameter/, 'A = 31.4': /distance around/, 'A = 78.54 cm': 'huh', 'A = 78.54 cm^2': 'value' }],
+  [formula({ k: 'circle', dia: 10 }), { 'r = 5': 'half', '10/2 = 5': 'half', 'r = 10': /all the way across/, 'r = 999': /from the middle to the edge/, 'A = π * 5^2': 'put', '25π': 'value', 'A = 25π cm²': 'value', 'A = 7854 mm²': 'value', 'A = 78.5': 'value', 'A = 314.16': /diameter/, 'A = 31.4': /distance around/, 'A = 78.54 cm': 'huh', 'A = 78.54 cm^2': 'value' }],
   [formula({ k: 'speed', d: 150, t: 2.5 }), { 'v = 150/2.5': 'put', '150 / 2.5': 'put', '60 km/h': 'value', '150=2.5v': 'put', 'v = 16.67 m/s': 'value', 'v = 60 m/s': /60 m\/s is 216 km\/h/, 'v = 60 km': 'huh', 'v = 375': /slower/, 'v = 2.5/150': /Turn the division/, 'v = d/t': 'work' }],
   [formula({ k: 'off', W: 40, p: 25 }), { '40 - 10 = 30': 'put', '75% of 40': 'put', '$30': 'value', '0.25 * 40 = 10': 'work', '40 - 25 = 15': /takes off dollars/, 'N = 10': /amount taken off/ }],
   [formula({ k: 'part', P: 12, W: 80 }), { '15%': 'value', 'p = 15%': 'value', '10% = 8': 'work', 'p = 12/80 * 100': 'alone' }],
@@ -112,4 +112,10 @@ test('free questions on the new pages get a check or a meaning, and never the hi
   assert.doesNotMatch(say(page('factor'), 'is 1 and 10 right?'), /^Yes/)
   assert.match(say(page('expand'), 'what does expand mean?'), /multiply out/)
   assert.match(say(page('formula', 'off'), 'what is 25% of 40?'), /I check it for free/)
+})
+test('a reply to a wrong line does not print the result of the step', () => {
+  const circle = build(starters.find((s) => s.p.k === 'circle'))
+  for (const line of ['A = 1', 'r = 999', 'r = 1']) assert.doesNotMatch(judgeLine(circle, line).note, /\b5\b/, line)
+  const more = build({ family: 'inequality', p: { eq: '-4x - 9 <= -41' } })
+  for (const line of ['x ≥ 11', 'x ≥ 20', 'x ≥ 5']) assert.doesNotMatch(judgeLine(more, line).note, /x = 8\b/, line)
 })

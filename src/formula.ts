@@ -212,8 +212,9 @@ export function formula(p: Ref['p']): Page {
         if (w !== undefined && w > 0) return `Put it back into the rule. With ${want} = ${show(w)} the ${word(out)} would be ${show(solve(k, out, { ...v, [want]: w }))}, and it is ${show(v[out], 4)}.`
       }
       if (done.includes('put') && about && l.parts.every((q) => q.every((n) => isName(n, want) || bare(n).k === 'num'))) return 'The rule and its numbers were right. Work the sum out again.'
-      if (want === out && about) return `The rule does not give that with ${known.map((q) => show(v[q])).join(' and ')} in it. Write the rule with the numbers in it first.`
+      if (want === out && about) return `The rule does not give that with ${known.map((q) => (q === 'r' && p.dia !== undefined ? `a diameter of ${show(Number(p.dia))}` : show(v[q]))).join(' and ')} in it. Write the rule with the numbers in it first.`
       const other = known.find((q) => l.parts.some((s) => s.some((n) => isName(n, q)) && s.some(isPlain)))
+      if (other === 'r' && p.dia !== undefined) return `The diameter is ${show(Number(p.dia))} ${unit('r')}, all the way across. How far is it from the middle to the edge?`
       if (other) return `The problem gives the ${word(other)} as ${show(v[other])}.`
     },
   }

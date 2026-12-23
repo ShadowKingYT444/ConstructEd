@@ -54,8 +54,9 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
     }
     const allows = (x: number) => works(x, mine.way, mine.edge)
     const right = (x: number) => works(x, goal.way, goal.edge)
-    const near = Array.from({ length: 121 }, (_, i) => (i % 2 ? (i + 1) / 2 : -i / 2)).sort((a, b) => Math.abs(a - goal.edge) - Math.abs(b - goal.edge))
+    // A number halfway between the two edges shows the mistake without printing the right edge.
     const middle = (mine.edge + goal.edge) / 2
+    const near = Array.from({ length: 121 }, (_, i) => (i % 2 ? (i + 1) / 2 : -i / 2)).filter((x) => edge || !same(x, goal.edge)).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
     const extra = [...near, middle].find((x) => allows(x) && !right(x))
     if (extra !== undefined) return no(`This line allows x = ${show(extra, 4)}. With that, the problem says ${says(extra)}.`)
     const lost = [...near, middle].find((x) => right(x) && !allows(x))!
