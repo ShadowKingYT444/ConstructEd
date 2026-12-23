@@ -67,6 +67,9 @@ export function chance(p: Ref['p']): Page {
   const every = die ? 'sides' : thing || 'names'
   const P = good / n
   const adds = of.map(([, k]) => k).join(' + ')
+  /** Every total you can reach on the way: 3, 3 + 4, 3 + 4 + 5. */
+  const partial = of.reduce<number[]>((all, [, k]) => [...all, ...all.map((v) => v + k)], [0])
+  const fair = (l: Line) => die > 0 || (l.raw.match(/\d+/g) ?? []).every((d) => partial.includes(Number(d)))
   const total = die ? `n = ${die}` : `n = ${adds} = ${n}`
   const rounded = (t: string) => { const d = t.split('.')[1]?.length ?? 0; return d >= 2 && P.toFixed(d) === Number(t).toFixed(d) }
   const at = (l: Line) => l.parts.flatMap((q) => (mentions(q, 'P') ? q.filter((t) => !mentions([t], 'P')).map((t) => value(t, { n })) : []))
@@ -94,7 +97,7 @@ export function chance(p: Ref['p']): Page {
         ink: total,
         why: die ? 'Every side is as likely as any other, so all of them count.' : 'Each one is as likely to be picked as any other, so all of them count.',
         needs: [],
-        match: (l) => (!has(l, 'P') && l.parts.some((q) => q.length > 1 && q.some((t) => !mentions([t], 'n') && same(value(t, {}), n)) && (mentions(q, 'n') || q.some((t) => !isPlain(t))))) || (has(l, 'P') && !reaches(l, 'P') && /\+/.test(l.raw)),
+        match: (l) => fair(l) && ((!has(l, 'P') && l.parts.some((q) => q.length > 1 && q.some((t) => !mentions([t], 'n') && same(value(t, {}), n)) && (mentions(q, 'n') || q.some((t) => !isPlain(t))))) || (has(l, 'P') && !reaches(l, 'P') && /\+/.test(l.raw))),
       },
       {
         id: 'value',
@@ -130,6 +133,7 @@ export function chance(p: Ref['p']): Page {
       if (good > 1 && is(1 / n)) return die ? 'That’s the chance of one side. More than one fits here.' : 'That’s the chance of one of them in particular. More than one fits here.'
       if (!die && is(1 / of.length)) return `There are ${of.length} kinds, but not the same number of each. Count the ${every}, not the kinds.`
       if (at(l).some((v) => v > 1)) return 'A probability is never more than 1.'
+      if (at(l).length) return `Look at top and bottom on their own. How many ${every} are there, and how many of them would be ${one}?`
     },
     half: () => 'Say what it stands for. Write P = in front of the probability, or n = in front of the total.',
     facts: [

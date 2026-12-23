@@ -197,7 +197,9 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     // "x − 2 = 0" may speak for one root. A line that still has an x² in it has to fit both,
     // or (x − 2)(x − 4) = 0 would pass because it shares a root with the real one.
     const curved = page.ref.family === 'quadratic' && sides.map((n) => poly(n)).some((q, _, all) => !q || !all[0] || !same(q[0], all[0][0]))
-    return curved ? met === page.cases.length : met > 0
+    // A line that still has its bars has to fit both answers too.
+    const barred = page.ref.family === 'turn' && /[|∣]|abs/i.test(raw)
+    return curved || barred ? met === page.cases.length : met > 0
   }
   if (line.parts.length > 1 && line.parts.every((p) => p.length === 1)) return { status: 'huh', note: 'Say what each number stands for, with an equals sign.' }
   const claims = line.parts.filter((p) => p.length > 1)

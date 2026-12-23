@@ -204,6 +204,12 @@ export function turn(p: Ref['p']): Page {
       if (says((s.top * u - b) / a)) return `You multiplied ${n(s.top)} by ${n(u)}. Ask it this way: ${n(s.top)} divided by what gives ${n(u)}?`
       if (says((u / s.top - b) / a)) return `That’s upside down. The bottom is what ${n(s.top)} gets divided by.`
     }
+    // The student's own number, tried in the problem.
+    const w = all.find((v) => !xs.some((x) => same(x, v, 0.004)))
+    if (w === undefined) return
+    const [left, right] = [l, r].map((t) => value(t, { x: w }))
+    const from = settled(q) ? `With x = ${show(w)},` : `This line gives x = ${show(w)}. With that,`
+    return Number.isFinite(left) && Number.isFinite(right) ? `${from} the problem says ${show(left)} = ${show(right)}.` : `${from} ${kind === 'root' ? 'there’s a negative number under the root' : 'something is divided by 0'}.`
   }
   const word = kind === 'root' ? 'root' : kind === 'abs' ? 'absolute value' : 'fraction'
   return spell(

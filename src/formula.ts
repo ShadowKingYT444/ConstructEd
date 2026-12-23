@@ -322,6 +322,10 @@ export function formula(p: Ref['p']): Page {
       // A line that would be true for a usual wrong answer names that mistake.
       const usual = k === 'fall' && want !== out && !l.parts.some((q) => q.some((n) => isName(n, want))) && r.slips.find(([f]) => { const e = { ...v, [want]: f(v) }; return l.parts.some((q) => q.length > 1 && mentions(q, want) && q.every((n) => same(value(n, e), value(q[0], e), 0.004))) })?.[1]
       if (usual) return usual
+      if (k === 'third') {
+        const w = l.parts.flatMap((q) => (q.some((n) => isName(n, want)) ? q.filter((n) => !isName(n, want)).map((n) => value(n, pi)) : []))[0]
+        if (Number.isFinite(w) && !wrongSum(w)) return `Add up all three: ${show(v.a)} + ${show(v.b)} + ${show(w)} is ${show(v.a + v.b + w)}, and it has to be 180.`
+      }
       /** What was done with the two given numbers, when that is what went wrong. */
       const cause = (w: number) => {
         // A row can also name the slips for a letter that isn't the first one, such as t² for t.
