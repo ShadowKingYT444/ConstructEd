@@ -2,6 +2,8 @@
 import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
 import type { Env, Line, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
+import { evidence } from './prove.ts'
+import { judgeUnequal, tryNumber } from './unequal.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
 export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line }
@@ -16,16 +18,22 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
 const anywhere = (page: Page, k: number): Env => Object.fromEntries([...page.names.map(([, n]) => n), 'x'].map((n, i) => [n, k * (i + 1.3) + i * i * 0.17]))
 
 function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
+  if (page.ref.family === 'slope' && /[xy]_?[12](?!\d)/i.test(raw) && /y_?[12]/i.test(raw)) return { status: 'huh', note: 'That is the rule for any two points. Put the numbers of these two points in.' }
   let line: Line
   try {
     line = readLine(page.read?.(raw) ?? raw, page.names, page.units)
   } catch (error) {
     const said = raw.replace(/\s/g, '').replace(/²/g, '^2')
-    if (/a\^2\+b\^2=c\^2|c\^2=a\^2\+b\^2/i.test(said)) return { status: 'huh', note: 'That is Pythagoras for any triangle. Put this problem’s own sides in.' }
     if (/4ac/i.test(said)) return { status: 'huh', note: 'That is the formula for any quadratic. Put this equation’s own numbers in.' }
+    const lost = error instanceof Unreadable && error.message.match(/^“([a-z])” is not on this page/i)
+    const mine = page.keys.filter((k) => /^[a-z]$/i.test(k))
+    if (lost && mine.length && !/a\^2\+b\^2/i.test(said)) return { status: 'huh', note: `“${lost[1]}” is not on this page. The ${mine.length > 1 ? 'letters' : 'letter'} here ${mine.length > 1 ? 'are' : 'is'} ${mine.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` }
+    if (/a\^2\+b\^2=c\^2|c\^2=a\^2\+b\^2/i.test(said)) return { status: 'huh', note: 'That is Pythagoras for any triangle. Put this problem’s own sides in.' }
     if (error instanceof Unreadable) return { status: 'huh', note: error.message }
     throw error
   }
+  if (page.ref.family === 'inequality') return judgeUnequal(page, line, done)
+  if (line.rel.some((r) => /[<>≤≥]/.test(r))) return { status: 'huh', note: 'This problem is about things that are equal, so use an equals sign.' }
   // "x = 2 or 3" says x = 3 as well, so every number after the first has to be checked too.
   const lead = line.parts[0].length > 1 ? line.parts[0].find((n) => page.names.some(([, x]) => isName(n, x))) : undefined
   const unknown: Node | undefined = lead ?? (line.parts.length > 1 && new Set(page.names.map(([, n]) => n)).size === 1 ? { k: 'var', n: page.names[0][1], s: '' } : undefined)
@@ -45,9 +53,10 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (claims.length && !claims.every(truth)) {
     if (line.both && page.cases.length === 1 && line.parts.some(truth)) return { status: 'no', line, note: page.figure && page.figure.kind !== 'graph' ? 'It cannot be negative here. Keep the value that makes sense.' : 'Only one of those two signs fits. Which one?' }
     const why = page.trap?.(line) ?? page.wrong?.(line, done)
-    const [a, b] = claims.find((c) => !truth(c))!.map((n) => value(n, page.cases[0][0]))
+    const slip = claims.find((c) => !truth(c))!
+    const [a, b] = slip.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
-    return { status: 'no', line, note: why ?? (!Number.isFinite(a) || !Number.isFinite(b) ? 'Something in this line divides by zero, or takes the root of a negative number.' : sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : 'Not true here. With this problem’s real numbers, the two sides come out different.') }
+    return { status: 'no', line, note: why ?? (!Number.isFinite(a) || !Number.isFinite(b) ? 'Something in this line divides by zero, or takes the root of a negative number.' : sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : (evidence(page, slip, claims, done) ?? 'Not true here. With this problem’s real numbers, the two sides come out different.')) }
   }
   // h = h is true, and so is 3(x − 4) = 3x − 12, but neither says anything about this problem.
   const hollow = claims.some((c) => page.names.some(([, n]) => mentions(c, n) || mentions(c, 'x')) && [0.37, 1.91, 2.83].every((k) => holds(c, anywhere(page, k))))
@@ -92,7 +101,7 @@ export function judgeStroke(page: Page, pts: Pt[]): Stroke {
   const long = size(dir)
   const note = (text: string): Stroke => ({ status: 'work', note: text })
   const no = (text: string): Stroke => ({ status: 'no', note: text })
-  if (!f || f.kind === 'ladder' || f.kind === 'right') return note('')
+  if (!f || f.kind === 'ladder' || f.kind === 'right' || f.kind === 'points') return note('')
   const scale = f.kind === 'triangle' ? Math.max(f.side, f.base) : f.kind === 'launch' ? 1 : 6
   if (long < scale * 0.12) return note('')
   if (Math.max(...pts.map((p) => offLine(p, start, end))) > long * 0.16) return note('')
@@ -180,13 +189,22 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   const fact = page.facts.find(([p]) => p.test(q))?.[1]
   // "is h 12?" and "why can't I use 13 as the height?" are claims, and checking a claim is free.
   const claim = claimIn(page, q)
+  if (page.ref.family === 'inequality') {
+    const told = q.match(/-? ?\d*\.?\d* ?[a-z]? ?(?:<=|>=|[<>≤≥]) ?-? ?\d*\.?\d* ?[a-z]?(?![a-z])/)?.[0]
+    const mark = told && /\d/.test(told) && /[a-z]/.test(told) ? judgeLine(page, told) : null
+    if (mark && mark.status !== 'huh') return { say: mark.status === 'no' ? `No. ${mark.note}` : `Yes, ${told!.trim()} is true. Write it as a line to put it on the page.` }
+    if (!told && claim?.name && !why && /\b(is|can|could|does|work)/.test(q)) {
+      const { ok, says } = tryNumber(page, Number(claim.number))
+      return { say: `${ok ? 'That number works.' : 'That number does not work.'} ${says}` }
+    }
+  }
   // "can I divide by 3 first?" is about a move, not about a value.
   if (claim && !/divid|multipl|\badd|subtract|plug|\bput\b|\bby -?\d/.test(q) && /\b(is|are|be|can|can't|cannot|could|isn't|not|use|equal|equals|right|correct|get|got|answer)\b|=/.test(q) && !/^(what|how)\b/.test(q)) {
     const said = claim.name ? `${claim.name} = ${claim.number}` : claim.number
     let mark = judgeLine(page, said)
     const unknown = [next, page.moves[page.moves.length - 1]].map((m) => m?.ink.match(/^([a-z]\w*) ?=/i)?.[1]).find(Boolean)
     if (!claim.name && mark.status !== 'ok' && unknown) mark = judgeLine(page, `${unknown} = ${claim.number}`)
-    if (mark.status === 'work' && /^True.*[.] /.test(mark.note) && !/already|Kept/.test(mark.note)) return { say: mark.note }
+    if (mark.status === 'work' && /^(True.*[.] |That is the edge)/.test(mark.note) && !/already|Kept/.test(mark.note)) return { say: mark.note }
     const yes = mark.status === 'ok' || mark.status === 'work'
     if (yes && !why) return { say: `Yes, ${claim.name ? said : `${claim.number} fits`}. Write it as a line to put it on the page.` }
     if (yes) return { say: page.moves.find((m) => m.id === mark.move)?.why ?? 'Because it makes the line you started from true.' }

@@ -2,7 +2,9 @@
 import { isName, isPlain, mentions, poly, readLine } from './math.ts'
 import { judgeLine } from './check.ts'
 import type { Mark } from './check.ts'
+import type { Node } from './math.ts'
 import { plane, xNames } from './pages.ts'
+import { region } from './unequal.ts'
 import type { Page, Ref } from './pages.ts'
 
 export function plain(text: string) {
@@ -35,7 +37,8 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
   if (letters.length > 1) return { why: 'There is more than one letter in this equation. With two letters I need two equations.' }
   if ('v' in v) eq = eq.replace(new RegExp(`(?<![a-z])${letters[0]}(?![a-z])`, 'gi'), 'x')
   try {
-    const { parts } = readLine(eq, xNames)
+    const { parts, rel } = readLine(eq, xNames)
+    if (/[<>≤≥]/.test(rel.join(''))) return parts.length === 1 && rel[0].length === 1 ? unequalRef(eq, v, parts[0], rel[0]) : { why: 'I can check inequalities with one sign so far.' }
     if (parts.length !== 1 || parts[0].length !== 2) return { why: 'Needs one equals sign.' }
     if (!mentions(parts[0], 'x')) return { why: 'There is no letter to solve for.' }
     const [l, r] = parts[0].map((s) => poly(s))
@@ -47,6 +50,24 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
   } catch (error) {
     return { why: error instanceof Error ? error.message : 'I cannot read this.' }
   }
+}
+
+function unequalRef(eq: string, v: Record<string, string>, sides: Node[], rel: string): { ref?: Ref; why?: string } {
+  if (!mentions(sides, 'x')) return { why: 'There is no letter to solve for.' }
+  const where = region(sides, rel)
+  if (!where) return { why: 'I can check inequalities with x to the first power so far.' }
+  if (where === 'any') return { why: 'x cancels out of this one.' }
+  if (sides.some((n) => isName(n, 'x')) && sides.some(isPlain)) return { why: 'This one is already solved.' }
+  return { ref: { family: 'inequality', p: { eq, ...v } } }
+}
+
+/** "The line through (1, 2) and (4, 8)": its slope, or its whole equation. */
+function lineRef(text: string): { ref?: Ref; why?: string } | null {
+  const points = [...text.matchAll(/\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/g)].map((m) => [Number(m[1]), Number(m[2])])
+  if (points.length !== 2 || !/line|slope|gradient|equation/i.test(text) || /distance|midpoint|perpendicular|parallel/i.test(text)) return null
+  const [[x1, y1], [x2, y2]] = points
+  if (x1 === x2) return { why: 'This line goes straight up, so it has no slope.' }
+  return { ref: { family: 'slope', p: { x1, y1, x2, y2, ...(/equation|y ?= ?mx/i.test(text) ? {} : { want: 'slope' }) } } }
 }
 
 /** "2x + y = 11 and x − y = 1", on one line or two. */
@@ -118,13 +139,13 @@ export function readGuide(text: string): Found[] {
   for (const chunk of rows) {
     const line = chunk.replace(/^\s*(?:\(?\d+[.)]|[-•*]|[a-h][.)])\s*/i, '').replace(/\s+/g, ' ').trim()
     if (line.length < 5 || !/\d/.test(line)) continue
-    const story = systemRef(line) ?? sentenceRef(line)
+    const story = lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
     if (story) {
       out.push({ text: line, ...story })
       continue
     }
     const eq = line.replace(/^(solve|find [a-z]|solve for [a-z]|factor and solve)( for [a-z])?( if| when)?\s*[:.]?\s*/i, '').replace(/[.?]$/, '')
-    if (!eq.includes('=')) {
+    if (!/[=<>≤≥]/.test(eq)) {
       if (/[?]|find|solve|calculate/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
       continue
     }
@@ -140,14 +161,15 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
   const lines: Pasted[] = []
   const done: string[] = []
   for (const row of plain(text).split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)/i)) {
-    if (!row.includes('=')) continue
+    const signs = page.ref.family === 'inequality' ? /[=<>≤≥]/ : /=/
+    if (!signs.test(row)) continue
     const words = row.replace(/^\s*(?:\d+[.)]|[-•*#]+)\s*/, '').trim().split(/\s+/)
     let best: Pasted | null = null
     // The longest run of words that reads as maths wins, so sentences around an equation fall away.
     for (let i = 0; i < words.length; i++)
       for (let j = words.length; j > i; j--) {
         const bit = words.slice(i, j).join(' ').replace(/[.,;:]$/, '')
-        if (!bit.includes('=') || (best && bit.length <= best.text.length)) continue
+        if (!signs.test(bit) || (best && bit.length <= best.text.length)) continue
         const mark = judgeLine(page, bit, done, lines.map((l) => l.text))
         if (mark.status !== 'huh') best = { text: bit, mark }
       }

@@ -8,10 +8,12 @@ import './style.css'
 import { build, starters } from './pages.ts'
 import { exampleBook, isDue, load, loansOn, newSheet, paid, save, unpack } from './book.ts'
 import type { Book, Loan } from './book.ts'
+import type { Ref } from './pages.ts'
 import { SheetView } from './Sheet.tsx'
 import { Alone } from './Alone.tsx'
 import { Bring, LoanCard } from './Card.tsx'
 
+const alike = (a: Ref, b: Ref) => [a, b].map((r) => JSON.stringify([r.family, Object.entries(r.p).sort()]).replace(/\s/g, '')).every((t, _, all) => t === all[0])
 const shared = location.hash.startsWith('#page=') ? unpack(location.hash.slice(6)) : null
 
 function App() {
@@ -21,6 +23,7 @@ function App() {
   const [bring, setBring] = useState(false)
   const [demo, setDemo] = useState<Book | null>(null)
   const [kept, setKept] = useState(true)
+  const [again, setAgain] = useState('')
   useEffect(() => {
     if (!shared) setKept(save(book))
   }, [book])
@@ -75,6 +78,9 @@ function App() {
       {due > 0 && !loan && !demo && !shared && view === 'page' && (
         <div className="example came-back"><p><b>{due === 1 ? 'A step you paid back is up for a check.' : `${due} steps you paid back are up for a check.`}</b> Can you still do {due === 1 ? 'it' : 'them'} alone?</p><button className="solid" onClick={() => setView('card')}>Open the loan card</button></div>
       )}
+      {again === sheet.id && !loan && !demo && view === 'page' && (
+        <div className="example came-back"><p><b>You already have this problem.</b> A step on it is still borrowed, so here is your page as you left it.</p><button className="quiet" onClick={() => setAgain('')}>OK</button></div>
+      )}
       {!kept && <p className="warn">This browser is not saving your pages. They will be gone when you close it.</p>}
       {loan ? (
         <Alone
@@ -109,10 +115,16 @@ function App() {
         <Bring
           close={() => setBring(false)}
           take={(ref) => {
+            setBring(false)
+            // The same problem on a clean page would let borrowed ink be copied in blue.
+            const owed = book.sheets.find((x) => alike(x.ref, ref) && loansOn(book, x).some((l) => !paid(l)))
+            if (owed) {
+              setAgain(owed.id)
+              return show(owed.id)
+            }
             const s = newSheet(ref)
             // An untouched page is replaced, so the list only holds pages with work on them.
             setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
-            setBring(false)
             setView('page')
           }}
         />

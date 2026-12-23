@@ -226,3 +226,36 @@ test('what the fifth judge typed is read correctly', () => {
   assert.match(judgeLine(page('linear'), '1/0 = 1/0').note, /divides by zero/)
   assert.match(answer(page('linear'), 'why do I multiply the 4 by 3?').say, /everything inside/)
 })
+
+const wrongLines = {
+  triangle: ['h = 10', 'h = 11', 'h^2 = 26 - 10', 'h^2 = 13 - 5', 'h = 144', 'h = 72', 'h + 5 = 13', 'A = 50', 'A = 1/2*5*12', 'A = 10*13/2', 'h = sqrt(169-25) = 11'],
+  linear: ['x = 5', '2x = 6', '4x = 18', '3x - 4 = x + 6', '3x + 12 = x + 6', 'x = 18 - 2', '12x = x + 6', 'x - 4 = x + 2'],
+  right: ['x = 10', 'x = 14', 'x = 7', 'x^2 = 194', 'x^2 = 13 - 5', 'x = 144', 'x = 8'],
+  system: ['x = 5', 'y = 2', 'x = 5 and y = 1', 'y = 11 + 2x', 'x = 1 - y', '3x + 2y = 12', '2x + x - 1 = 12'],
+  percent: ['p = 50', '0.2p = 48', 'p - 20 = 48', '1.2p = 48', 'p = 9.6', 'p = 57.60'],
+  launch: ['vy = 12', 'vy = 20*35', 't = 3', 't = 11.5*9.8', 't = 11.5 - 9.8', 'vy = 20 cos 35'],
+  quadratic: ['x = 1', 'x^2 - 5x = 6', 'x^2 - 5x + 14 = 0', '(x-1)(x-6) = 0', 'x = -2 or x = -3', 'x = 2 or x = 4'],
+  ladder: ['h = 4', 'h = 65/5', 'h = 5 cos 65', 'h = sin 65'],
+  tangent: ['m = 3', 'y = 2x - 5', "y' = 2x + 4", 'y = 3x - 9', 'm = 2*0 - 4', 'y = 3'],
+  inequality: ['x > 3', 'x ≤ 3', 'x < 4', '-2x > 8', 'x = 4', '7 < 1'],
+  slope: ['m = 1/3', 'm = -3', 'm = 4', 'b = 5', '1 = 3*2 + b', 'y = 3x + 2', 'y = x + 1'],
+}
+test('a typical mistake is never met with a bare "not true"', () => {
+  for (const s of starters)
+    for (const line of wrongLines[s.family]) {
+      const m = judgeLine(build(s), line)
+      assert.equal(m.status, 'no', `${s.family}: ${line}`)
+      assert.doesNotMatch(m.note, /^Not true here|^$/, `${s.family}: ${line}`)
+      assert.doesNotMatch(m.note, /NaN|Infinity|undefined/, `${s.family}: ${line}`)
+    }
+})
+test('testing the student’s number never names the right one', () => {
+  for (const [f, line, answer] of [['linear', 'x = 5', /\b9\b/], ['percent', 'p = 50', /\b60\b/], ['right', 'x = 10', /\b12\b/], ['system', 'x = 5', /\b4\.|\b3\b/], ['ladder', 'h = 4', /4\.5/], ['slope', 'm = 4', /slope 3/], ['tangent', 'm = 3', /slope 2/]]) assert.doesNotMatch(judgeLine(page(f), line).note, answer, f)
+})
+table('inequality', page('inequality'), [['-2x > -6', 'ok:gather'], ['2x < 6', 'ok:gather'], ['x < 3', 'ok:value'], ['3 > x', 'ok:value'], ['x < -6/-2 = 3', 'ok:value'], ['x = 3', 'work'], ['x', 'huh'], ['1 < x < 3', 'huh'], ['x < x + 1', 'work'], ['-2x > -6 => x < 3', 'huh'], ['x is less than 3', 'ok:value'], ['x < 3 + 0', 'work']])
+table('equation of a line', page('slope'), [['m = (8-2)/(3-1)', 'ok:setup'], ['m = 6/2 = 3', 'ok:slope'], ['2 = 3*1 + b', 'ok:place'], ['b = 2 - 3', 'ok:place'], ['b = -1', 'work'], ['y = 3x + b', 'work'], ['y = 3x - 1', 'ok:line'], ['y - 2 = 3(x - 1)', 'ok:line'], ['3x - y = 1', 'ok:line'], ['m = (y2 - y1)/(x2 - x1)', 'huh']])
+test('an inequality sign has no place in an equation, and fractions below zero are finished', () => {
+  assert.equal(judgeLine(page('linear'), 'x > 3').status, 'huh')
+  assert.equal(judgeLine(eq('3x = -5'), 'x = -5/3').move, 'value')
+})
+table('words and arrows around the maths', page('linear'), [['2x = 18 → x = 9', 'ok:value'], ['2x = 18 => x = 9', 'ok:value'], ['x = 9 ✓', 'ok:value'], ['answer: x = 9', 'ok:value'], ['x is 9', 'ok:value'], ['3x - 12 = x + 6 (expand)', 'ok:open'], ['check: 3(9-4) = 9+6', 'work']])

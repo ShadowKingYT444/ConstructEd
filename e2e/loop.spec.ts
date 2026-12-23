@@ -187,3 +187,29 @@ test('a line pasted into the blue pen asks who wrote it, and Back closes the exa
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Area of a triangle' })).toBeVisible()
 })
+
+test('an inequality is borrowed, lifted and done again alone on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.locator('textarea').first().fill('Solve 7 - 2x > 1')
+  await page.locator('.found button').first().click()
+  const line = page.getByLabel('Write a line of working')
+  await line.fill('-2x > -6')
+  await line.press('Enter')
+  await line.fill('x > 3')
+  await line.press('Enter')
+  await expect(page.getByText('This line allows x = 4. With that, the problem says −1 > 1.')).toBeVisible()
+  await page.getByRole('button', { name: /Write it for me/ }).click()
+  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: 'Do step 2 alone' }).click()
+  const [, k, sign, d] = (await page.locator('.exam').innerText()).match(/You have ([−\d]*)x ([<>≤≥]) ([−\d]+)\. Finish/)!
+  const num = (t: string) => Number(t.replace('−', '-') + (/\d/.test(t) ? '' : '1'))
+  const turn: Record<string, string> = { '<': '>', '>': '<', '≤': '≥', '≥': '≤' }
+  await page.getByLabel('Your line').fill(`x ${num(k) < 0 ? turn[sign] : sign} ${num(d) / num(k)}`)
+  await page.getByLabel('Your line').press('Enter')
+  await expect(page.getByText('PAID BACK', { exact: false }).first()).toBeVisible()
+  // The same problem again brings the same page back, so nothing borrowed can be copied in blue.
+  await page.getByRole('button', { name: 'Tape it into my page' }).click()
+  await expect(page.getByText('Yours, on a new problem', { exact: false })).toBeVisible()
+})

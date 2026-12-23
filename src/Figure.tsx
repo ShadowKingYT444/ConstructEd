@@ -15,12 +15,18 @@ function frame(page: Page) {
   } else if (f.kind === 'graph') {
     const y = f.a * f.x * f.x + f.b * f.x + f.c
     box = [f.x - 4.2, f.x + 4.2, y - 3.1, y + 3.1]
+  } else if (f.kind === 'points') {
+    // Both axes stay in the picture, because b is read off one of them.
+    const [xs, ys] = [0, 1].map((i) => [Math.min(0, f.p[i], f.q[i]) - 1.2, Math.max(0, f.p[i], f.q[i]) + 1.2])
+    const half = Math.max((xs[1] - xs[0]) / 2 / (W / H), (ys[1] - ys[0]) / 2)
+    const [x, y] = [(xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2]
+    box = [x - half * (W / H), x + half * (W / H), y - half, y + half]
   } else if (f.kind === 'launch') box = [0, Math.max(f.tip[0], 0.62), 0, f.tip[1]]
   else {
     const r = ((f.kind === 'ladder' ? f.angle : 0) * Math.PI) / 180
     box = f.kind === 'right' ? [f.a[0], f.b[0], f.a[1], f.c[1]] : [0, Math.cos(r), 0, Math.sin(r)]
   }
-  const pad = f.kind === 'graph' ? 0 : 48
+  const pad = f.kind === 'graph' || f.kind === 'points' ? 0 : 48
   const k = Math.min((W - 2 * pad) / (box[1] - box[0]), (H - 2 * pad) / (box[3] - box[2]))
   const mid: Pt = [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2]
   return {
@@ -173,15 +179,27 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
         </>
       )
     }
-    const fx = (x: number) => f.a * x * x + f.b * x + f.c
     const [lo, hi] = [from([0, H]), from([W, 0])]
-    const xs = Array.from({ length: 121 }, (_, i) => lo[0] + ((hi[0] - lo[0]) * i) / 120)
-    const p = to([f.x, fx(f.x)])
     const ticks = (a: number, b: number) => Array.from({ length: Math.floor(b) - Math.ceil(a) + 1 }, (_, i) => Math.ceil(a) + i)
-    return (
+    const grid = (
       <>
         {ticks(lo[0], hi[0]).map((x) => <path key={`x${x}`} d={`M${to([x, 0])[0]} 0V${H}`} className={x ? 'fig-grid' : 'fig-axis'} />)}
         {ticks(lo[1], hi[1]).map((y) => <path key={`y${y}`} d={`M0 ${to([0, y])[1]}H${W}`} className={y ? 'fig-grid' : 'fig-axis'} />)}
+      </>
+    )
+    if (f.kind === 'points')
+      return (
+        <>
+          {grid}
+          {[f.p, f.q].map((q) => { const [x, y] = to(q); return <g key={q.join()}><circle cx={x} cy={y} r="6" className="fig-dot" /><text x={x + 12} y={y + 22} className="fig-text sm">({show(q[0])}, {show(q[1])})</text></g> })}
+        </>
+      )
+    const fx = (x: number) => f.a * x * x + f.b * x + f.c
+    const xs = Array.from({ length: 121 }, (_, i) => lo[0] + ((hi[0] - lo[0]) * i) / 120)
+    const p = to([f.x, fx(f.x)])
+    return (
+      <>
+        {grid}
         <path d={path(xs.filter((x) => Math.abs(fx(x) - fx(f.x)) < 9).map((x) => to([x, fx(x)])))} className="fig-line" />
         <circle cx={p[0]} cy={p[1]} r="6" className="fig-dot" />
         <text x={p[0] + (2 * f.a * f.x + f.b >= 0 ? 16 : -16)} y={p[1] + 20} textAnchor={2 * f.a * f.x + f.b >= 0 ? 'start' : 'end'} className="fig-text sm">

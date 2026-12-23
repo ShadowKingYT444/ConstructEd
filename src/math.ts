@@ -11,7 +11,7 @@ export type Node =
   | { k: 'unit'; a: Node; s: string }
 
 /** One line can hold several statements ("x = 2 or x = 3"). Each statement is a chain of equal sides. */
-export type Line = { raw: string; parts: Node[][]; both?: boolean }
+export type Line = { raw: string; parts: Node[][]; /** The signs between the sides, one string for each statement. */ rel: string[]; both?: boolean }
 export type Env = Record<string, number>
 /** Names a page understands: what the student may type, and the quantity it stands for. */
 export type Names = [RegExp, string][]
@@ -22,9 +22,24 @@ const fns = /^(sin|cos|tan|sqrt|√)/i
 const unitPattern =
   /^(cm²|cm\^2|cm2|square (?:cm|units|metres|meters)|sq\.? ?cm|cm|m\/s²|m\/s\^2|m\/s|seconds?|secs?|metres?|meters?|units²?|dollars|degrees?|deg|°)(?![a-z0-9])/i
 
+/** A remark after the maths, such as "(expand)". */
+const aside = /\s*\((?:final )?(?:answer|expand|distribut|simplif|add|subtract|divid|multipl|factor|check|because|by |both )[a-z ]*\)\s*$/i
 export function tidy(raw: string) {
   return raw
     .replace(/[−–—]/g, '-')
+    // What people write around the maths: arrows between statements, ticks, and a word or two.
+    .replace(/\s*(?:→|⇒|∴|\s\|\s)\s*/g, '; ')
+    .replace(/\s*=>\s*(?=[^=<>≤≥]*[=<>≤≥])/g, '; ')
+    .replace(/[✓✔!]+\s*$/, '')
+    .replace(aside, '')
+    .replace(/^\s*(?:check|(?:the |final |my )*answer)\b\s*(?:is|:|=)?\s*/i, '')
+    .replace(/\b(?:is )?(?:less than or equal to|at most)\b/gi, '≤')
+    .replace(/\b(?:is )?(?:(?:greater|more) than or equal to|at least)\b/gi, '≥')
+    .replace(/\b(?:is )?less than\b/gi, '<')
+    .replace(/\b(?:is )?(?:greater|more) than\b/gi, '>')
+    .replace(/\b(?:is equal to|equals|is)\b/gi, '=')
+    .replace(/\b(?:about|approximately|roughly|approx\.?)\s+(?=[\d.-])/gi, '')
+    .replace(/\*\*/g, '^')
     .replace(/[×∙•⋅]/g, '·')
     .replace(/÷ ?(\d+) ?\/ ?(\d+)/g, '/($1/$2)')
     .replace(/÷/g, '/')
@@ -155,33 +170,41 @@ class Reader {
   }
 }
 
+const sign = /^(?:<=|>=|=<|=>|[=<>≤≥])/
 const num = (v: number, s = String(v)): Node => ({ k: 'num', v, s })
 
 /** With `typed`, a ± stays one statement, the way it was written. */
 export function readLine(raw: string, names: Names, shortUnits: string[] = [], typed = false): Line {
   const parts: Node[][] = []
+  const rel: string[] = []
   // On a page with no x of its own, "5 x 12" is a multiplication.
   const times = names.some(([p]) => p.test('x')) ? '$&' : '·'
   for (const piece of tidy(raw)
     .replace(/(?<=[\d)]) ?x ?(?=[\d(a-wyz])/gi, times)
     // "x = 4 y = 3" is two statements with the comma left out.
     .replace(/(=[^=]*?[\d)]) (?=[a-z] ?=)/gi, '$1; ')
-    .split(/\s*(?:\bor\b|\band\b|,?\s*\bso\b|;|,(?=\s*[a-z]\s*=)|,(?=\s*-?\d{1,2}(?!\d)))\s*/i)) {
+    .split(/\s*(?:\bor\b|\band\b|,?\s*\bso\b|;|,(?=\s*[a-z]_?\d?\s*=)|,(?=\s*-?\d{1,2}(?!\d)))\s*/i)) {
     if (!piece) continue
     // "x = (5 ± 1)/2" is two statements written as one.
     if (piece.includes('±') && !typed) {
       for (const sign of ['+', '-']) parts.push(readLine(piece.replace(/= ?±/, sign === '+' ? '= ' : '= -').replace('±', sign), names, shortUnits).parts[0])
+      rel.push('=', '=')
       continue
     }
     const reader = new Reader(piece.replace(/^(so|then|therefore|∴|=>|→)[\s:,]*/i, ''), names, shortUnits)
     const sides = [reader.sum()]
-    while (reader.eat('=')) sides.push(reader.sum())
+    let signs = ''
+    for (let op = reader.take(sign); op; op = reader.take(sign)) {
+      signs += op === '<=' || op === '=<' ? '≤' : op === '>=' || op === '=>' ? '≥' : op
+      sides.push(reader.sum())
+    }
     reader.space()
     if (reader.rest.replace(/[.,]$/, '')) throw new Unreadable(`I cannot read “${reader.rest}”.`)
     parts.push(sides)
+    rel.push(signs)
   }
   if (!parts.length) throw new Unreadable('Write a line first.')
-  return { raw, parts, both: tidy(raw).includes('±') }
+  return { raw: raw.replace(aside, ''), parts, rel, both: tidy(raw).includes('±') }
 }
 
 const rad = Math.PI / 180
@@ -232,7 +255,7 @@ export function isPlain(n: Node): boolean {
   if (b.k === 'num') return true
   if (b.k === 'neg') return isPlain(b.a)
   // 7/2 is finished. 18/2 and 48/0.8 still have a sum left in them. 5 1/2 is read as 5 + 1/2.
-  const whole = (m: Node) => bare(m).k === 'num' && Number.isInteger(value(m, {}))
+  const whole = (m: Node): boolean => { const c = bare(m); return (c.k === 'neg' ? whole(c.a) : c.k === 'num') && Number.isInteger(value(m, {})) }
   if (b.k !== 'bin' || b.s === '%' || !whole(b.a)) return false
   if (b.op === '/') return whole(b.b) && value(b.a, {}) % value(b.b, {}) !== 0
   return b.op === '+' && bare(b.b).k === 'bin' && isPlain(b.b)
@@ -273,8 +296,8 @@ export function holds(sides: Node[], env: Env, loose = 0) {
 }
 
 /** Reads one side as a·x² + b·x + c, or null when it is anything else. */
-export function poly(n: Node, name = 'x'): [number, number, number] | null {
-  const f = (x: number) => value(n, { [name]: x })
+export function poly(n: Node, name = 'x', known: Env = {}): [number, number, number] | null {
+  const f = (x: number) => value(n, { ...known, [name]: x })
   const c = f(0)
   const a = (f(1) + f(-1)) / 2 - c
   const b = (f(1) - f(-1)) / 2
