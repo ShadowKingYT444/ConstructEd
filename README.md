@@ -38,19 +38,19 @@ npm run dev
 | **Your homework** | Type a problem, or drop in a PDF, a Word file, slides, text or a photo. Everything is read in the browser and nothing is uploaded. A photo is shown next to what was read, so you can fix a misread power. An instruction such as “Factor each expression” counts for every question under it. It lists the problems it can check and gives a reason for each one it can't. |
 | **Notes in any subject** | Drop in biology, history or vocabulary notes. You write each point from memory, and your notes appear with your words in blue and the ones you missed in red. Lift the red ink and put those words back yourself. It notices when opposites have swapped places (“from low to high” for “from high to low”), when a “not” is missing, and when one letter changes the word (nitrite, nitrate). It compares words with your own notes and never claims to know if the notes are true. |
 | **Threads** | Every problem is a thread with its lines, your questions and its checks. Search, rename, pin and delete them, with undo. |
-| **Checks for understanding** | Twenty-three figures you can move, two of them in 3D. You say what you expect, move the figure to meet a target, and the code measures what you made. |
+| **Checks for understanding** | Twenty-six figures you can move, two of them in 3D. You say what you expect, move the figure to meet a target, and the code measures what you made. |
 | **Exam prep** | Set a date and tick the topics. Each day gets a short list: borrowed steps first, then topics that come back after a gap. Practice tests mix problems with new numbers and missing words from your notes, and give no help, and a question you miss opens as a thread. It only counts what you did. It never predicts a grade. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
-Twenty-three kinds of problem:
+Thirty-nine kinds of problem:
 
-- **Algebra:** linear equations, inequalities, pairs of equations, the equation of a line, quadratics, equations with a root, an absolute value or x at the bottom of a fraction, expanding and simplifying, exponents, factoring.
+- **Algebra:** linear equations, inequalities, pairs of equations, the equation of a line, quadratics, equations with a root, an absolute value or x at the bottom of a fraction, expanding and simplifying, exponents, factoring, putting a number into an expression or a function.
 - **Word problems:** a number riddle, consecutive numbers, a fixed price plus a rate, two trains, sharing, the sides of a rectangle. Writing the equation is a step of its own, and a wrong one is answered with the story told back in the student's own number.
 - **Geometry:** triangle area from three sides, the missing side of a right triangle, ladder trigonometry.
 - **Calculus:** derivatives of powers, tangent lines.
-- **Numbers:** fractions, a percent of a number, percent change, prices before and after a change, the probability of one pick or one roll.
+- **Numbers:** fractions, simplest form, a fraction of a number, square roots, order of operations, the mean, a percent of a number, percent change, prices before and after a change, simple interest, the probability of one pick or one roll.
 - **Physics:** time in the air.
-- **One rule with numbers in it:** areas, perimeters, volumes, the third angle of a triangle, speed, acceleration from rest, a dropped ball, density, force and voltage.
+- **One rule with numbers in it:** areas, perimeters, volumes, the surface of a cube, the third angle of a triangle, speed, acceleration, a dropped ball, momentum, kinetic energy, density, force and voltage.
 
 Equations and expressions can be your own, in any letter, with brackets or fractions. Other full methods count too, such as Heron's formula or completing the square.
 

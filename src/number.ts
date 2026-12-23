@@ -100,6 +100,7 @@ export function number(p: P): Page {
       }
       return `That isn’t the same amount as ${a}/${b}. Divide the top and the bottom by the same number.`
     }, {
+      done: `On a test, check once more that nothing but 1 goes into both ${t} and ${u}.`,
       title: 'Simplest form', prompt: `Write ${a}/${b} in its simplest form.`, answer: u === 1 ? String(t) : `${t}/${u}`,
       moves: [
         { id: 'split', name: 'Find what both numbers share', ask: `Which number goes into both ${a} and ${b}? Write the fraction with that number split off, as in (… · …)/(… · …).`, nudge: `Try 2, 3 and 5. Which of them goes into ${a} and into ${b} as well?`, idea: `${g} goes into both. Write the top and the bottom as something times ${g}.`, ink: `(${t} * ${g})/(${u} * ${g})`, why: `${g} is the biggest number that goes into both ${a} and ${b}.`, needs: [], match: some(splitUp) },
@@ -142,7 +143,8 @@ export function number(p: P): Page {
       if (bare(q).k === 'num' && Math.abs(w - Math.sqrt(n)) < 0.06) return 'Close, but rounded. Leave the root in, and it stays exact.'
       return `Square it to check. This one gives ${show(w * w)}, and it should give ${n}.`
     }, {
-      title: 'Square roots', prompt: `Simplify √${n}.`, answer: d === 1 ? String(s) : `${s}√${d}`, keys: ['√', '(', ')'],
+      done: d === 1 ? `On a test, square it: ${s} · ${s} is ${n}.` : `On a test, square it to check: ${s} · ${s} · ${d} is ${n}.`,
+      title: 'Square roots', prompt: `Simplify √${n}.`, answer: d === 1 ? String(s) : `${s}√${d}`, keys: ['(', ')'],
       moves: [
         ...(d > 1 ? [{ id: 'split', name: 'Find the square inside', ask: `Write ${n} as a square number times something, still under the root.`, nudge: `Go through 4, 9, 16, 25 and 36. Which one goes into ${n}?`, idea: `${s * s} is a square number, and it goes into ${n}.`, ink: `√(${s * s} * ${d})`, why: 'A square number is the only thing that can come out of a square root whole.', needs: [], match: some(splitUp) }] : []),
         { id: 'value', name: d > 1 ? 'Take the square out' : 'Find the root', ask: d > 1 ? `You have √(${s * s} · ${d}). Finish.` : `Which number times itself makes ${n}?`, nudge: d > 1 ? `How much is √${s * s}?` : `Try a few: 5 · 5, 10 · 10. Is ${n} between those?`, idea: d > 1 ? 'The root of the square goes in front. What isn’t a square stays under the root.' : `Look for a whole number that gives ${n} when you square it.`, ink: d === 1 ? String(s) : `${s}√${d}`, why: d > 1 ? `√${s * s} is ${s}, so ${s} goes in front.` : `${s} · ${s} is ${n}.`, needs: d > 1 ? ['split'] : [], match: some((q) => { const r = form(q); return !!r && whole(r[0]) && inside(r[1]) === 1 && (r[0] > 1 || d === n) }) },
@@ -170,6 +172,7 @@ export function number(p: P): Page {
       return `${m} times this is ${show(w * m)}, but the numbers add up to ${show(T)}.`
     }
     page = make(v, `(${adds})/${m}`, wrong, {
+      done: `On a test, check that it lies between the smallest number and the largest, so between ${show(sorted[0])} and ${show(sorted[m - 1])}.`,
       title: 'Mean of a list', prompt: `Find the mean of ${xs.map((x) => show(x)).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, answer: done, keys: ['+', '/', '(', ')'],
       moves: [
         { id: 'total', name: 'Add them all up', ask: 'Add up all the numbers first.', nudge: 'Put everything on one pile. How big is it?', idea: `Add all ${m} numbers.`, ink: `${adds} = ${show(T).replace('−', '-')}`, why: 'The mean shares out everything there is, so you need the total.', needs: [] },
@@ -217,6 +220,7 @@ export function number(p: P): Page {
   }
   const first = k === 'put' ? 'put' : 'first'
   page = make(v, e, (w) => usual.find(([q]) => Number.isFinite(q) && !same(q, v) && same(w, q))?.[1] ?? (same(w, -v) ? 'The size is right. Look at the sign again.' : 'Do one sign at a time: powers, then times and divide, then plus and minus.'), {
+    done: 'On a test, go through it once more and make sure every × and ÷ came before a + or −.',
     title: k === 'put' ? 'Put a number in' : 'Order of operations', subject: k === 'put' ? 'Algebra' : 'Numbers', answer, keys: ['(', ')', '^'],
     prompt: k === 'put' ? (p.f ? `${p.f}(x) = ${nice(from)}. Find ${p.f}(${show(x)}).` : `Find the value of ${nice(from)} when x = ${show(x)}.`) : `Work out ${nice(e)}.`,
     part: (l) => {

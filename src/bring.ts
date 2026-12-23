@@ -50,7 +50,11 @@ const find = (text: string, ...patterns: string[]) => {
   }
 }
 
-export function equationRef(text: string): { ref?: Ref; why?: string } {
+/** "Complete the square: x² + 6x + 5 = 0" is an equation to solve, and that way of solving it counts. */
+const bySquare = (text: string) => (/=/.test(text) ? text.replace(/^\s*(?:solve )?(?:by )?complet(?:e|ing) the square(?: to solve| and solve| for)?\s*[:,]?\s*/i, '') : text)
+
+export function equationRef(all: string): { ref?: Ref; why?: string } {
+  const text = bySquare(all)
   const told = tellRef(text)
   if (told) return told
   let eq = text.replace(/[−–]/g, '-').replace(/²/g, '^2').trim()
@@ -238,7 +242,7 @@ function equationIn(text: string) {
 /** Every line of a study guide, with the page it became or the reason it did not. */
 export function readGuide(text: string): Found[] {
   const out: Found[] = []
-  const rows = questions(plain(text))
+  const rows = questions(plain(text)).map((r) => ({ ...r, text: bySquare(r.text) }))
   // Two equations in x and y written under each other are one problem.
   const pair = (t = '') => /=/.test(t) && /(?<![a-z])x(?![a-z])/i.test(t) && /(?<![a-z])y(?![a-z])/i.test(t) && !/tangent|curve|f\(|differentiate/i.test(t) && !/\band\b|;/.test(t)
   for (let i = 0; i + 1 < rows.length; i++) {

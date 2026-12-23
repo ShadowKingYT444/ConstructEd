@@ -134,7 +134,7 @@ export const figures: Record<string, (p: Props) => ReactNode> = {
   level: ({ s, set }) => {
     const Y = (n: number) => 290 - n * 24
     return (
-      <Board name={`Four piles of ${s.a}, ${s.b}, ${s.c} and ${s.d} blocks, and a line at ${s.line}`} move={(_, y) => set({ line: snap((290 - y) / 24, 1, 0, 10) })}>
+      <Board h={330} name={`Four piles of ${s.a}, ${s.b}, ${s.c} and ${s.d} blocks, and a line at ${s.line}`} move={(_, y) => set({ line: snap((290 - y) / 24, 1, 0, 10) })}>
         {[s.a, s.b, s.c, s.d].map((h, i) => (
           <g key={i}>
             {Array.from({ length: 10 }, (_, k) => (k < h || k < s.line) && <rect key={k} x={72 + i * 84} y={Y(k + 1) + 2} width="64" height="20" className={k >= h ? 'gap' : k >= s.line ? 'weight' : 'plain'} />)}
@@ -158,7 +158,7 @@ export const figures: Record<string, (p: Props) => ReactNode> = {
     )
   },
   dots: ({ s }) => (
-    <Board name={`${s.one} loose dots and ${s.rows} rows with ${s.each} dots in each`}>
+    <Board h={320} name={`${s.one} loose dots and ${s.rows} rows with ${s.each} dots in each`}>
       {Array.from({ length: s.one }, (_, i) => <circle key={i} cx="60" cy={82 + i * 38} r="13" className="plain" />)}
       <Word x={104} y={164}>+</Word>
       {Array.from({ length: s.rows }, (_, r) => Array.from({ length: s.each }, (_, i) => <circle key={`${r}-${i}`} cx={150 + i * 36} cy={82 + r * 38} r="13" className="weight" />))}

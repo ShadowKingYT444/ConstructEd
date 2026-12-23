@@ -20,7 +20,7 @@ We do not claim to be the first to track help. [Aristotle](https://www.heyaristo
 
 ## What we built
 
-A static web app that works like a chat app, with threads, search and files, but with its own maths reader, a stroke checker for drawn lines, and a dependency graph for each kind of problem. It covers twenty-three kinds of problem from algebra, word problems, geometry, calculus, probability, percents and physics, and students can type their own equations. The same numbers feed the figure, the tutor's line and the check. A wrong line is answered with a reason or with the student's own number tried in the problem, and never with the right line. No model grades anything, and nothing leaves the browser.
+A static web app that works like a chat app, with threads, search and files, but with its own maths reader, a stroke checker for drawn lines, and a dependency graph for each kind of problem. It covers thirty-nine kinds of problem from algebra, word problems, geometry, calculus, probability, percents and physics, and students can type their own equations. The same numbers feed the figure, the tutor's line and the check. A wrong line is answered with a reason or with the student's own number tried in the problem, and never with the right line. No model grades anything, and nothing leaves the browser.
 
 The hardest part was deciding what counts as help. An earlier version marked the whole question as assisted after any chat message, even "ok thanks". Now a question from the tutor is free, small talk is free, and only an idea or a written line is a loan, on one step.
 
@@ -32,7 +32,7 @@ The same red and blue work for any subject. The student writes a point from memo
 
 ### Checking for understanding
 
-Twenty-three figures can be moved, two of them in 3D. The student says what they expect first, then moves the figure to meet a target, and code measures the result.
+Twenty-six figures can be moved, two of them in 3D. The student says what they expect first, then moves the figure to meet a target, and code measures the result.
 
 ## How we would test it
 
