@@ -179,8 +179,8 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
     return leg < long ? { ref: { family: 'right', p: { a: leg, c: long } } } : { why: 'The hypotenuse has to be the longest side.' }
   }
   if (/triangle/i.test(text)) {
-    const two = find(text, `(?:two|equal)[^.]*?${n}[^.]*?(?:base|third)[^.\\d]*?${n}`, `base[^.\\d]*?${n}[^.]*?(?:two|equal)[^.\\d]*?(?:sides|legs)[^.\\d]*?${n}`)
-    const s = two ? (/(two|equal)[^.]*?\d[^.]*?(base|third)/i.test(text) ? [two[0], two[0], two[1]] : [two[1], two[1], two[0]]) : find(text, `${n}\\D{1,14}${n}\\D{1,24}${n}`)
+    const two = find(text, `(?:two|equal)[^.]*?${n}[^.]*?(?:base|third|\\bone\\b|other)[^.\\d]*?${n}`, `base[^.\\d]*?${n}[^.]*?(?:two|equal)[^.\\d]*?(?:sides|legs)[^.\\d]*?${n}`)
+    const s = two ? (/(two|equal)[^.]*?\d[^.]*?(base|third|\bone\b|other)/i.test(text) ? [two[0], two[0], two[1]] : [two[1], two[1], two[0]]) : find(text, `${n}\\D{1,14}${n}\\D{1,24}${n}`)
     if (!s) return { why: 'I need all three sides of this triangle.' }
     const [a, b, c] = s
     const [side, base] = a === b ? [a, c] : a === c ? [a, b] : [b, a]

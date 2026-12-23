@@ -23,7 +23,11 @@ export type Entry = {
 export type Level = 'idea' | 'ink'
 export type Try = { t: number; ref: Ref; ok: boolean; text: string; pts?: Pt[]; note: string }
 export type Loan = { id: string; sheet: string; ref: Ref; move: string; level: Level; from: From; t: number; tries: Try[]; kept: number; due: number; whole?: boolean }
-export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean; /** Steps the student has seen in an answer that was pasted and then closed. */ shown?: string[] }
+export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean; /** Steps the student has seen in an answer that was pasted and then closed. */ shown?: string[]; name?: string; pin?: boolean; talk?: Said[]; checks?: Checked[] }
+/** One message in the thread's talk with the tutor. */
+export type Said = { t: number; by: 'you' | 'tutor'; text: string }
+/** One interactive check: which one, what the student expected first, and how many tries it took. */
+export type Checked = { id: string; t: number; kind: string; seed: number; guess?: string; tries: number; ok: boolean }
 /** The worksheet the student pasted or opened. It stays, so the next question is one press away. */
 export type Guide = { name: string; text: string }
 export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guide?: Guide }
@@ -47,7 +51,8 @@ export const isDue = (l: Loan, now = Date.now()) => l.kept > 0 && l.due <= now
 /** Which line of the page took this step, counted as the page shows them. */
 export const lineOf = (s: Sheet, move: string) => s.entries.filter((e) => e.kind === 'line' || e.move).findIndex((e) => e.status === 'ok' && e.move === move) + 1
 /** A bare answer counts once there is a drawing, a step or a sum on the page that it can rest on. */
-export const holdsUp = (entries: Entry[]) => entries.some((e) => !e.waits && (e.move || (e.kind === 'line' && /\d\s*[-−+*·×÷/^²³]|√|sqrt/i.test(e.text))))
+export const holdsUp = (entries: Entry[], given = '') => entries.some((e) => !e.waits && (e.move || (e.kind === 'line' && /[\da-z)]\s*[-−+*·×÷/^²³]\s*[\da-z(√]|²|³|√|sqrt|\d\s*(?:%|percent)\s*of\b|\d\s*[a-z]\s*=|=\s*\d+\s*[a-z]/i.test(e.text) && !bare(given).includes(bare(e.text)))))
+const bare = (t: string) => t.toLowerCase().replace(/[−–]/g, '-').replace(/[\s*·×]/g, '')
 export const support = (entries: Entry[]): Entry[] =>
   holdsUp(entries)
     ? entries.map((e) => (e.waits ? { ...e, status: 'ok' as const, move: e.waits, waits: undefined, note: '' } : e))

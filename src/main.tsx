@@ -1,11 +1,11 @@
-import { StrictMode, useEffect, useMemo, useState } from 'react'
+import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/libre-franklin'
 import '@fontsource-variable/besley'
 import '@fontsource/mynerve/400.css'
 import '@fontsource-variable/caveat'
 import './style.css'
-import { build, fresh, starters } from './pages.ts'
+import { fresh, starters } from './pages.ts'
 import { alike, exampleBook, isDue, load, loansOn, newSheet, paid, save, standing, unpack } from './book.ts'
 import { readGuide } from './bring.ts'
 import type { Book, Loan } from './book.ts'
@@ -13,14 +13,19 @@ import type { Ref } from './pages.ts'
 import { SheetView } from './Sheet.tsx'
 import { Alone } from './Alone.tsx'
 import { Bring, LoanCard } from './Card.tsx'
+import { Sidebar, Toast } from './Sidebar.tsx'
+import type { View } from './Sidebar.tsx'
+import { drop, titleOf, undo } from './threads.ts'
+import type { Gone } from './threads.ts'
 
 const shared = location.hash.startsWith('#page=') ? unpack(location.hash.slice(6)) : null
 
 function App() {
   const [book, setBook] = useState<Book>(() => shared ?? load(starters[0]))
-  const [view, setView] = useState<'page' | 'card'>('page')
+  const [view, setView] = useState<View>('thread')
   const [test, setTest] = useState<string | null>(null)
-  const [bring, setBring] = useState(false)
+  const [list, setList] = useState(false)
+  const [gone, setGone] = useState<Gone | null>(null)
   const [demo, setDemo] = useState<Book | null>(null)
   const [kept, setKept] = useState(true)
   const [again, setAgain] = useState('')
@@ -45,10 +50,9 @@ function App() {
   }
   const show = (id: string) => {
     setBook((b) => ({ ...b, open: id }))
-    setView('page')
+    setView('thread')
   }
   const take = (ref: Ref, built?: boolean) => {
-    setBring(false)
     // The same problem on a clean page would let borrowed ink be copied in blue.
     const owed = book.sheets.find((x) => alike(x.ref, ref) && loansOn(book, x).some((l) => !paid(l)))
     if (owed) {
@@ -63,14 +67,22 @@ function App() {
     const s = newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref)
     // An untouched page is replaced, so the list only holds pages with work on them.
     setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
-    setView('page')
+    setView('thread')
   }
   // What is left of the worksheet, in its own order.
   const asked = useMemo(() => (book.guide ? readGuide(book.guide.text).filter((f) => f.ref) : []), [book.guide])
   const left = asked.filter((f) => standing(book, f.ref!) === 'new')
   const after = asked.length > 1 && left[0] ? { text: left[0].text, count: `${asked.length - left.length} of ${asked.length} opened`, go: () => take(left[0].ref!) } : undefined
+  const closeList = useCallback(() => setList(false), [])
+  const remove = (id: string) => {
+    const out = drop(book, id, () => newSheet(starters[0]))
+    setBook(out.book)
+    setGone(out.gone)
+  }
+  // The exam book, the example and a shared page have nothing around them.
+  const alonePage = !!loan || !!demo || !!shared
   // The Back button closes whatever is open on top of the page, instead of leaving the app.
-  const away = !!loan || view === 'card' || bring || !!demo
+  const away = !!loan || view !== 'thread' || !!demo
   useEffect(() => {
     if (away && !history.state?.in) history.pushState({ in: true }, '')
     else if (!away && history.state?.in) history.back()
@@ -79,37 +91,43 @@ function App() {
     const back = () => {
       if (history.state?.in) return
       setTest(null)
-      setBring(false)
       setDemo(null)
-      setView('page')
+      setView('thread')
     }
     addEventListener('popstate', back)
     return () => removeEventListener('popstate', back)
   }, [])
   return (
-    <>
+    <div className={alonePage ? 'shell focus' : 'shell'}>
+      {!alonePage && (
+        <Sidebar
+          book={book}
+          view={view}
+          waiting={open}
+          go={setView}
+          open={show}
+          edit={setBook}
+          remove={remove}
+          out={list}
+          close={closeList}
+        />
+      )}
+      <div className="stage">
       <header className="top">
-        <button className="brand" onClick={() => { setTest(null); setDemo(null); setView('page') }} aria-label="Borrowed Ink, back to my page">
+        {!alonePage && <button className="menu" onClick={() => setList(true)}>Threads</button>}
+        <button className="brand" onClick={() => { setTest(null); setDemo(null); setView('thread') }} aria-label="Borrowed Ink, back to my work">
           <span className="b-lent">Borrowed</span> <span className="b-you">Ink</span>
         </button>
-        <p className="line-1">Every hint is a loan. Pay it back by doing that step alone.</p>
         {shared ? <p className="shared">A page shared with you</p> : (
           <nav>
-            {!loan && !demo && book.sheets.length > 1 && view === 'page' && (
-              <select value={sheet.id} onChange={(e) => show(e.target.value)} aria-label="Open one of my pages">
-                {book.sheets.map((s, i) => <option key={s.id} value={s.id}>{i + 1}. {build(s.ref).title}</option>)}
-              </select>
-            )}
-            {loan && <button onClick={() => leave(loan.sheet)}>Leave the exam book</button>}
-            {!loan && !demo && <button onClick={() => setBring(true)}>New page</button>}
-            {!loan && !demo && <button className="card-tab" onClick={() => setView(view === 'card' ? 'page' : 'card')} aria-pressed={view === 'card'}>Loan card{open > 0 && <b>{open}</b>}</button>}
+            {loan ? <button onClick={() => leave(loan.sheet)}>Leave the exam book</button> : demo ? null : <button onClick={() => setView('new')}>New problem</button>}
           </nav>
         )}
       </header>
-      {due > 0 && !loan && !demo && !shared && view === 'page' && (
+      {due > 0 && !loan && !demo && !shared && view === 'thread' && (
         <div className="example came-back"><p><b>{due === 1 ? 'A step you paid back is up for a check.' : `${due} steps you paid back are up for a check.`}</b> Can you still do {due === 1 ? 'it' : 'them'} alone?</p><button className="solid" onClick={() => setView('card')}>Open the loan card</button></div>
       )}
-      {again === sheet.id && !loan && !demo && view === 'page' && (
+      {again === sheet.id && !loan && !demo && view === 'thread' && (
         <div className="example came-back"><p><b>You already have this problem.</b> A step on it is still borrowed, so here is your page as you left it.</p><button className="quiet" onClick={() => setAgain('')}>OK</button></div>
       )}
       {!kept && <p className="warn">This browser is not saving your pages. They will be gone when you close it.</p>}
@@ -138,19 +156,21 @@ function App() {
           <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={alone} newPage={() => {}} readOnly />
         </main>
       ) : view === 'card' ? (
-        <LoanCard book={book} alone={alone} open={show} close={() => setView('page')} />
+        <LoanCard book={book} alone={alone} open={show} close={() => setView('thread')} />
       ) : (
-        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => setBring(true)} after={after} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
+        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => setView('new')} after={after} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
       )}
-      {bring && (
+      {view === 'new' && !alonePage && (
         <Bring
-          close={() => setBring(false)}
+          close={() => setView('thread')}
           book={book}
           keep={(guide) => setBook((b) => ({ ...b, guide }))}
           take={take}
         />
       )}
-    </>
+      </div>
+      {gone && <Toast text={gone.loans.length ? `Deleted “${titleOf(gone.sheet)}”, along with ${gone.loans.length === 1 ? 'the step you borrowed' : `the ${gone.loans.length} steps you borrowed`} there.` : `Deleted “${titleOf(gone.sheet)}”.`} act="Undo" press={() => { setBook((b) => undo(b, gone)); setGone(null); setView('thread') }} done={() => setGone(null)} />}
+    </div>
   )
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

@@ -448,3 +448,57 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 @media (max-width: 820px) and (max-height: 640px) {
   .owes .rail, .is-lifted .rail { position: static; }
 }
+
+/* The thread list. It is the edge of the same desk, so it borrows its colour and leaves the paper as the brightest thing. */
+.shell { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100vh; }
+.shell.focus { grid-template-columns: minmax(0, 1fr); }
+.shelf { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--desk-deep); padding: 20px 14px 14px; }
+.shelf .brand { padding: 0 8px; font-size: 24px; }
+.shelf .motto { padding: 6px 8px 16px; font-size: 14px; line-height: 1.4; }
+.shelf .start { width: 100%; }
+.find { height: 38px; margin: 10px 0 4px; padding: 0 10px; border: 1.5px solid #14181d59; border-radius: 2px; background: #ffffff70; font-size: 15px; }
+.find::placeholder { color: var(--soft); }
+.threads { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 12px; scrollbar-width: thin; }
+.threads h2 { font: 650 13px/1 var(--type); color: #2f3d47; margin: 16px 8px 6px; }
+.threads .nothing { padding: 14px 8px; font-size: 15px; }
+.thread { position: relative; display: flex; align-items: center; border-radius: 3px; }
+.thread:hover, .thread:focus-within { background: #ffffff4d; }
+.thread.here { background: var(--paper); }
+.thread-open { flex: 1; min-width: 0; min-height: 50px; padding: 6px 4px 6px 8px; text-align: left; }
+.thread-name { display: block; font-weight: 600; font-size: 15px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-state { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #2f3d47; }
+.strip { display: inline-flex; gap: 2px; }
+.strip i { width: 12px; height: 5px; border: 1px solid #14181d80; }
+.strip .you, .strip .paid { background: var(--you); border-color: var(--you); }
+.strip .lent { background: var(--lent); border-color: var(--lent); }
+.more { flex: none; width: 34px; height: 40px; font-size: 20px; line-height: 1; border-radius: 3px; opacity: 0; }
+.thread:hover .more, .more:focus-visible, .more[aria-expanded='true'], .thread.here .more { opacity: 1; }
+@media (hover: none) { .more { opacity: 1; } }
+.thread form { flex: 1; padding: 6px; }
+.thread form input { width: 100%; height: 38px; padding: 0 8px; border: 1.5px solid var(--print); border-radius: 2px; background: #fff; }
+.thread-menu { position: absolute; z-index: 5; right: 4px; top: 44px; display: grid; min-width: 148px; background: var(--paper); box-shadow: 0 10px 26px -8px #14303f99; border-radius: 3px; padding: 4px; }
+.thread-menu button { text-align: left; min-height: 38px; padding: 0 12px; border-radius: 2px; }
+.thread-menu button:hover, .thread-menu button:focus-visible { background: #e3edf2; }
+.shelf nav { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid #14181d33; }
+.shelf nav button { min-height: 42px; padding: 0 12px; text-align: left; border-radius: 3px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+.shelf nav button:hover { background: #ffffff4d; }
+.shelf nav button[aria-pressed='true'] { background: var(--paper); }
+.shelf nav .card-tab, .shelf nav .card-tab:hover { background: var(--card); }
+.shade { display: none; }
+.toast { position: fixed; z-index: 30; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; max-width: calc(100vw - 24px); padding: 8px 18px; background: var(--print); color: #fff; border-radius: 3px; box-shadow: 0 12px 30px -10px #0009; }
+.toast .link { font-weight: 650; white-space: nowrap; min-height: 40px; }
+.stage { min-width: 0; }
+.top .menu { display: none; height: 40px; padding: 0 14px; border: 1.5px solid var(--print); border-radius: 2px; font-weight: 600; font-size: 15px; }
+@media (min-width: 961px) {
+  .shell:not(.focus) .top { display: none; }
+  .shell:not(.focus) .desk { padding-top: 22px; }
+  .shell:not(.focus) .paper { min-height: calc(100vh - 78px); }
+}
+@media (max-width: 960px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .top .menu { display: block; }
+  .shelf { position: fixed; z-index: 20; left: 0; width: min(310px, 86vw); height: 100dvh; transform: translateX(-102%); visibility: hidden; transition: transform 0.22s ease-out, visibility 0s 0.22s; }
+  .shelf.out { transform: none; visibility: visible; transition: transform 0.22s ease-out; box-shadow: 0 0 40px #0006; }
+  .shade { display: block; position: fixed; inset: 0; z-index: 19; background: #14303f80; }
+}
+@media print { .shelf, .toast { display: none; } .shell { display: block; } }

@@ -173,7 +173,12 @@ export function formula(p: Ref['p']): Page {
   const fits = last.match!
   // p = 0.15 is true, and the page asks for 15%.
   const decimal = (l: Line) => want === 'p' && l.parts.some((q) => q.some((n) => isPlain(n) && same(value(n, {}), v.p / 100, 0.004)))
-  last.match = (l, seen) => fits(l, seen) && !decimal(l) && !luck(l, seen)
+  // "10% of 80 = 8, 5% of 80 = 4, 8 + 4 = 12" adds up parts that are already on the page.
+  const built = (l: Line, seen: string[] = []) =>
+    want === out && /^(part|off|up)$/.test(k) &&
+    l.parts.some((q) => q.length > 1 && !isPlain(q[0]) && isPlain(q[q.length - 1]) && same(value(q[q.length - 1], {}), v[want], 0.004)) &&
+    (l.raw.match(/\d*\.?\d+/g) ?? []).slice(0, -1).every((m) => Number(m) === v.W || seen.some((t) => new RegExp(`=\\s*\\$?\\s*${m.replace('.', '\\.')}(?![\\d.])`).test(t)))
+  last.match = (l, seen) => (fits(l, seen) && !decimal(l) && !luck(l, seen)) || built(l, seen)
   const clash = (l: string) => all.some((o) => o !== l && o.toLowerCase() === l.toLowerCase())
   const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...(also[k] ? [[also[k], out] as Names[0]] : []), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l)))), ...(all.includes('x') ? [] : [[/^x/i, want] as Names[0]])]
   // A page about metres counts in metres, so 8 m stays 8.
@@ -275,7 +280,7 @@ export function formula(p: Ref['p']): Page {
         return raw
       }
     },
-    partly: (l) => luck(l) ?? (decimal(l) ? 'True as a decimal. Now write it as a percent.' : undefined) ?? (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
+    partly: (l, _done, seen) => luck(l, seen) ?? (decimal(l) ? 'True as a decimal. Now write it as a percent.' : undefined) ?? (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
     figure: figure(k, v, (l) => (l === want ? l : l === 'r' && p.dia !== undefined ? 'r' : show(v[l]))),
     // 40 − 10 = 30 works from the size of the change, not from the rule.
     instead: (text) => { const n = (text.match(/\d*\.?\d+/g) ?? []).map(Number); return /^(off|up)$/.test(k) && want === out && n.includes(v.W) && n.some((m) => same(m, (v.W * v.p) / 100)) && /\d\s*[-−+]\s*\$?\d/.test(text) ? 'put' : undefined },
@@ -305,7 +310,7 @@ export function formula(p: Ref['p']): Page {
       const hit = ways.find(([u, x]) => u !== unit(want) && !same(x, v[want], 0.004) && (same(w, x, 0.006) || rounds(String(w), x)))
       return hit && `That is the ${word(want)} in ${hit[0]}. Write that unit behind it, or give it in ${unit(want)}.`
     },
-    trap: (l) => (/^(off|up)$/.test(k) && !has(l, want) && (uses(l, v.p) || uses(l, v.p / 100)) && l.parts.some((q) => q.some((n) => !!wrongSum(value(n, pi)))) ? wrongSum(l.parts.flat().map((n) => value(n, pi)).find((w) => wrongSum(w))!) : undefined),
+    trap: (l) => (/^(off|up)$/.test(k) && !has(l, want) && (uses(l, v.p) || uses(l, v.p / 100) || uses(l, 1 + v.p / 100) || uses(l, 1 - v.p / 100)) && l.parts.some((q) => q.some((n) => !!wrongSum(value(n, pi)))) ? wrongSum(l.parts.flat().map((n) => value(n, pi)).find((w) => wrongSum(w))!) : undefined),
     wrong: (l, done = []) => {
       /** What was done with the two given numbers, when that is what went wrong. */
       const cause = (w: number) => {

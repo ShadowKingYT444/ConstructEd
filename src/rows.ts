@@ -92,9 +92,15 @@ export function printed(items: { str: string; transform: number[]; width: number
 }
 
 /** "a) 3x + 5 = 20 b) 2x − 7 = 9" is two questions on one line. */
+/** "4(x + 2) = 20" holds no question 2: that number is still inside a bracket. */
+const within = (row: string, i: number) => {
+  let depth = 0
+  for (const c of row.slice(0, i)) depth = c === '(' ? depth + 1 : c === ')' ? Math.max(0, depth - 1) : depth
+  return depth > 0
+}
 function split(row: string): string[] {
   const at: { i: number; n: number; kind: string }[] = []
-  for (const m of row.matchAll(/(?<=^|\s)\(?(\d{1,2}|[a-h])[.)](?!\d)(?=\s|\S)/g)) at.push({ i: m.index, n: /\d/.test(m[1]) ? Number(m[1]) : m[1].charCodeAt(0) - 96, kind: /\d/.test(m[1]) ? 'number' : 'letter' })
+  for (const m of row.matchAll(/(?<=^|\s)\(?(\d{1,2}|[a-h])[.)](?!\d)(?=\s|\S)/g)) if (!within(row, m.index)) at.push({ i: m.index, n: /\d/.test(m[1]) ? Number(m[1]) : m[1].charCodeAt(0) - 96, kind: /\d/.test(m[1]) ? 'number' : 'letter' })
   for (const [k, first] of at.entries()) {
     const chain = [first]
     for (const next of at.slice(k + 1)) if (next.kind === first.kind && next.n === chain[chain.length - 1].n + 1) chain.push(next)

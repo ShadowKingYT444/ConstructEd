@@ -79,7 +79,7 @@ export type Page = {
   /** Puts the letter of the homework into a sentence written for x. */
   say?: (text: string) => string
   /** What to say about a line that is true but does not finish a step. */
-  partly?: (line: Line, done?: string[]) => string | undefined
+  partly?: (line: Line, done?: string[], seen?: string[]) => string | undefined
   /** The same step, put in the terms of the method the student has started. */
   follow?: (next: Move, seen: string[]) => Move
   /** Said beside the help when the student is on a route the help does not follow. */
@@ -193,6 +193,7 @@ function triangle(p: Ref['p']): Page {
       },
     ],
     facts: [
+      [/(?:base|bottom|third side).*(?:half|halv|\btwo\b|\bcut\b|split|middle)|(?:half|halv|\bcut\b|split)\w* (?:of )?(?:the )?(?:base|bottom|third)/, 'The two slanted sides are the same length, so the left half of the picture is a mirror of the right half. The height is the fold line, and that puts it in the middle of the base.'],
       [digit(s), `${s} is a slanted side. The height has to meet the base at a right angle, and neither slanted side does.`],
       [digit(b), `${b} is the whole third side. The height lands on it and splits it, so half of the picture only has part of it.`],
       [/split|middle|halfway|bisect|cent(er|re)/, 'In a triangle with two equal sides, the height lands exactly in the middle of the third side.'],
@@ -615,7 +616,7 @@ function linear(p: Ref['p']): Page {
       ink: `${sum(a1, b1)} = ${sum(a2, b2)}`,
       why: 'The number outside belongs to every term inside, not only the first.',
       needs: [],
-      match: (q) => q.parts[0].length > 1 && !/\(/.test(q.raw) && !settles(q, 'x') && q.parts[0].every((n) => poly(n)?.[0] === 0) && mentions(q.parts[0], 'x') && (a1 === 0 || a2 === 0 || q.parts[0].slice(0, 2).every((n) => mentions([n], 'x'))),
+      match: (q) => q.parts[0].length > 1 && !/\(/.test(q.raw) && !settles(q, 'x') && q.parts[0].every((n) => poly(n)?.[0] === 0) && mentions(q.parts[0], 'x') && (a1 === 0 || a2 === 0 || q.parts[0].slice(0, 2).every((n) => mentions([n], 'x')) || q.parts[0].some((n) => mentions([n], 'x') && poly(n)?.[2] !== 0)),
     })
   // x/2 + x/3 = 10 has its numbers in place, but its x terms are still apart.
   const apart = (eq.match(/x/g) ?? []).length > 1 && !moves.length
@@ -901,7 +902,7 @@ function percent(p: Ref['p']): Page {
     ],
     read: (raw) => raw.replace(/([\dp%)]) x (?=[\dp$(])/gi, '$1 · ').replace(/^\s*(\d+(?:\.\d+)?) ?% ?(?==)/, '$1% p ').replace(/^([^%p]*)= ?(\d+(?:\.\d+)?) ?% ?$/i, '$1= $2% p'),
     wrong: (l) => {
-      if (/[+-] ?\d+(\.\d+)? ?%(?! ?[p·*(x])/.test(l.raw) && l.parts[0].some((n) => mentions([n], 'p')) ) return `${rate}% of what? A percent needs a price to be a part of, and here that is the price before.`
+      if (/[+-] ?\d+(\.\d+)? ?%(?! ?(?:of )?(?:the )?[p·*(xob])/.test(l.raw) && l.parts[0].some((n) => mentions([n], 'p')) ) return `${rate}% of what? A percent needs a price to be a part of, and here that is the price before.`
       if (fits(l, 'p', { p: after * (up ? 1 - rate / 100 : 1 + rate / 100) }, 0.0002)) return `That takes ${rate}% of the price now. The story took ${rate}% of the price before.`
       if (fits(l, 'p', { p: after * k }, 0.0002)) return `That changes $${show(after)} by ${rate}% again. $${show(after)} is already the price after the change.`
     },
@@ -1109,6 +1110,13 @@ function right(p: Ref['p']): Page {
         match: (l) => reaches(l, 'x') || only(l, x),
       },
     ],
+    // 6 + 8 = 14 is a right sum and a wrong way to a third side.
+    trap: (l) =>
+      either(l.parts[0], (n) => !isPlain(n) && same(value(n, {}), leg ? k - a : a + k, 1e-6))
+        ? leg
+          ? `The sum is right, but the missing side is not one length minus the other. What does Pythagoras do to each side before it subtracts?`
+          : `${show(a + k)} is how far you walk along both short sides. Going straight across is shorter. What does Pythagoras do to each side before it adds?`
+        : undefined,
     partly: (l) => (relates(l, 'x') ? unused : undefined),
     wrong: (l) => {
       if ([a + k, Math.abs(k - a)].some((v) => fits(l, 'x', { x: v }, 0.0015))) return 'Lengths do not add or subtract around a corner. Their squares do.'
@@ -1377,10 +1385,17 @@ export function fresh(ref: Ref, seed: number): Ref {
         const sided = src.every((s) => mentions([s], 'x'))
         const v: Ref['p'] = p.v ? { v: p.v } : {}
         const slash = String(p.eq).includes('/')
+        // The same step in another shape, so that the pattern of the page is no help.
+        const shape = n(0, 4, 9)
+        const eq = (l: string, r: string | number) => (shape === 1 ? `${r} = ${l}` : `${l} = ${r}`)
         if (slash && /\(/.test(String(p.eq))) return { family, p: { eq: `(${sum(1, d)})/${c + 1} = ${x}`, ...v } }
         if (slash) return { family, p: { eq: `${sum(1 / (c + 1), d, 'x', true)} = ${x + d}`, ...v } }
-        if (/\(/.test(String(p.eq))) return { family, p: { eq: `${k}(${sum(1, d)}) = ${sided ? sum(c, (k - c) * x + k * d) : k * (x + d)}`, ...v } }
-        return { family, p: { eq: `${sum(k, d)} = ${sided ? sum(c, (k - c) * x + d) : k * x + d}`, ...v } }
+        if (/\(/.test(String(p.eq))) {
+          const m = shape === 2 ? 2 : 1
+          const inside = shape === 3 && d > 0 ? `${d} + x` : sum(m, d)
+          return { family, p: { eq: eq(`${k}(${inside})`, sided ? sum(c, (m * k - c) * x + k * d) : k * (m * x + d)), ...v } }
+        }
+        return { family, p: { eq: eq(shape === 3 && d > 0 ? `${d} + ${k}x` : sum(k, d), sided ? sum(c, (k - c) * x + d) : k * x + d), ...v } }
       }
       case 'quadratic': {
         const src = readLine(String(p.eq), xNames).parts[0].map((q) => poly(q)!)

@@ -1,3 +1,4 @@
+import { holdsUp } from '../src/book.ts'
 import { story } from '../src/stories.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -344,4 +345,27 @@ test('acceleration from rest is read, and an equation without one answer gets a 
 test('two equations in other letters get the true reason', () => {
   assert.match(readGuide('Solve 3a + 2b = 12 and a - b = -1')[0].why, /in x and y so far/)
   assert.equal(readGuide('Solve 3x + 2y = 12 and x - y = -1')[0].ref.family, 'system')
+})
+
+test('a bracket that ends in a number does not start question 2', () => {
+  assert.deepEqual(readGuide('1) 4(x + 2) = 20\n2) 3(x - 3) = 6').map((g) => g.text), ['4(x + 2) = 20', '3(x - 3) = 6'])
+  assert.equal(readGuide('1) 4(x + 2) = 20 2) 3(x - 3) = 6').filter((g) => g.ref).length, 2)
+  assert.equal(readGuide('A triangle has two sides of 17 cm and one side of 16 cm. Find its area.')[0].ref.family, 'triangle')
+})
+
+test('a true sum that answers a different question gets a reason, not a tick', () => {
+  const judge = (q, l, seen = []) => judgeLine(build(readGuide(q)[0].ref), l, [], seen)
+  assert.equal(judge('A right triangle has legs 6 cm and 8 cm. Find the hypotenuse.', '6 + 8 = 14').status, 'no')
+  assert.equal(judge('A right triangle has legs 6 cm and 8 cm. Find the hypotenuse.', '36 + 64 = 100').status, 'work')
+  assert.equal(judge('A $40 shirt is 25% off. What is the sale price?', '40 * 1.25 = 50').status, 'no')
+  assert.equal(judge('Find 15% of 80', '8 + 4 = 12', ['10% of 80 = 8', '5% of 80 = 4']).move, 'value')
+  assert.notEqual(judge('Find 15% of 80', '8 + 4 = 12').move, 'value')
+})
+
+test('any real line of working lets the answer finish the page, but the question copied out does not', () => {
+  const e = (text) => ({ id: text, t: 0, by: 'you', kind: 'line', text, status: 'work', note: '' })
+  assert.ok(holdsUp([e('3x - 3 = 12')], 'Solve 5x − 3 = 2x + 12.'))
+  assert.ok(holdsUp([e('10% of 80 = 8')], 'Find 15% of 80.'))
+  assert.ok(!holdsUp([e('5x-3=2x+12')], 'Solve 5x − 3 = 2x + 12.'))
+  assert.ok(!holdsUp([{ ...e('x = 5'), waits: 'value' }], 'Solve 5x − 3 = 2x + 12.'))
 })

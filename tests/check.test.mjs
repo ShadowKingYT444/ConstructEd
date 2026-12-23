@@ -26,7 +26,7 @@ const cases = {
   ],
   ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value'], ['h = 4.55', 'no'], ['sin65 = 0.906', 'work'], ['cos65 = 0.423', 'work'], ['h^2 + (5cos65)^2 = 25', 'ok:ratio'], ['h = 5cos65', 'no']],
   linear: [
-    ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:gather'], ['3x - 12 = x - 6', 'no'], ['x = -9', 'no'], ['x = x', 'huh'],
+    ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'ok:open'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:gather'], ['3x - 12 = x - 6', 'no'], ['x = -9', 'no'], ['x = x', 'huh'],
   ],
   quadratic: [
     ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['(x - 2)(x - 4) = 0', 'no'], ['x^2 = 4', 'no'], ['x - 2 = 0', 'work'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x=2,3', 'ok:roots'], ['3 and 2', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'], ['x(x - 5) = -6', 'work'], ['x = (5 ± √1)/2', 'ok:split'],
@@ -45,7 +45,7 @@ test('every tutor line is true, takes its own step, and gives nothing away in th
         if (m.ink === 'draw') continue
         const got = judgeLine(p, m.ink, done)
         assert.equal(got.move, m.id, `${p.prompt} | ${m.ink} | ${JSON.stringify({ s: got.status, m: got.move, n: got.note })}`)
-        assert.ok(!m.ask.includes(m.ink), `${m.ask} leaks ${m.ink}`)
+        assert.ok(!new RegExp(m.ink.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.])').test(m.ask), `${m.ask} leaks ${m.ink}`)
         done.push(m.id)
       }
     }

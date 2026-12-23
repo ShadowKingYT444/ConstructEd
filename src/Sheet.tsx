@@ -177,7 +177,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     }
     // The right answer alone proves nothing, so it waits for one line that it can come from.
     const last = page.moves[page.moves.length - 1]
-    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !holdsUp(sheet.entries) && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
+    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !holdsUp(sheet.entries, page.prompt) && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
       if (sheet.entries.some((e) => e.waits)) return setNote({ text: 'That answer is on the page already. Show one line it comes from.' })
       const ask = 'That is right. Now show one line it comes from, and the page is finished.'
       add([entry({ text, by, status: 'work', waits: last.id, note: '' })])
