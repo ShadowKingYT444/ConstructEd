@@ -89,7 +89,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
         <header className="cover">
           <div>
             <h1>Exam book</h1>
-            <p>One step. New numbers. No help in here.</p>
+            <p>{loan.whole ? 'One problem' : 'One step'}. New numbers. No help in here.</p>
           </div>
           <dl>
             <div><dt>Subject</dt><dd>{page.subject}</dd></div>
@@ -127,7 +127,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
                   <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
                   <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You made that decision with nobody in the room.</p>
                   {after.length > 0 && <p className="rest">Your step carries the rest: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
-                  <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : ' step comes'} back {dueText(loan.due, result.t)}, with different numbers.</p>
+                  <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : loan.whole ? ' problem comes' : ' step comes'} back {dueText(loan.due, result.t)}, with different numbers.</p>
                   <button className="solid big" onClick={leave}>Tape it into my page</button>
                 </>
               ) : (

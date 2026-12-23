@@ -62,7 +62,8 @@ export function inHead(s: Sheet): string[] {
   const { moves } = build(s.ref)
   const done = doneMoves(s)
   const last = moves[moves.length - 1].id
-  const working = s.entries.some((e) => (e.kind === 'line' && !e.move) || (e.move === last && /=.*=|\d ?[*/·+] ?[\d(]|sqrt|√|sin|cos/i.test(e.text)))
+  // One step of their own is enough to believe the rest was done in the head. The answer alone is not.
+  const working = s.entries.some((e) => (e.kind === 'line' && !e.move && !e.waits) || (e.by === 'you' && !!e.move && e.move !== last) || (e.move === last && /=.*=|\d ?[*/·+] ?[\d(]|sqrt|√|sin|cos/i.test(e.text)))
   const out = new Set<string>()
   const dig = (id: string) => moves.find((m) => m.id === id)!.needs.forEach((n) => { if (!done.includes(n)) out.add(n); dig(n) })
   done.filter((id) => id !== last || working).forEach(dig)

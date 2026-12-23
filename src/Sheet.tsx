@@ -159,7 +159,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
     }
     // The right answer alone proves nothing, so it waits for one line that it can come from.
     const last = page.moves[page.moves.length - 1]
-    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !sheet.entries.length && bareAnswer(mark.line)) {
+    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !sheet.entries.length && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
       const ask = 'That is right. Now show one line it comes from, and the page is finished.'
       add([entry({ text, by, status: 'work', waits: last.id, note: '' })])
       setDraft('')
@@ -347,14 +347,14 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`}
           </p>
         )}
-        {lifted && <p className="tally">{falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : 'This is the page without your tutor. The gap is the part a test would ask you for.'}</p>}
+        {lifted && <p className="tally">{falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.'}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key"><b>✓</b> finishes a step. <b>true</b> is right, but it does not finish a step yet.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (
           <ul className="owed">
             {onPage.map((l, i) => (
               <li key={l.id}>
-                {!alone ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className={i ? 'quiet big' : 'solid big'} onClick={() => alone(l)}>Do line {lineOf(sheet, l.move)} alone</button>}
+                {!alone ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className={i ? 'quiet big' : 'solid big'} onClick={() => alone(l)}>{l.whole ? 'Do a whole problem alone' : `Do line ${lineOf(sheet, l.move)} alone`}</button>}
               </li>
             ))}
           </ul>

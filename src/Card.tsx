@@ -40,7 +40,7 @@ export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: 
                 const at = from ? lineOf(from, l.move) : 0
                 return (
                   <tr key={l.id} className={paid(l) ? 'is-paid' : ''}>
-                    <td><details><summary>{at ? `Line ${at}` : 'One step'}</summary>{page.moves.find((m) => m.id === l.move)!.name}</details><button className="link" onClick={() => open(l.sheet)}>{page.title}, {date(l.t)}</button></td>
+                    <td><details><summary>{at ? `Line ${at}` : 'One step'}</summary>{l.whole ? 'The whole problem, because a full answer was pasted.' : page.moves.find((m) => m.id === l.move)!.name}</details><button className="link" onClick={() => open(l.sheet)}>{page.title}, {date(l.t)}</button></td>
                     <td data-th="Lent by">{{ tutor: 'Tutor', paste: 'Pasted answer', helper: 'Someone with the pen' }[l.from]}{l.level === 'idea' ? ' (idea only)' : ''}</td>
                     <td data-th="Attempts alone">{l.tries.length ? <span className="tries">{l.tries.map((t, i) => <i key={i} className={t.ok ? 'hit' : 'out'} title={`${date(t.t)}: ${t.ok ? 'done alone' : t.note}`}>{t.ok ? '✓' : '✗'}</i>)}</span> : 'none yet'}</td>
                     <td data-th="Next check">{!paid(l) ? <span className="stamp small open">On loan</span> : isDue(l) ? <><span className="stamp small open">Check again</span> Done alone before. Still yours?</> : <><span className="stamp small">Paid back</span> {`Comes back ${dueText(l.due)}`}</>}</td>

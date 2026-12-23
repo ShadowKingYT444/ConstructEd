@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { borrow, day, doneMoves, inHead, isDue, newSheet, nextMove, paid, settle, shaky, steps } from '../src/book.ts'
+import { borrow, day, doneMoves, inHead, isDue, newSheet, nextMove, paid, settle, shaky, steps, support } from '../src/book.ts'
 import { readAnswer, readGuide } from '../src/bring.ts'
 import { build, starters } from '../src/pages.ts'
 
@@ -80,4 +80,13 @@ test('steps done in the head are told apart from a bare answer', () => {
   assert.deepEqual(inHead(sheet([['A = 60', 'area']])), [])
   assert.deepEqual(inHead(sheet([['h^2 = 144', 'setup'], ['h = 12', 'solve']])), ['draw'])
   assert.deepEqual(inHead(sheet([['A = 1/2*10*12 = 60', 'area']])).sort(), ['draw', 'setup', 'solve'])
+})
+
+test('a bare answer takes its step only when something on the page can hold it up', () => {
+  const bare = { id: 'a', t: 0, by: 'you', kind: 'line', text: '60', status: 'work', waits: 'area', note: '' }
+  const line = (text, move) => ({ id: text, t: 1, by: 'you', kind: 'line', text, status: move ? 'ok' : 'work', move, note: '' })
+  assert.equal(support([bare])[0].move, undefined)
+  assert.equal(support([bare, line('A = 60')])[0].move, undefined)
+  assert.equal(support([bare, line('h = 12', 'solve')])[0].move, 'area')
+  assert.equal(support([bare, line('13^2 - 5^2 = 144')])[0].move, 'area')
 })
