@@ -16,6 +16,8 @@ export type Entry = {
   note: string
   /** A right answer with nothing under it. It takes this step as soon as a line that supports it is on the page. */
   waits?: string
+  /** Earlier steps that this same line shows too. */
+  also?: string[]
 }
 /** idea: told what to do, wrote it alone. ink: someone else wrote the line. */
 export type Level = 'idea' | 'ink'
@@ -47,7 +49,7 @@ export const support = (entries: Entry[]): Entry[] =>
   entries.some((e) => !e.waits && (e.move || (e.kind === 'line' && /\d\s*[-−+*·×÷/^²³]|√|sqrt/i.test(e.text))))
     ? entries.map((e) => (e.waits ? { ...e, status: 'ok' as const, move: e.waits, waits: undefined, note: '' } : e))
     : entries
-export const doneMoves = (s: Sheet) => [...new Set(s.entries.flatMap((e) => (e.status === 'ok' && e.move ? [e.move] : [])))]
+export const doneMoves = (s: Sheet) => [...new Set(s.entries.flatMap((e) => (e.status === 'ok' && e.move ? [e.move, ...(e.also ?? [])] : [])))]
 
 /** The next step is the first one after the furthest step on the page. Steps done in the head are skipped. */
 export function nextMove(s: Sheet) {
@@ -63,7 +65,7 @@ export function inHead(s: Sheet): string[] {
   const done = doneMoves(s)
   const last = moves[moves.length - 1].id
   // One step of their own is enough to believe the rest was done in the head. The answer alone is not.
-  const working = s.entries.some((e) => (e.kind === 'line' && !e.move && !e.waits) || (e.by === 'you' && !!e.move && e.move !== last) || (e.move === last && /=.*=|\d ?[*/·+] ?[\d(]|sqrt|√|sin|cos/i.test(e.text)))
+  const working = s.entries.some((e) => (e.kind === 'line' && !e.move && !e.waits) || (e.by === 'you' && !!e.move && e.move !== last) || (e.move === last && /=.*=|(?<![\^\d.])\d+(\.\d+)?\s*[-−+*·×/÷^]\s*[\d(π]|π\s*[*·×(]|sqrt|√|sin|cos/i.test(e.text)))
   const out = new Set<string>()
   const dig = (id: string) => moves.find((m) => m.id === id)!.needs.forEach((n) => { if (!done.includes(n)) out.add(n); dig(n) })
   done.filter((id) => id !== last || working).forEach(dig)

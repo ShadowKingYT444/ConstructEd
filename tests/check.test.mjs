@@ -379,3 +379,13 @@ test('a line inside a question gets the same check as a line', () => {
   assert.match(ask(lin, 'why is that wrong?', { line: '2x = 6', note: 'A plain number changed sides and kept its sign.' }), /You wrote 2x = 6\. A plain number/)
   assert.match(ask(lin, 'why is that wrong?'), /Nothing on the page is wrong/)
 })
+
+test('one line that shows the working and the answer takes both steps', () => {
+  const also = (ref, line) => { const m = judgeLine(build(ref), line); return [m.move, ...(m.also ?? [])] }
+  assert.deepEqual(also({ family: 'formula', p: { k: 'speed', d: 150, t: 2.5 } }, 'v = 150/2.5 = 60'), ['value', 'put'])
+  assert.deepEqual(also({ family: 'formula', p: { k: 'speed', d: 150, t: 2.5 } }, 'v = 60'), ['value'])
+  assert.deepEqual(also({ family: 'fraction', p: { a: 3, b: 4, c: 2, d: 5, op: '+' } }, '15/20 + 8/20 = 23/20'), ['work', 'common'])
+  assert.deepEqual(also({ family: 'fraction', p: { a: 3, b: 4, c: 2, d: 5, op: '+' } }, '3/4 + 2/5 = 23/20'), ['work'])
+  assert.deepEqual(also({ family: 'right', p: { a: 5, c: 13 } }, 'x = sqrt(13^2 - 5^2) = 12'), ['solve', 'setup'])
+  assert.deepEqual(also({ family: 'triangle', p: { s: 13, b: 10 } }, 'h = 12'), ['solve'])
+})

@@ -172,7 +172,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
       return setNote({ text: ask })
     }
     const extra = by !== 'you' && mark.move ? unshown([mark], by) : []
-    add([...extra, entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by, undefined, full([mark])), b) : b))
+    add([...extra, entry({ text, by, status: mark.status, move: mark.move, also: by === 'you' ? mark.also : undefined, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by, undefined, full([mark])), b) : b))
     setPasted(false)
     setDraft('')
     setNote(mark.note ? { text: mark.note } : leans(extra.length))

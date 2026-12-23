@@ -8,7 +8,7 @@ import { judgeWhole } from './whole.ts'
 import { judgeUnequal, tryNumber } from './unequal.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
-export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line }
+export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line; also?: string[] }
 
 /** `done` holds the steps already on the page and `seen` its lines, for steps that depend on what came before. */
 const lengths: Record<string, number> = { mm: 0.1, cm: 1, m: 100, km: 100000 }
@@ -60,6 +60,14 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
     const letter = page.moves[page.moves.length - 1].ink.match(/^([a-z]\w*) ?=/i)?.[1]
     const again = letter ? judge(page, plainly(page, `${letter} = ${raw.replace(/[=≈~]/, '')}`), done, seen) : mark
     if (again.status === 'ok') mark = again
+  }
+  // "v = 150/2.5 = 60" shows the rule and the answer, so it takes both steps.
+  const cut = raw.lastIndexOf('=')
+  if (mark.status === 'ok' && cut > 0 && /[=+*·×/÷(^²]|\d\s*[-−]/.test(raw.slice(0, cut))) {
+    const first = judgeLine(page, raw.slice(0, cut), done, seen)
+    const order = page.moves.map((m) => m.id)
+    const also = [first.move, ...(first.also ?? [])].filter((id): id is string => !!id && order.indexOf(id) < order.indexOf(mark.move!))
+    if (first.status === 'ok' && also.length) mark = { ...mark, also }
   }
   if (mark.status === 'no' && page.turned) mark = { ...mark, note: page.turned(raw, mark.note) }
   return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
