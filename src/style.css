@@ -345,10 +345,10 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .example { margin: 0; }
   .owes .rail { position: sticky; top: auto; bottom: 0; }
   /* While the student writes, the panel is one slim row, so it does not cover the keys. */
-  .owes:has(.keys):not(.is-lifted) .rail { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding-block: 8px calc(8px + env(safe-area-inset-bottom)); }
-  .owes:has(.keys):not(.is-lifted) .rail :is(.tally, .fine, .quiet) { display: none; }
-  .owes:has(.keys):not(.is-lifted) .rail .big { width: auto; margin: 0; padding: 10px 14px; }
-  .owes:has(.keys):not(.is-lifted) .rail .blocks { margin: 0; }
+  .owes:has(.line input):not(.is-lifted) .rail { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding-block: 8px calc(8px + env(safe-area-inset-bottom)); }
+  .owes:has(.line input):not(.is-lifted) .rail :is(.tally, .fine, .quiet) { display: none; }
+  .owes:has(.line input):not(.is-lifted) .rail .big { width: auto; margin: 0; padding: 10px 14px; }
+  .owes:has(.line input):not(.is-lifted) .rail .blocks { margin: 0; }
   .is-lifted .tally { display: none; }
   .rail { position: static; z-index: 2; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--desk); border-top: 2px solid var(--print); }
   .untouched .rail { order: -1; border: 0; padding: 4px 16px 16px; }

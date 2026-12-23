@@ -30,6 +30,8 @@ function Slip({ loan }: { loan: Loan }) {
 export function SheetView({ book, sheet, edit, alone, newPage, after, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone?: (loan: Loan) => void; newPage: () => void; after?: { text: string; count: string; go: () => void }; example?: () => void; readOnly?: boolean }) {
   const page = useMemo(() => build(sheet.ref), [sheet.ref])
   const [draft, setDraft] = useState('')
+  // The maths keys come when the student starts to write, and then they stay, so nothing jumps.
+  const [keys, setKeys] = useState(false)
   const [note, setNote] = useState<{ bad?: boolean; text: string } | null>(null)
   const [miss, setMiss] = useState<Pt[] | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
@@ -280,7 +282,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                     if (draft.trim() && !pasted) write(draft)
                   }}
                 >
-                  <input ref={input} value={draft} onChange={(e) => { setDraft(e.target.value); setNote(null); if (!e.target.value) setPasted(false) }} onPaste={() => by === 'you' && setPasted(true)} placeholder={sheet.entries.length ? 'Next line' : 'Write your first line'} aria-label="Write a line of working" autoComplete="off" autoCapitalize="off" spellCheck={false} />
+                  <input ref={input} value={draft} onFocus={() => setKeys(true)} onChange={(e) => { setDraft(e.target.value); setNote(null); if (!e.target.value) setPasted(false) }} onPaste={() => by === 'you' && setPasted(true)} placeholder={sheet.entries.length ? 'Next line' : 'Write your first line'} aria-label="Write a line of working" autoComplete="off" autoCapitalize="off" spellCheck={false} />
                   <button className="solid" disabled={!draft.trim() || pasted}>Check line</button>
                 </form>
               </li>
@@ -297,7 +299,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           <p ref={said} className={`note ${note?.bad ? 'bad' : ''}`} role="status">{note?.text}</p>
           {!readOnly && !lifted && next && (
             <>
-              <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />
+              {keys && <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />}
               {(nudged || idea) && (
                 <div className="margin-note">
                   {nudged && !idea && <p>{next.nudge}</p>}
