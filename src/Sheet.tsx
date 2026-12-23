@@ -1,0 +1,300 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { build } from './pages.ts'
+import type { Pt } from './pages.ts'
+import { answer, judgeLine, judgeStroke } from './check.ts'
+import type { Reply } from './check.ts'
+import { readAnswer } from './bring.ts'
+import { borrow, date, doneMoves, loansOn, nextMove, paid, shaky, steps, uid } from './book.ts'
+import type { Book, Entry, From, Loan, Sheet } from './book.ts'
+import { Figure, tutorStroke } from './Figure.tsx'
+import type { Mark } from './Figure.tsx'
+import { Ink } from './Ink.tsx'
+import { Dialog, Keys } from './Bits.tsx'
+
+export type Edit = (change: (book: Book) => Book) => void
+const who = { you: 'you', tutor: 'borrowed', paste: 'pasted', helper: 'helper' }
+
+/** The student's own answer from the new problem, taped over the gap the tutor's ink left. */
+function Slip({ loan }: { loan: Loan }) {
+  const won = [...loan.tries].reverse().find((t) => t.ok)!
+  const page = build(won.ref)
+  return (
+    <div className="slip">
+      {won.pts ? <Figure page={page} marks={[{ id: 's', by: 'you', pts: won.pts }]} label="Your line on the new problem" /> : <Ink text={won.text} page={page} />}
+      <small>Yours, on a new problem. {date(won.t)}</small>
+    </div>
+  )
+}
+
+export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone: (loan: Loan) => void; newPage: () => void; readOnly?: boolean }) {
+  const page = useMemo(() => build(sheet.ref), [sheet.ref])
+  const [draft, setDraft] = useState('')
+  const [note, setNote] = useState<{ bad?: boolean; text: string } | null>(null)
+  const [miss, setMiss] = useState<Pt[] | null>(null)
+  const [reply, setReply] = useState<Reply | null>(null)
+  const [question, setQuestion] = useState('')
+  const [helper, setHelper] = useState(false)
+  const [paste, setPaste] = useState(false)
+  const [upTo, setUpTo] = useState<number | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  const loans = loansOn(book, sheet)
+  const owed = loans.filter((l) => !paid(l))
+  const next = nextMove(sheet)
+  const done = doneMoves(sheet)
+  // Only ink that is on the page can be lifted. An idea waiting to be used is not there yet.
+  const onPage = owed.filter((l) => done.includes(l.move))
+  const lifted = sheet.lifted && onPage.length > 0
+  const { owed: owedMoves, falls } = shaky(book, sheet)
+  const taken = steps(book, sheet)
+  const loanFor = (move?: string) => loans.find((l) => l.move === move)
+  const nudged = next && sheet.nudges.some((n) => n.move === next.id)
+  const idea = next && loanFor(next.id)
+  const by: 'you' | From = helper ? 'helper' : 'you'
+
+  useEffect(() => {
+    if (upTo === null || upTo >= sheet.entries.length) return
+    const timer = setTimeout(() => setUpTo(upTo + 1), 900)
+    return () => clearTimeout(timer)
+  }, [upTo, sheet.entries.length])
+  // Lines that lose their support drop into a heap at the foot of the page.
+  const lines = useRef<HTMLOListElement>(null)
+  useLayoutEffect(() => {
+    const box = lines.current
+    if (!box || !lifted) return
+    let floor = box.getBoundingClientRect().bottom - 8
+    for (const el of [...box.querySelectorAll<HTMLElement>('.line.falls .ink')].reverse()) {
+      const r = el.getBoundingClientRect()
+      el.style.setProperty('--fall', `${Math.max(12, floor - r.bottom)}px`)
+      floor -= r.height * 0.98
+    }
+    // On a phone the figure and the lines do not fit together, so bring the lines into view.
+    if (innerWidth <= 820) scrollTo({ top: box.getBoundingClientRect().top + scrollY - 190, behavior: 'smooth' })
+  }, [lifted, sheet.id])
+  const shown = upTo === null ? sheet.entries : sheet.entries.slice(0, upTo)
+
+  const update = (change: (s: Sheet) => Sheet, after: (b: Book) => Book = (b) => b) =>
+    edit((b) => after({ ...b, sheets: b.sheets.map((s) => (s.id === sheet.id ? change(s) : s)) }))
+  const add = (entries: Entry[], level: (b: Book) => Book = (b) => b) => {
+    update((s) => ({ ...s, entries: [...s.entries, ...entries], lifted: false }), level)
+    setReply(null)
+    setMiss(null)
+  }
+  const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
+
+  const write = (text: string) => {
+    const mark = judgeLine(page, text, doneMoves(sheet))
+    if (mark.status === 'huh' || mark.status === 'no') return setNote({ bad: true, text: mark.note })
+    add([entry({ text, status: mark.status, move: mark.move, note: mark.note })], (b) => (helper && mark.move ? borrow(b, sheet, mark.move, 'ink', 'helper') : b))
+    setDraft('')
+    setNote(mark.note ? { text: mark.note } : null)
+  }
+  const stroke = (pts: Pt[]) => {
+    const mark = judgeStroke(page, pts)
+    if (mark.status === 'no') {
+      setMiss(pts)
+      return setNote({ bad: true, text: mark.note })
+    }
+    if (mark.status !== 'ok' || done.includes('draw')) {
+      add([entry({ kind: 'stroke', text: 'Sketch', pts, status: 'work' })])
+      return setNote({ text: mark.status === 'ok' ? 'That line is already on the figure.' : mark.note || 'Kept as a sketch. It is not a step I can check.' })
+    }
+    add([entry({ kind: 'stroke', text: page.moves[0].name, pts, snap: mark.snap, status: 'ok', move: 'draw' })], (b) => (helper ? borrow(b, sheet, 'draw', 'ink', 'helper') : b))
+    setNote(null)
+  }
+  const help = (level: 'nudge' | 'idea' | 'ink') => {
+    if (!next) return
+    setReply(null)
+    setNote(null)
+    if (level === 'nudge') return update((s) => ({ ...s, nudges: [...s.nudges, { t: Date.now(), move: next.id }] }))
+    if (level === 'idea') return edit((b) => borrow(b, sheet, next.id, 'idea', 'tutor'))
+    const snap = next.ink === 'draw' ? tutorStroke(page) : undefined
+    add([entry({ by: 'tutor', kind: snap ? 'stroke' : 'line', text: snap ? next.name : next.ink, pts: snap, snap, status: 'ok', move: next.id, note: next.why })], (b) => borrow(b, sheet, next.id, 'ink', 'tutor'))
+  }
+  const undo = () => {
+    const last = [...sheet.entries].reverse().find((e) => e.by === 'you')
+    if (last) update((s) => ({ ...s, entries: s.entries.filter((e) => e !== last) }))
+    setMiss(null)
+    setNote(null)
+  }
+
+  const marks: Mark[] = shown
+    .filter((e) => e.kind === 'stroke' && !(e.by !== 'you' && loanFor(e.move)?.kept))
+    .map((e) => ({ id: e.id, by: e.by === 'you' ? 'you' : 'lent', pts: e.pts!, snap: e.snap, state: lifted && e.by !== 'you' ? 'gone' : e.move ? undefined : 'sketch' }))
+  if (miss) marks.push({ id: 'miss', by: 'you', pts: miss, state: 'miss' })
+  const drawLoan = loanFor('draw')
+  const mine = taken.filter((s) => s.state === 'you' || s.state === 'paid').length
+  const stand = taken.filter((s) => !owedMoves.has(s.id) && !falls.has(s.id)).length
+
+  return (
+    <div className={`desk ${lifted ? 'is-lifted' : ''} ${onPage.length ? 'owes' : ''}`}>
+      <article className={`paper ${page.figure ? 'has-figure' : ''}`} aria-label={page.title}>
+        <header className="problem">
+          <p className="kicker">{page.subject}</p>
+          <h1>{page.title}</h1>
+          <p className="prompt">{page.prompt}</p>
+        </header>
+        {page.figure && (
+          <div className="fig-wrap">
+            <Figure page={page} marks={marks} onStroke={readOnly || lifted || page.figure.kind === 'ladder' ? undefined : stroke} />
+            {drawLoan && paid(drawLoan) && upTo === null && <div className={`taped ${page.figure.kind}`}><Slip loan={drawLoan} /></div>}
+            {!readOnly && !lifted && page.figure.kind !== 'ladder' && !doneMoves(sheet).includes('draw') && <p className="caption">Draw on the figure. Drag, or tap two points.</p>}
+          </div>
+        )}
+        <div className="work">
+          <ol className="lines" ref={lines}>
+            {shown.filter((e) => e.kind === 'line' || e.move).map((e, n) => {
+              const loan = e.status === 'ok' && loanFor(e.move)
+              const isPaid = loan && paid(loan)
+              const gone = lifted && e.by !== 'you' && !isPaid
+              const fall = lifted && !gone && !!e.move && falls.has(e.move)
+              const told = loan && e.by === 'you' && !isPaid
+              return (
+                <li key={e.id} className={`line ${e.by === 'you' ? 'you' : 'lent'} ${told ? 'told' : ''} ${gone ? 'gone' : ''} ${fall ? 'falls' : ''} ${isPaid ? 'paid' : ''}`} style={{ '--n': n, '--tilt': `${[-3.5, 4.5, -2.5, 5][n % 4]}deg` } as React.CSSProperties}>
+                  <span className="tag">{isPaid ? 'paid back' : told ? 'idea borrowed' : who[e.by]}</span>
+                  <div className="body">
+                    {isPaid && e.by !== 'you' && e.kind === 'line' ? <Slip loan={loan} /> : e.kind === 'stroke' ? <span className="ink">{e.text.split(' ').map((w, i) => <span key={i} className="tk" style={{ '--i': i } as React.CSSProperties}>{w}&nbsp;</span>)}</span> : <Ink text={e.text} page={page} />}
+                    {e.by !== 'you' && !lifted && !isPaid && e.note && <p className="why">{e.note}</p>}
+                  </div>
+                  <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : '·'}</span>
+                </li>
+              )
+            })}
+            {!readOnly && !lifted && next && (
+              <li className={`line now ${by === 'you' ? 'you' : 'lent'}`}>
+                <span className="tag">{by === 'you' ? 'you' : 'helper'}</span>
+                <form
+                  className="body"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (draft.trim()) write(draft)
+                  }}
+                >
+                  <input ref={input} value={draft} onChange={(e) => { setDraft(e.target.value); setNote(null) }} placeholder={sheet.entries.length ? 'Next line' : 'Write your first line'} aria-label="Write a line of working" autoComplete="off" autoCapitalize="off" spellCheck={false} />
+                  <button className="solid" disabled={!draft.trim()}>Check line</button>
+                </form>
+              </li>
+            )}
+          </ol>
+          {draft && !lifted && /[/^*]|sqrt/.test(draft) && <p className={`preview ${by === 'you' ? 'you' : 'lent'}`}><Ink text={draft} page={page} /></p>}
+          <p className={`note ${note?.bad ? 'bad' : ''}`} role="status">{note?.text}</p>
+          {!readOnly && !lifted && next && (
+            <>
+              <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />
+              {(nudged || idea) && (
+                <div className="margin-note">
+                  {nudged && !idea && <p>{next.nudge}</p>}
+                  {idea && <p className="lent-text">{next.idea}</p>}
+                </div>
+              )}
+              <section className="help" aria-label="Help with this step">
+                <h2>Stuck on this step?</h2>
+                <div className="help-row">
+                  <button onClick={() => help('nudge')} disabled={!!nudged || !!idea}><b>Ask me a question</b><small>free</small></button>
+                  <button onClick={() => help('idea')} disabled={!!idea}><b>Tell me the idea</b><small className="lent-text">borrowed</small></button>
+                  <button onClick={() => help('ink')}><b>{next.ink === 'draw' ? 'Draw it for me' : 'Write it for me'}</b><small className="lent-text">borrowed</small></button>
+                </div>
+                <form
+                  className="ask"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!question.trim()) return
+                    setReply(answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move))
+                    setQuestion('')
+                  }}
+                >
+                  <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Or type a question" aria-label="Ask about this page" />
+                  <button>Ask</button>
+                </form>
+                {reply && <p className="reply" role="status">{reply.say}</p>}
+                <p className="others">
+                  <button className="link" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
+                  <button className="link" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone is helping me: pass the pen'}</button>
+                  {sheet.entries.some((e) => e.by === 'you') && <button className="link" onClick={undo}>Undo my last line</button>}
+                </p>
+              </section>
+            </>
+          )}
+        </div>
+      </article>
+
+      <aside className="rail" aria-label="Whose ink is on this page">
+        <h2>{lifted ? (stand ? `${stand} of ${taken.length} steps still ${stand === 1 ? 'stands' : 'stand'}` : 'Nothing is left standing') : 'Whose ink is this?'}</h2>
+        <ol className="blocks">
+          {page.moves.map((m) => {
+            const s = taken.find((x) => x.id === m.id)
+            const state = !s ? 'blank' : lifted && owedMoves.has(m.id) ? 'hole' : lifted && falls.has(m.id) ? 'drop' : s.state === 'ink' ? 'red' : s.state
+            return <li key={m.id} className={state} title={s ? `${m.name}: ${state === 'you' || state === 'paid' ? 'yours' : 'borrowed'}` : 'Not done yet'} />
+          })}
+        </ol>
+        {!taken.length && (
+          <ol className="how">
+            <li>Work in <b className="you-text">blue ink.</b></li>
+            <li>Stuck? Borrow one step in <b className="lent-text">red ink.</b></li>
+            <li>Lift the red ink, see what falls, and do that one step alone on a new problem.</li>
+          </ol>
+        )}
+        {!lifted && taken.length > 0 && (
+          <p className="tally">
+            {!onPage.length ? (next ? `${mine} of ${page.moves.length} steps so far, all yours.` : 'Finished, and every step is yours. There is nothing to lift.')
+            : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`}
+          </p>
+        )}
+        {lifted && <p className="tally">{falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : 'This is the page without your tutor. The gap is the part a test would ask you for.'}</p>}
+        {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
+        {lifted && (
+          <ul className="owed">
+            {onPage.map((l) => (
+              <li key={l.id}>
+                {readOnly ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className="solid big" onClick={() => alone(l)}>Do step {page.moves.findIndex((m) => m.id === l.move) + 1} alone</button>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!next && !owed.length && !readOnly && <button className="solid big" onClick={newPage}>Start a new page</button>}
+        {lifted && <button className="quiet" onClick={() => update((s) => ({ ...s, lifted: false }))}>Put the ink back</button>}
+        {sheet.entries.length > 1 && !lifted && upTo !== -1 && <button className="quiet" onClick={() => setUpTo(upTo === null || upTo >= sheet.entries.length ? 0 : null)}>{upTo !== null && upTo < sheet.entries.length ? 'Stop the replay' : 'Replay this page'}</button>}
+      </aside>
+      {paste && (
+        <PasteBox
+          close={() => setPaste(false)}
+          read={(text) => readAnswer(page, text)}
+          show={(text) => <Ink text={text} page={page} />}
+          keep={(lines, told) => {
+            setPaste(false)
+            const have = doneMoves(sheet)
+            const good = lines.filter((l) => l.mark.status !== 'no' && !(l.mark.move && have.includes(l.mark.move)))
+            const f = page.figure
+            const drew = told && f?.kind === 'triangle' && !have.includes('draw')
+            const strokes = drew ? [entry({ by: 'paste', kind: 'stroke', text: page.moves[0].name, pts: [f.a, f.foot], snap: [f.a, f.foot], status: 'ok', move: 'draw' })] : []
+            add([...strokes, ...good.map((l) => entry({ by: 'paste', text: l.text, status: l.mark.status as 'ok', move: l.mark.move }))], (b) =>
+              [...(drew ? ['draw'] : []), ...good.flatMap((l) => l.mark.move ?? [])].reduce((x, m) => borrow(x, sheet, m, 'ink', 'paste'), b),
+            )
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function PasteBox({ close, read, show, keep }: { close: () => void; read: (t: string) => ReturnType<typeof readAnswer>; show: (t: string) => React.ReactNode; keep: (l: ReturnType<typeof readAnswer>['lines'], told: boolean) => void }) {
+  const [text, setText] = useState('')
+  const got = useMemo(() => read(text), [text]) // eslint-disable-line
+  const wrong = got.lines.filter((l) => l.mark.status === 'no').length
+  return (
+    <Dialog title="Paste an answer you were given" close={close}>
+      <p>From a chatbot, a friend or an answer key. Every line is checked, then goes on your page in red, because you did not write it.</p>
+      <textarea autoFocus rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-label="The answer you were given" placeholder={'h^2 + 5^2 = 13^2\nh = 12\nA = 60'} />
+      {text.trim() && !got.lines.length && <p className="note bad">I found no line of maths I can check in this. Lines need an equals sign.</p>}
+      <ol className="pasted">
+        {got.lines.map((l, i) => (
+          <li key={i} className={l.mark.status === 'no' ? 'wrong' : ''}>
+            <span className="lent">{show(l.text)}</span>
+            <small>{l.mark.status === 'no' ? `Wrong. ${l.mark.note}` : 'True'}</small>
+          </li>
+        ))}
+      </ol>
+      {got.lines.length > 0 && <button className="solid big" onClick={() => keep(got.lines, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
+    </Dialog>
+  )
+}

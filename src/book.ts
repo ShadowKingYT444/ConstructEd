@@ -1,0 +1,125 @@
+// What is on every page, who wrote it, and what is still owed. Saved on this device only.
+import { build } from './pages.ts'
+import type { Pt, Ref } from './pages.ts'
+
+export type From = 'tutor' | 'paste' | 'helper'
+export type Entry = {
+  id: string
+  t: number
+  by: 'you' | From
+  kind: 'line' | 'stroke'
+  text: string
+  pts?: Pt[]
+  snap?: [Pt, Pt]
+  move?: string
+  status: 'ok' | 'work' | 'no'
+  note: string
+}
+/** idea: told what to do, wrote it alone. ink: someone else wrote the line. */
+export type Level = 'idea' | 'ink'
+export type Try = { t: number; ref: Ref; ok: boolean; text: string; pts?: Pt[]; note: string }
+export type Loan = { id: string; sheet: string; ref: Ref; move: string; level: Level; from: From; t: number; tries: Try[]; kept: number; due: number }
+export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean }
+export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[] }
+
+export const day = 86_400_000
+/** Days until a step is checked again, after 1, 2, 3 and more successes in a row. */
+export const gaps = [1, 3, 7, 21]
+export const uid = () => Math.random().toString(36).slice(2, 9)
+export const newSheet = (ref: Ref, t = Date.now()): Sheet => ({ id: uid(), ref, t, entries: [], nudges: [], lifted: false })
+
+export const loansOn = (book: Book, sheet: Sheet) => book.loans.filter((l) => l.sheet === sheet.id)
+export const paid = (l: Loan) => l.kept > 0
+export const isDue = (l: Loan, now = Date.now()) => l.kept > 0 && l.due <= now
+export const doneMoves = (s: Sheet) => [...new Set(s.entries.flatMap((e) => (e.status === 'ok' && e.move ? [e.move] : [])))]
+
+/** The next step is the first one after the furthest step on the page. Steps done in the head are skipped. */
+export function nextMove(s: Sheet) {
+  const { moves } = build(s.ref)
+  const done = doneMoves(s)
+  const last = Math.max(-1, ...done.map((id) => moves.findIndex((m) => m.id === id)))
+  return moves[last + 1]
+}
+
+export type Step = { id: string; name: string; state: 'you' | 'idea' | 'ink' | 'paid'; loan?: Loan }
+export function steps(book: Book, s: Sheet): Step[] {
+  const loans = loansOn(book, s)
+  const done = doneMoves(s)
+  return build(s.ref)
+    .moves.filter((m) => done.includes(m.id))
+    .map((m) => {
+      const loan = loans.find((l) => l.move === m.id)
+      return { id: m.id, name: m.name, state: loan ? (paid(loan) ? 'paid' : loan.level) : 'you', loan }
+    })
+}
+
+/** Everything on the page that stands on ink the student has not paid back. */
+export function shaky(book: Book, s: Sheet) {
+  const { moves } = build(s.ref)
+  const loans = loansOn(book, s)
+  const owed = new Set(loans.filter((l) => !paid(l)).map((l) => l.move))
+  const proven = new Set(loans.filter(paid).map((l) => l.move))
+  const falls = new Set<string>()
+  // A step paid back stands on its own evidence, so it also holds up what was built on it.
+  for (const m of moves) if (!proven.has(m.id) && m.needs.some((n) => owed.has(n) || falls.has(n))) falls.add(m.id)
+  return { owed, falls }
+}
+
+export function borrow(book: Book, sheet: Sheet, move: string, level: Level, from: From, t = Date.now()): Book {
+  const old = book.loans.find((l) => l.sheet === sheet.id && l.move === move)
+  if (old) return { ...book, loans: book.loans.map((l) => (l === old ? { ...l, level: level === 'ink' ? 'ink' : l.level, from } : l)) }
+  return { ...book, loans: [...book.loans, { id: uid(), sheet: sheet.id, ref: sheet.ref, move, level, from, t, tries: [], kept: 0, due: t }] }
+}
+
+export function settle(loan: Loan, attempt: Try): Loan {
+  // Practice before the due date is recorded, but only a check on or after it moves the date.
+  const counts = !attempt.ok || loan.kept === 0 || attempt.t >= loan.due
+  const kept = attempt.ok ? loan.kept + (counts ? 1 : 0) : 0
+  const due = !attempt.ok ? attempt.t : counts ? attempt.t + gaps[Math.min(kept, gaps.length) - 1] * day : loan.due
+  return { ...loan, tries: [...loan.tries, attempt], kept, due }
+}
+
+const key = 'borrowed-ink-v2'
+export function load(first: Ref): Book {
+  try {
+    const b = JSON.parse(localStorage.getItem(key) ?? '') as Book
+    if (b.v === 2 && b.sheets.some((s) => s.id === b.open)) {
+      b.sheets.forEach((s) => build(s.ref))
+      return b
+    }
+  } catch {
+    /* first visit, or storage from an older version */
+  }
+  const sheet = newSheet(first)
+  return { v: 2, sheets: [sheet], open: sheet.id, loans: [] }
+}
+export function save(book: Book) {
+  try {
+    localStorage.setItem(key, JSON.stringify(book))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** A page and its loans packed into a link, so a tutor can open it without an account or a server. */
+export const pack = (book: Book, s: Sheet) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ s, l: loansOn(book, s) }))))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+export function unpack(code: string): Book | null {
+  try {
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+    const { s, l } = JSON.parse(new TextDecoder().decode(bytes)) as { s: Sheet; l: Loan[] }
+    build(s.ref)
+    return { v: 2, sheets: [s], open: s.id, loans: l }
+  } catch {
+    return null
+  }
+}
+export const date = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+export function dueText(t: number, now = Date.now()) {
+  const days = Math.ceil((t - now) / day)
+  return days <= 0 ? 'now' : days === 1 ? 'tomorrow' : `in ${days} days`
+}

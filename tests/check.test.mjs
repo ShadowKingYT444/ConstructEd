@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { build, fresh, starters } from '../src/pages.ts'
+import { answer, judgeLine, judgeStroke } from '../src/check.ts'
+
+const page = (family) => build(starters.find((s) => s.family === family))
+const mark = (family, line) => {
+  const m = judgeLine(page(family), line)
+  return m.move ? `${m.status}:${m.move}` : m.status
+}
+
+const cases = {
+  triangle: [
+    ['h^2 + 5^2 = 13^2', 'ok:setup'], ['13² − 5² = h²', 'ok:setup'], ['h = sqrt(169 - 25)', 'ok:setup'], ['h = 12 cm', 'ok:solve'],
+    ['A = 1/2 * 10 * 12 = 60', 'ok:area'], ['area = 60 cm^2', 'ok:area'], ['60', 'ok:area'], ['A = sqrt(18*5*5*8)', 'ok:area'],
+    ['10/2 = 5', 'work'], ['5 x 12 = 60', 'ok:area'], ['h^2 + 10^2 = 13^2', 'no'], ['h = 13', 'no'], ['A = 1/2*10*13', 'no'], ['A = 120', 'no'], ['h^2 + ', 'huh'], ['k = 4', 'huh'],
+  ],
+  launch: [
+    ['vy = 20 sin 35', 'ok:part'], ['vy = 20sin(35°) = 11.5 m/s', 'ok:part'], ['0 = 11.5 - 9.8t', 'ok:time'], ['t = 2*11.5/9.8', 'ok:time'],
+    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'ok:time'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
+  ],
+  tangent: [
+    ["f'(x) = 2x - 4", 'ok:derive'], ['dy/dx = 2x − 4', 'ok:derive'], ['m = 2(3) - 4 = 2', 'ok:slope'], ["f'(3) = 2", 'ok:slope'],
+    ['y - 0 = 2(x - 3)', 'ok:line'], ['y = 2x - 6', 'ok:line'], ["f'(x) = 2x", 'no'], ['y = 2x', 'no'], ['y = x^2 - 4x + 3', 'no'],
+  ],
+  ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value']],
+  linear: [
+    ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:value'], ['x = -9', 'no'], ['x = x', 'work'],
+  ],
+  quadratic: [
+    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x = 2', 'work'], ['x = 5', 'no'],
+  ],
+  percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 57.60', 'no'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
+}
+for (const [family, list] of Object.entries(cases))
+  for (const [line, want] of list) test(`${family}: ${line} is ${want}`, () => assert.equal(mark(family, line), want))
+
+test('every tutor line is true, takes its own step, and gives nothing away in the retry question', () => {
+  for (const start of starters)
+    for (let seed = 0; seed < 60; seed++) {
+      const p = build(seed ? fresh(start, seed) : start)
+      const done = []
+      for (const m of p.moves) {
+        if (m.ink === 'draw') continue
+        const got = judgeLine(p, m.ink, done)
+        assert.equal(got.move, m.id, `${p.prompt} | ${m.ink} | ${JSON.stringify({ s: got.status, m: got.move, n: got.note })}`)
+        assert.ok(!m.ask.includes(m.ink), `${m.ask} leaks ${m.ink}`)
+        done.push(m.id)
+      }
+    }
+})
+test('a new problem never repeats the numbers it came from', () => {
+  for (const start of starters) for (let seed = 1; seed < 80; seed++) assert.notDeepEqual(fresh(start, seed).p, start.p)
+})
+test('strokes are measured, not guessed', () => {
+  const t = page('triangle')
+  const { a, b, c, foot } = t.figure
+  const mid = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]
+  assert.equal(judgeStroke(t, [a, foot]).move, 'draw')
+  assert.equal(judgeStroke(t, [foot, a]).move, 'draw')
+  assert.equal(judgeStroke(t, [a, mid(b, c, 0.2)]).status, 'no')
+  assert.equal(judgeStroke(t, [a, b]).status, 'work')
+  assert.equal(judgeStroke(t, [b, mid(a, c, 0.75)]).move, undefined)
+  const l = page('launch')
+  assert.equal(judgeStroke(l, [l.figure.tip, [l.figure.tip[0], 0]]).move, 'draw')
+  assert.equal(judgeStroke(l, [[0, 0], [l.figure.tip[0], 0]]).status, 'no')
+  const g = page('tangent')
+  assert.equal(judgeStroke(g, [[2, -2], [4, 2]]).move, 'draw')
+  assert.equal(judgeStroke(g, [[2, 0], [4, 0]]).status, 'no')
+})
+test('small talk is free, and the Moon gets a real answer', () => {
+  assert.equal(answer(page('launch'), 'ok thanks').offer, undefined)
+  assert.match(answer(page('launch'), 'what happens on the moon?').say, /1\.62.*6 times as long/)
+  assert.equal(answer(page('triangle'), 'how do i start').offer, true)
+  assert.match(answer(page('triangle'), 'who won the world cup?').say, /will not guess/)
+})

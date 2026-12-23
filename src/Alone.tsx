@@ -1,0 +1,143 @@
+import { useMemo, useRef, useState } from 'react'
+import { build, fresh } from './pages.ts'
+import type { Pt } from './pages.ts'
+import { judgeLine, judgeStroke } from './check.ts'
+import { date, dueText, settle } from './book.ts'
+import type { Loan, Try } from './book.ts'
+import { Figure, tutorStroke } from './Figure.tsx'
+import type { Mark } from './Figure.tsx'
+import { Ink } from './Ink.tsx'
+import { Keys } from './Bits.tsx'
+
+/** One borrowed step, on new numbers, with every kind of help switched off. */
+export function Alone({ loan, save, leave }: { loan: Loan; save: (l: Loan) => void; leave: () => void }) {
+  const [start] = useState(loan)
+  const [round, setRound] = useState(0)
+  const [seed] = useState(() => Date.now() % 100_000)
+  const ref = useMemo(() => {
+    const seen = loan.tries.map((t) => JSON.stringify(t.ref.p))
+    let next = fresh(loan.ref, seed + round * 7)
+    for (let i = 1; i < 12 && seen.includes(JSON.stringify(next.p)); i++) next = fresh(loan.ref, seed + round * 7 + i)
+    return next
+  }, [round]) // eslint-disable-line
+  const page = useMemo(() => build(ref), [ref])
+  const [draft, setDraft] = useState('')
+  const [note, setNote] = useState('')
+  const [miss, setMiss] = useState<Pt[] | null>(null)
+  const [result, setResult] = useState<Try | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  const at = page.moves.findIndex((m) => m.id === loan.move)
+  const move = page.moves[at]
+  const drawing = move.ink === 'draw'
+  const before = page.moves.slice(0, at)
+  const after = page.moves.slice(at + 1).filter((m) => m.ink !== 'draw')
+
+  const hand = (ok: boolean, why: string, text: string, pts?: Pt[]) => {
+    const attempt: Try = { t: Date.now(), ref, ok, text, pts, note: why }
+    setResult(attempt)
+    setNote('')
+    save(settle(loan, attempt))
+  }
+  const line = (text: string) => {
+    const mark = judgeLine(page, text, before.map((m) => m.id))
+    if (mark.status === 'huh') return setNote(mark.note)
+    if (mark.status === 'no') return hand(false, mark.note, text)
+    const reached = page.moves.findIndex((m) => m.id === mark.move)
+    if (reached >= at) return hand(true, '', text)
+    setNote('True, but it does not answer the question yet. Keep going.')
+  }
+  const stroke = (pts: Pt[]) => {
+    const mark = judgeStroke(page, pts)
+    if (mark.status === 'ok') return hand(true, '', move.name, pts)
+    if (mark.status === 'no') return hand(false, mark.note, '', pts)
+    setMiss(pts)
+    setNote(mark.note || 'That line does not split the figure in a useful way. Try again, this one is not counted.')
+  }
+  const again = () => {
+    setRound(round + 1)
+    setResult(null)
+    setDraft('')
+    setNote('')
+    setMiss(null)
+  }
+
+  const marks: Mark[] = []
+  const f = page.figure
+  if (f && !drawing && page.moves[0].ink === 'draw' && f.kind === 'triangle') marks.push({ id: 'given', by: 'lent', pts: [f.a, f.foot], snap: [f.a, f.foot] })
+  if (f && !drawing && f.kind === 'launch') marks.push({ id: 'given', by: 'lent', pts: [f.tip, [f.tip[0], 0]], snap: [f.tip, [f.tip[0], 0]] })
+  // After a miss the tutor shows the step on this problem. The next attempt has other numbers.
+  const shown = drawing && f ? tutorStroke(page) : null
+  if (result && !result.ok && shown) marks.push({ id: 'shown', by: 'lent', pts: shown, snap: shown, state: 'shown' })
+  if (result?.pts) marks.push({ id: 'mine', by: 'you', pts: result.pts, state: result.ok ? undefined : 'miss' })
+  else if (miss) marks.push({ id: 'miss', by: 'you', pts: miss, state: 'miss' })
+  const early = result?.ok && start.kept > 0 && result.t < start.due
+
+  return (
+    <div className="desk alone">
+      <article className={`paper exam ${f ? 'has-figure' : ''}`}>
+        <header className="cover">
+          <div>
+            <h1>Exam book</h1>
+            <p>One step. New numbers. No help in here.</p>
+          </div>
+          <dl>
+            <div><dt>Subject</dt><dd>{page.subject}</dd></div>
+            <div><dt>Date</dt><dd>{date(Date.now())}</dd></div>
+            <div><dt>Attempt</dt><dd>{start.tries.length + round + 1}</dd></div>
+          </dl>
+        </header>
+        <p className="prompt">{page.prompt}</p>
+        {f && <div className="fig-wrap"><Figure page={page} marks={marks} onStroke={drawing && !result ? stroke : undefined} /></div>}
+        <div className="work">
+          {before.some((m) => m.ink !== 'draw') && (
+            <ol className="given" aria-label="Already done for you">
+              {before.filter((m) => m.ink !== 'draw').map((m) => <li key={m.id}><Ink text={m.ink} page={page} /></li>)}
+            </ol>
+          )}
+          <h2 className="task">{move.ask}</h2>
+          {!result && !drawing && (
+            <>
+              <form className="answer" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) line(draft) }}>
+                <input ref={input} autoFocus value={draft} onChange={(e) => { setDraft(e.target.value); setNote('') }} aria-label="Your line" placeholder="Your line" autoComplete="off" autoCapitalize="off" spellCheck={false} />
+                <button className="solid" disabled={!draft.trim()}>Hand it in</button>
+              </form>
+              {/[/^*]|sqrt/.test(draft) && <p className="preview you"><Ink text={draft} page={page} /></p>}
+              <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />
+            </>
+          )}
+          {!result && drawing && <p className="caption">Drag on the figure, or tap two points. Your first real line counts.</p>}
+          {!result && <p className="note" role="status">{note}</p>}
+          {!result && <button className="link" onClick={() => hand(false, 'Left blank.', '')}>I do not know this step yet</button>}
+          {result && (
+            <div className={`result ${result.ok ? 'pass' : 'fail'}`} role="status">
+              {!drawing && result.text && <p className="you final"><Ink text={result.text} page={page} /></p>}
+              {result.ok ? (
+                <>
+                  <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
+                  <p className="say"><b>{move.name}.</b> You made that decision with nobody in the room.</p>
+                  {after.length > 0 && <p className="rest">Your step carries the rest: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
+                  <p className="next-check">One success is not proof. This step comes back {dueText(loan.due, result.t)}, with different numbers.</p>
+                  <button className="solid big" onClick={leave}>Tape it into my page</button>
+                </>
+              ) : (
+                <>
+                  <p className="say"><b>Still borrowed.</b> {result.note}</p>
+                  <div className="shown lent">
+                    <p>{move.idea}</p>
+                    {!drawing && <Ink text={move.ink} page={page} />}
+                    <small>{move.why}</small>
+                  </div>
+                  <div className="row">
+                    <button className="solid big" onClick={again}>Try another one</button>
+                    <button className="quiet" onClick={leave}>Back to my page</button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </article>
+    </div>
+  )
+}

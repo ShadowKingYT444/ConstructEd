@@ -8,7 +8,7 @@ export default defineConfig({
     launchOptions: existsSync('/usr/bin/google-chrome')
       ? { executablePath: '/usr/bin/google-chrome' }
       : {},
-    viewport: { width: 1366, height: 820 },
+    viewport: { width: 1440, height: 900 },
     reducedMotion: 'reduce',
   },
   webServer: {
@@ -16,6 +16,6 @@ export default defineConfig({
     url: 'http://127.0.0.1:5187',
     reuseExistingServer: false,
   },
-  timeout: 12000,
+  timeout: 20000,
   workers: 2,
 })

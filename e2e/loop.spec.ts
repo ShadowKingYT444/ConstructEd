@@ -1,0 +1,136 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+/** Reads the triangle off the screen and draws from the shared corner to a point along the far side. */
+async function draw(page: Page, along = 0.5, touch = false) {
+  const svg = page.locator('.figure').first()
+  await svg.scrollIntoViewIfNeeded()
+  const [from, to] = await svg.evaluate((el, k) => {
+    const n = el.querySelector('.fig-line')!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number)
+    const r = el.getBoundingClientRect()
+    const at = (x: number, y: number) => [r.left + (x * r.width) / 460, r.top + (y * r.height) / 340]
+    return [at(n[0], n[1]), at(n[2] + (n[4] - n[2]) * k, n[3] + (n[5] - n[3]) * k)]
+  }, along)
+  if (touch) {
+    await page.mouse.click(from[0], from[1])
+    await page.mouse.click(to[0], to[1])
+    return
+  }
+  await page.mouse.move(from[0], from[1])
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / 10 + Math.sin(i), from[1] + ((to[1] - from[1]) * i) / 10)
+  await page.mouse.up()
+}
+const write = async (page: Page, text: string) => {
+  await page.getByLabel('Write a line of working').fill(text)
+  await page.keyboard.press('Enter')
+}
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+for (const [width, height] of [[390, 844], [1440, 900]]) {
+  test(`${width}px: own work, help on one step, lose it, retry it on a new problem`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await fits(page)
+    await draw(page, 0.5, width < 500)
+    await expect(page.locator('.line.you').first()).toContainText('Draw the height')
+    await page.getByRole('button', { name: /Write it for me/ }).click()
+    await write(page, 'h = 15')
+    await expect(page.locator('.note.bad')).toBeVisible()
+    await write(page, 'h = 12')
+    await write(page, 'A = 1/2 * 10 * 12 = 60')
+    await expect(page.getByText('3 steps are yours. 1 is borrowed.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+    await expect(page.locator('.line.gone')).toHaveCount(1)
+    await expect(page.locator('.line.falls')).toHaveCount(2)
+    await expect(page.getByRole('heading', { name: '1 of 4 steps still stands' })).toBeVisible()
+    await fits(page)
+
+    await page.getByRole('button', { name: 'Do step 2 alone' }).click()
+    await expect(page.getByRole('heading', { name: 'Exam book' })).toBeVisible()
+    await expect(page.locator('.exam').getByRole('button', { name: /borrow|idea|for me|ask/i })).toHaveCount(0)
+    const [side, base] = (await page.locator('.prompt').innerText()).match(/\d+/g)!.map(Number)
+    expect([side, base]).not.toEqual([13, 10])
+    await page.getByLabel('Your line').fill(`h^2 + ${base}^2 = ${side}^2`)
+    await page.getByRole('button', { name: 'Hand it in' }).click()
+    await expect(page.getByText('Still borrowed.')).toContainText('Still borrowed')
+    await page.getByRole('button', { name: 'Try another one' }).click()
+    const [s, b] = (await page.locator('.prompt').innerText()).match(/\d+/g)!.map(Number)
+    await page.getByLabel('Your line').fill(`h^2 + ${b / 2}^2 = ${s}^2`)
+    await page.getByRole('button', { name: 'Hand it in' }).click()
+    await expect(page.getByText('Paid back')).toBeVisible()
+    await fits(page)
+    await page.getByRole('button', { name: 'Tape it into my page' }).click()
+    await expect(page.locator('.line.paid .slip')).toContainText('Yours, on a new problem')
+    await expect(page.locator('.line.falls')).toHaveCount(0)
+
+    await page.reload()
+    await page.getByRole('button', { name: /Loan card/ }).click()
+    await expect(page.locator('.tries')).toHaveText('✗✓')
+    await expect(page.getByText('0 of 1')).toBeVisible()
+    await fits(page)
+    expect(errors).toEqual([])
+  })
+}
+
+test('a borrowed line on the figure is paid back by drawing, and a slanted line is refused', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Draw it for me/ }).click()
+  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: 'Do step 1 alone' }).click()
+  await draw(page, 0.22)
+  await expect(page.locator('.result')).toContainText('What angle does area need?')
+  await page.getByRole('button', { name: 'Try another one' }).click()
+  await draw(page)
+  await expect(page.getByText('Paid back')).toBeVisible()
+})
+
+test('small talk borrows nothing, and the Moon question gets the Moon', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New page' }).click()
+  await page.getByRole('button', { name: /Time in the air/ }).click()
+  const ask = async (text: string) => {
+    await page.getByLabel('Ask about this page').fill(text)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  }
+  await ask('ok thanks')
+  await expect(page.locator('.reply')).toHaveText('You are welcome. Nothing borrowed.')
+  await ask('what happens on the moon?')
+  await expect(page.locator('.reply')).toContainText('g is 1.62')
+  await expect(page.locator('.card-tab b')).toHaveCount(0)
+})
+
+test('a wrong line in a pasted answer is caught, the rest is borrowed, and a tutor link opens the same page', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await page.getByRole('button', { name: /Paste an answer/ }).click()
+  await page.getByLabel('The answer you were given').fill('Draw the altitude.\nh^2 + 5^2 = 13^2\nh = 12\nA = 1/2 * 13 * 12 = 78')
+  await expect(page.locator('.pasted .wrong')).toHaveCount(1)
+  await page.getByRole('button', { name: /Leave out 1 wrong line/ }).click()
+  await expect(page.locator('.line.lent')).toHaveCount(3)
+  await page.getByRole('button', { name: /Loan card/ }).click()
+  await page.getByRole('button', { name: 'Copy a link for my tutor' }).click()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  const tutor = await context.newPage()
+  await tutor.goto(link)
+  await expect(tutor.locator('.line.lent')).toHaveCount(3)
+  await expect(tutor.getByLabel('Write a line of working')).toHaveCount(0)
+})
+
+test('a paid step comes back the next day', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-23T18:00:00') })
+  await page.goto('/')
+  await page.getByRole('button', { name: /Draw it for me/ }).click()
+  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: 'Do step 1 alone' }).click()
+  await draw(page)
+  await page.getByRole('button', { name: 'Tape it into my page' }).click()
+  await page.clock.setFixedTime(new Date('2026-12-24T18:30:00'))
+  await page.reload()
+  await expect(page.locator('.card-tab b')).toHaveText('1')
+  await page.getByRole('button', { name: /Loan card/ }).click()
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible()
+})

@@ -1,0 +1,240 @@
+// Reads a typed line of school maths, says what it is, and works out whether it is true.
+// Nothing here guesses: every verdict comes from putting the page's real values into the line.
+
+export type Node =
+  | { k: 'num'; v: number; s: string }
+  | { k: 'var'; n: string; s: string }
+  | { k: 'bin'; op: '+' | '-' | '*' | '/' | '^'; a: Node; b: Node; s: string }
+  | { k: 'neg'; a: Node }
+  | { k: 'fn'; n: 'sin' | 'cos' | 'tan' | 'sqrt'; a: Node }
+  | { k: 'par'; a: Node }
+  | { k: 'unit'; a: Node; s: string }
+
+/** One line can hold several statements ("x = 2 or x = 3"). Each statement is a chain of equal sides. */
+export type Line = { raw: string; parts: Node[][] }
+export type Env = Record<string, number>
+/** Names a page understands: what the student may type, and the quantity it stands for. */
+export type Names = [RegExp, string][]
+
+export class Unreadable extends Error {}
+
+const fns = /^(sin|cos|tan|sqrt|√)/i
+const unitPattern =
+  /^(cm²|cm\^2|cm2|square (?:cm|units|metres|meters)|sq\.? ?cm|cm|m\/s²|m\/s\^2|m\/s|seconds?|secs?|metres?|meters?|units²?|dollars|degrees?|deg|°)(?![a-z0-9])/i
+
+export function tidy(raw: string) {
+  return raw
+    .replace(/[−–—]/g, '-')
+    .replace(/[×∙•⋅]/g, '·')
+    .replace(/÷/g, '/')
+    .replace(/’|′|‘/g, "'")
+    .replace(/²/g, '^2')
+    .replace(/³/g, '^3')
+    .replace(/½/g, '1/2')
+    .replace(/≈|≃|~=/g, '=')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+class Reader {
+  i = 0
+  src: string
+  names: Names
+  units: RegExp | null
+  constructor(src: string, names: Names, shortUnits: string[]) {
+    this.src = src
+    this.names = names
+    this.units = shortUnits.length ? new RegExp(`^(${shortUnits.join('|')})(?![a-z0-9'(])`, 'i') : null
+  }
+  get rest() {
+    return this.src.slice(this.i)
+  }
+  space() {
+    while (this.src[this.i] === ' ') this.i++
+  }
+  eat(text: string) {
+    this.space()
+    if (!this.src.startsWith(text, this.i)) return false
+    this.i += text.length
+    return true
+  }
+  take(pattern: RegExp) {
+    this.space()
+    const found = this.rest.match(pattern)
+    if (!found || found.index !== 0 || !found[0]) return null
+    this.i += found[0].length
+    return found[0]
+  }
+  sum(): Node {
+    let a = this.product()
+    for (;;) {
+      if (this.eat('+')) a = { k: 'bin', op: '+', a, b: this.product(), s: '+' }
+      else if (this.eat('-')) a = { k: 'bin', op: '-', a, b: this.product(), s: '−' }
+      else return a
+    }
+  }
+  product(): Node {
+    let a = this.signed()
+    for (;;) {
+      if (this.eat('/')) a = { k: 'bin', op: '/', a, b: this.signed(), s: '/' }
+      else if (this.eat('*') || this.eat('·')) a = { k: 'bin', op: '*', a, b: this.signed(), s: '·' }
+      else if (this.startsFactor()) a = { k: 'bin', op: '*', a, b: this.power(), s: '' }
+      else return a
+    }
+  }
+  startsFactor() {
+    this.space()
+    return /^[a-zθ(√$\d]/i.test(this.rest) && !/^(or|and)\b/i.test(this.rest)
+  }
+  signed(): Node {
+    if (this.eat('-')) return { k: 'neg', a: this.signed() }
+    if (this.eat('+')) return this.signed()
+    return this.power()
+  }
+  power(): Node {
+    const a = this.atom()
+    const out: Node = this.eat('^') ? { k: 'bin', op: '^', a, b: this.exponent(), s: '^' } : a
+    const unit = a.k === 'num' || a.k === 'par' ? (this.take(unitPattern) ?? (this.units && this.take(this.units))) : null
+    if (unit) return { k: 'unit', a: out, s: unit.replace('^2', '²').replace(/2$/, '²') }
+    if (a.k === 'num' && this.eat('%')) return { k: 'bin', op: '/', a: out, b: num(100), s: '%' }
+    return out
+  }
+  exponent(): Node {
+    if (this.eat('{')) {
+      const a = this.sum()
+      this.eat('}')
+      return a
+    }
+    return this.eat('-') ? { k: 'neg', a: this.atom() } : this.atom()
+  }
+  atom(): Node {
+    this.eat('$')
+    const digits = this.take(/^(\d{1,3}(,\d{3})+(\.\d+)?|\d+(\.\d+)?|\.\d+)/)
+    if (digits) return num(Number(digits.replace(/,/g, '')), digits)
+    if (this.eat('(')) {
+      const a = this.sum()
+      if (!this.eat(')')) throw new Unreadable('A bracket is still open.')
+      return { k: 'par', a }
+    }
+    for (const [pattern, n] of this.names) {
+      const s = this.take(pattern)
+      if (s) return { k: 'var', n, s }
+    }
+    const fn = this.take(fns)
+    if (fn) {
+      const n = (fn === '√' ? 'sqrt' : fn.toLowerCase()) as 'sin'
+      const a = this.eat('(') ? this.sum() : this.power()
+      this.eat(')')
+      return { k: 'fn', n, a }
+    }
+    const word = this.take(/^[a-zθ']+/i)
+    if (word) throw new Unreadable(`“${word}” is not on this page.`)
+    if (!this.rest) throw new Unreadable('This line is not finished.')
+    throw new Unreadable(`I cannot read “${this.rest[0]}”.`)
+  }
+}
+
+const num = (v: number, s = String(v)): Node => ({ k: 'num', v, s })
+
+export function readLine(raw: string, names: Names, shortUnits: string[] = []): Line {
+  const parts: Node[][] = []
+  // On a page with no x of its own, "5 x 12" is a multiplication.
+  const times = names.some(([p]) => p.test('x')) ? '$&' : '·'
+  for (const piece of tidy(raw)
+    .replace(/(?<=[\d)]) ?x ?(?=[\d(a-wyz])/gi, times)
+    .split(/\s*(?:\bor\b|\band\b|;|,(?=\s*[a-z]\s*=)|,(?=\s+-?\d))\s*/i)) {
+    if (!piece) continue
+    const reader = new Reader(piece.replace(/^(so|then|therefore|∴|=>|→)[\s:,]*/i, ''), names, shortUnits)
+    const sides = [reader.sum()]
+    while (reader.eat('=')) sides.push(reader.sum())
+    reader.space()
+    if (reader.rest.replace(/[.,]$/, '')) throw new Unreadable(`I cannot read “${reader.rest}”.`)
+    parts.push(sides)
+  }
+  if (!parts.length) throw new Unreadable('Write a line first.')
+  return { raw, parts }
+}
+
+const rad = Math.PI / 180
+export function value(n: Node, env: Env): number {
+  switch (n.k) {
+    case 'num':
+      return n.v
+    case 'var':
+      return env[n.n] ?? NaN
+    case 'neg':
+      return -value(n.a, env)
+    case 'par':
+    case 'unit':
+      return value(n.a, env)
+    case 'fn': {
+      const a = value(n.a, env)
+      return n.n === 'sqrt' ? Math.sqrt(a) : Math[n.n](a * rad)
+    }
+    case 'bin': {
+      const a = value(n.a, env)
+      const b = value(n.b, env)
+      if (n.op === '+') return a + b
+      if (n.op === '-') return a - b
+      if (n.op === '*') return a * b
+      return n.op === '/' ? a / b : a ** b
+    }
+  }
+}
+
+export function walk(n: Node, visit: (n: Node) => void) {
+  visit(n)
+  if ('a' in n) walk(n.a, visit)
+  if (n.k === 'bin') walk(n.b, visit)
+}
+export function mentions(nodes: Node[], name: string) {
+  let found = false
+  for (const n of nodes) walk(n, (x) => (found ||= x.k === 'var' && x.n === name))
+  return found
+}
+export const bare = (n: Node): Node => (n.k === 'par' || n.k === 'unit' ? bare(n.a) : n)
+export const isName = (n: Node, name: string) => {
+  const b = bare(n)
+  return b.k === 'var' && b.n === name
+}
+/** A finished value: 12, -3, 11.5 or 7/2, with no letters and nothing left to work out. */
+export function isPlain(n: Node): boolean {
+  const b = bare(n)
+  if (b.k === 'num') return true
+  if (b.k === 'neg') return isPlain(b.a)
+  return b.k === 'bin' && b.op === '/' && b.s !== '%' && bare(b.a).k === 'num' && bare(b.b).k === 'num'
+}
+
+/** Decimals the student wrote stand for a rounded value, so allow for the rounding they show. */
+export function same(a: number, b: number, loose = 0) {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false
+  return Math.abs(a - b) <= Math.max(1e-6, loose * Math.max(Math.abs(a), Math.abs(b)))
+}
+function rounding(sides: Node[]) {
+  let slack = 0
+  for (const s of sides) {
+    const b = bare(s)
+    const plain = b.k === 'neg' ? bare(b.a) : b
+    if (plain.k === 'num' && plain.s.includes('.')) slack = Math.max(slack, 0.51 * 10 ** -plain.s.split('.')[1].length)
+  }
+  return slack
+}
+/** The largest term being added up, so "0 = 11.5 − 9.8t" is judged against 11.5 and not against 0. */
+const reach = (n: Node, env: Env): number =>
+  n.k === 'bin' && (n.op === '+' || n.op === '-') ? Math.max(reach(n.a, env), reach(n.b, env)) : Math.abs(value(n, env))
+export function holds(sides: Node[], env: Env, loose = 0) {
+  const v = sides.map((s) => value(s, env))
+  const slack = Math.max(rounding(sides), loose && loose * Math.max(...sides.map((s) => reach(s, env))))
+  return v.every((x) => same(x, v[0], loose) || Math.abs(x - v[0]) <= slack)
+}
+
+/** Reads one side as a·x² + b·x + c, or null when it is anything else. */
+export function poly(n: Node, name = 'x'): [number, number, number] | null {
+  const f = (x: number) => value(n, { [name]: x })
+  const c = f(0)
+  const a = (f(1) + f(-1)) / 2 - c
+  const b = (f(1) - f(-1)) / 2
+  const fits = [2, -3, 5.5].every((x) => same(f(x), a * x * x + b * x + c, 1e-9))
+  return fits ? [a, b, c].map((v) => (Math.abs(v) < 1e-9 ? 0 : v)) as [number, number, number] : null
+}
+export const show = (v: number, places = 2) => String(Number(v.toFixed(places))).replace('-', '−')

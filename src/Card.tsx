@@ -1,0 +1,125 @@
+import { useState } from 'react'
+import { build, starters } from './pages.ts'
+import type { Ref } from './pages.ts'
+import { equationRef, readGuide } from './bring.ts'
+import type { Found } from './bring.ts'
+import { date, doneMoves, dueText, isDue, pack, paid } from './book.ts'
+import type { Book, Loan } from './book.ts'
+import { Dialog } from './Bits.tsx'
+
+/** Everything borrowed, on one library card. Only things that happened are on it. */
+export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: Loan) => void; open: (id: string) => void; close: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const own = book.sheets.reduce((n, s) => n + doneMoves(s).filter((m) => !book.loans.some((l) => l.sheet === s.id && l.move === m)).length, 0)
+  const tried = book.loans.filter((l) => l.tries.length)
+  const first = tried.filter((l) => l.tries[0].ok).length
+  const loans = [...book.loans].sort((a, b) => Number(paid(a)) - Number(paid(b)) || b.t - a.t)
+  const share = () => {
+    const s = book.sheets.find((x) => x.id === book.open)!
+    void navigator.clipboard.writeText(`${location.href.split('#')[0]}#page=${pack(book, s)}`).then(() => setCopied(true))
+  }
+  return (
+    <main className="card-view">
+      <article className="loan-card">
+        <header>
+          <h1>Loan card</h1>
+          <p>A step stays on loan until you have done it alone. After that it comes back on a later day, on new numbers. Open a step to see what it was. The name alone can give it away.</p>
+        </header>
+        {!loans.length ? (
+          <p className="empty">Nothing borrowed yet. When someone writes a step for you, it is listed here until you can do it yourself.</p>
+        ) : (
+          <table>
+            <thead><tr><th>Borrowed step</th><th>Lent by</th><th>Attempts alone</th><th>Next check</th><th><span className="sr">Action</span></th></tr></thead>
+            <tbody>
+              {loans.map((l) => {
+                const page = build(l.ref)
+                return (
+                  <tr key={l.id} className={paid(l) ? 'is-paid' : ''}>
+                    <td><details><summary>Step {page.moves.findIndex((m) => m.id === l.move) + 1} of {page.moves.length}</summary>{page.moves.find((m) => m.id === l.move)!.name}</details><button className="link" onClick={() => open(l.sheet)}>{page.title}, {date(l.t)}</button></td>
+                    <td data-th="Lent by">{{ tutor: 'Tutor', paste: 'Pasted answer', helper: 'Someone with the pen' }[l.from]}{l.level === 'idea' ? ' (idea only)' : ''}</td>
+                    <td data-th="Attempts alone">{l.tries.length ? <span className="tries">{l.tries.map((t, i) => <i key={i} className={t.ok ? 'hit' : 'out'} title={`${date(t.t)}: ${t.ok ? 'done alone' : t.note}`}>{t.ok ? '✓' : '✗'}</i>)}</span> : 'none yet'}</td>
+                    <td data-th="Next check">{!paid(l) ? <span className="stamp small open">On loan</span> : <><span className="stamp small">Paid back</span> {isDue(l) ? 'due now' : dueText(l.due)}</>}</td>
+                    <td><button className={paid(l) && !isDue(l) ? 'quiet' : 'solid'} onClick={() => alone(l)}>{!paid(l) ? 'Do it alone' : isDue(l) ? 'Check again' : 'Practise early'}</button></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+        <dl className="counts">
+          <div><dt>Steps you wrote yourself</dt><dd>{own}</dd></div>
+          <div><dt>Steps borrowed</dt><dd>{book.loans.length}</dd></div>
+          <div><dt>Done alone on the first try</dt><dd>{tried.length ? `${first} of ${tried.length}` : 'not tried yet'}</dd></div>
+        </dl>
+        <footer>
+          <button className="solid" onClick={close}>Back to my page</button>
+          <button className="quiet" onClick={share}>{copied ? 'Link copied' : 'Copy a link for my tutor'}</button>
+          <button className="quiet" onClick={() => window.print()}>Print</button>
+        </footer>
+      </article>
+    </main>
+  )
+}
+
+async function fileText(file: File) {
+  if (!/pdf$/i.test(file.type || file.name)) return (await file.text()).slice(0, 80_000)
+  const pdf = await import('pdfjs-dist')
+  pdf.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
+  const doc = await pdf.getDocument({ data: await file.arrayBuffer() }).promise
+  let text = ''
+  for (let n = 1; n <= Math.min(doc.numPages, 20); n++) {
+    let y: number | null = null
+    for (const item of (await (await doc.getPage(n)).getTextContent()).items) {
+      if (!('str' in item)) continue
+      // Items on one printed line share a baseline. A small shift is a power or an index.
+      const at = item.transform[5]
+      const tall = Math.abs(item.transform[3]) || 10
+      if (y !== null && Math.abs(at - y) > tall * 0.7) text += '\n'
+      else if (y !== null && at - y > tall * 0.15 && /^\d$/.test(item.str.trim())) text += '^'
+      text += item.str
+      y = Math.abs(at - (y ?? at)) > tall * 0.7 || y === null ? at : y
+    }
+    text += '\n'
+  }
+  return text
+}
+
+export function Bring({ close, take }: { close: () => void; take: (ref: Ref) => void }) {
+  const [text, setText] = useState('')
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const one = text.trim() && !text.trim().includes('\n') ? equationRef(text) : null
+  const found: Found[] = one?.ref ? [{ text: text.trim(), ref: one.ref }] : readGuide(text)
+  const good = found.filter((f) => f.ref)
+  const bad = found.filter((f) => !f.ref)
+  const load = (file?: File) => {
+    if (!file) return
+    setError('')
+    setName(file.name)
+    fileText(file).then((t) => (t.trim() ? setText(t) : setError('This file has no text in it. If it is a scan, type one of its problems instead.'))).catch(() => setError('I could not open this file. PDF and plain text files work.'))
+  }
+  return (
+    <Dialog title="Start a new page" close={close}>
+      <div className="bring">
+        <section onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); load(e.dataTransfer.files[0]) }}>
+          <h3>Bring your own homework</h3>
+          <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} aria-label="Type or paste problems" placeholder={'4(x + 3) = 2x + 20\nA ball is kicked at 18 m/s at 50°. How long is it in the air?'} />
+          <label className="file">
+            <input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/*" onChange={(e) => load(e.target.files?.[0])} />
+            {name || 'Open a study guide (PDF or text)'}
+          </label>
+          <p className="fine">Files are read in this browser and never uploaded.</p>
+          {error && <p className="note bad">{error}</p>}
+          {text.trim() && !found.length && <p className="note bad">I found no problem in this that I can check. Try one equation with an x in it.</p>}
+          {good.length > 0 && <h4>{good.length} {good.length === 1 ? 'problem' : 'problems'} I can check</h4>}
+          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{f.text}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
+          {bad.length > 0 && <details open={!good.length}><summary>{bad.length} I cannot check</summary><ul className="refused">{bad.map((f) => <li key={f.text}><span>{f.text}</span><small>{f.why}</small></li>)}</ul></details>}
+        </section>
+        <section>
+          <h3>Or take one of these</h3>
+          <ul className="found">{starters.map((r) => { const p = build(r); return <li key={p.title}><button onClick={() => take(r)}><span>{p.title}</span><small>{p.subject}</small></button></li> })}</ul>
+        </section>
+      </div>
+    </Dialog>
+  )
+}

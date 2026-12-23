@@ -1,0 +1,63 @@
+import type { Node } from './math.ts'
+import { readLine } from './math.ts'
+import type { Page } from './pages.ts'
+
+/** Sets typed maths the way a hand writes it: real fractions, roots and powers, one token per span. */
+export function Ink({ text, page }: { text: string; page: Page }) {
+  let i = 0
+  const t = (s: string, cls = '') => (
+    <span key={i} className={`tk ${cls}`} style={{ '--i': i++ } as React.CSSProperties}>
+      {s}
+    </span>
+  )
+  const small = (n: Node): boolean => n.k === 'num' || n.k === 'var' || n.k === 'par' || (n.k === 'unit' && small(n.a)) || (n.k === 'bin' && (n.op === '^' || (n.op === '*' && small(n.a) && small(n.b))))
+  const draw = (n: Node): React.ReactNode => {
+    switch (n.k) {
+      case 'num':
+        return t(n.s)
+      case 'var':
+        return /^v_?[xy]0?$/i.test(n.s) ? [t(n.s[0]), <sub key={`s${i}`}>{t(n.s.replace(/^v_?/i, ''))}</sub>] : t(n.s.replace(/'/g, '′'))
+      case 'neg':
+        return [t('−'), draw(n.a)]
+      case 'par':
+        return [t('('), draw(n.a), t(')')]
+      case 'unit':
+        return [draw(n.a), t((n.s === '°' ? '' : '\u2009') + n.s, 'unit')]
+      case 'fn':
+        return n.n === 'sqrt' ? [t('√', 'root'), <span className="over" key={`o${i}`}>{draw(n.a)}</span>] : [t(n.n), t('('), draw(n.a), t(')')]
+      case 'bin':
+        if (n.s === '%') return [draw(n.a), t('%')]
+        if (n.op === '^') return [draw(n.a), <sup key={`p${i}`}>{draw(n.b)}</sup>]
+        if (n.op === '/' && small(n.a) && small(n.b)) {
+          const bare = (m: Node) => (m.k === 'par' ? m.a : m)
+          return (
+            <span className="frac" key={`f${i}`}>
+              <span>{draw(bare(n.a))}</span>
+              <span>{draw(bare(n.b))}</span>
+            </span>
+          )
+        }
+        return n.s === '' ? [draw(n.a), draw(n.b)] : [draw(n.a), t(n.s, 'op'), draw(n.b)]
+    }
+  }
+  try {
+    const line = readLine(text, page.names, page.units)
+    return (
+      <span className="ink">
+        {line.parts.map((sides, p) => (
+          <span key={p}>
+            {p > 0 && t('or', 'op')}
+            {sides.map((s, k) => (
+              <span key={k}>
+                {k > 0 && t('=', 'op')}
+                {draw(s)}
+              </span>
+            ))}
+          </span>
+        ))}
+      </span>
+    )
+  } catch {
+    return <span className="ink">{t(text)}</span>
+  }
+}
