@@ -11,6 +11,8 @@ import { Figure, plot, tutorStroke } from './Figure.tsx'
 import type { Mark } from './Figure.tsx'
 import { Ink } from './Ink.tsx'
 import { Dialog, Keys, written } from './Bits.tsx'
+import { CheckView } from './checks/CheckView.tsx'
+import { kindFor } from './checks/kinds.ts'
 
 export type Edit = (change: (book: Book) => Book) => void
 const who = { you: 'you', tutor: 'borrowed', paste: 'pasted', helper: 'helper' }
@@ -33,6 +35,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   // The maths keys come when the student starts to write, and then they stay, so nothing jumps.
   const [keys, setKeys] = useState(false)
   const [note, setNote] = useState<{ bad?: boolean; text: string } | null>(null)
+  const [slips, setSlips] = useState(0)
   const [miss, setMiss] = useState<Pt[] | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
   const [question, setQuestion] = useState('')
@@ -165,6 +168,12 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   }
   const leans = (n: number, wrong = false) => (n ? { text: `${wrong ? 'A wrong line was left out.' : `That skips ${n === 1 ? 'a step' : `${n} steps`}.`} ${wrong ? (n === 1 ? 'The right one is' : 'The right ones are') : n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
 
+  /** Opens something to play with that tests the idea behind this page. */
+  const check = () => {
+    const id = uid()
+    update((s) => ({ ...s, checks: [...(s.checks ?? []), { id, t: Date.now(), kind: kindFor(page.ref), seed: (s.checks?.length ?? 0) + (s.t % 97), tries: 0, ok: false }] }))
+    setTimeout(() => document.querySelector('.check:last-of-type')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60)
+  }
   const write = (text: string, who: 'you' | From = helper ? 'helper' : 'you') => {
     const mark = judgeLine(page, text, doneMoves(sheet), sheet.entries.map((e) => e.text))
     // Reading a pasted answer, closing it and typing the line again is still borrowing.
@@ -173,6 +182,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     if (mark.status === 'huh' || mark.status === 'no') {
       // A wrong equation is drawn too, so the point it misses can be seen.
       setMiss(mark.status === 'no' ? plot(page, text) : null)
+      if (mark.status === 'no') setSlips((n) => n + 1)
       return setNote({ bad: true, text: mark.note })
     }
     // The right answer alone proves nothing, so it waits for one line that it can come from.
@@ -300,6 +310,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             </div>
           )}
           <p ref={said} className={`note ${note?.bad ? 'bad' : ''}`} role="status">{note?.text}</p>
+          {note?.bad && slips > 1 && !readOnly && !sheet.checks?.length && <p className="note try">Not clicking yet? <button className="link" onClick={check}>Play with the idea for a minute</button>, then come back to this line.</p>}
           {!readOnly && !lifted && next && (
             <>
               {keys && <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />}
@@ -343,6 +354,9 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             </>
           )}
         </div>
+        {!lifted && sheet.checks?.map((c) => (
+          <CheckView key={c.id} of={page.ref} at={c} save={(to) => update((s) => ({ ...s, checks: s.checks?.map((x) => (x.id === to.id ? to : x)) }))} next={c === sheet.checks!.at(-1) ? check : undefined} />
+        ))}
       </article>
 
       <aside className="rail" aria-label="Whose ink is on this page">
@@ -385,6 +399,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           </>
         )}
         {!next && !owed.length && !readOnly && !after && <button className="solid big" onClick={newPage}>Start a new page</button>}
+        {!readOnly && !lifted && sheet.checks?.at(-1)?.ok !== false && <button className={!next && !owed.length && !sheet.checks?.length ? 'quiet big' : 'quiet'} onClick={check}>{sheet.checks?.length ? 'Another check' : 'Check I get it'}</button>}
         {lifted && <button className="quiet" onClick={() => update((s) => ({ ...s, lifted: false }))}>Put the ink back</button>}
         {sheet.entries.length > 1 && !lifted && upTo !== -1 && <button className="quiet" onClick={() => setUpTo(upTo === null || upTo >= sheet.entries.length ? 0 : null)}>{upTo !== null && upTo < sheet.entries.length ? 'Stop the replay' : 'Replay this page'}</button>}
       </aside>

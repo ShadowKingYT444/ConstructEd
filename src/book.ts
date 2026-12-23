@@ -27,7 +27,7 @@ export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges:
 /** One message in the thread's talk with the tutor. */
 export type Said = { t: number; by: 'you' | 'tutor'; text: string }
 /** One interactive check: which one, what the student expected first, and how many tries it took. */
-export type Checked = { id: string; t: number; kind: string; seed: number; guess?: string; tries: number; ok: boolean }
+export type Checked = { id: string; t: number; kind: string; seed: number; guess?: string; tries: number; ok: boolean; /** The figure as it stood when it was right. */ state?: Record<string, number> }
 /** The worksheet the student pasted or opened. It stays, so the next question is one press away. */
 export type Guide = { id: string; name: string; text: string; t: number }
 export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guides?: Guide[] }

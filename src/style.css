@@ -535,3 +535,46 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .tools .solid { flex: 1; margin-left: 0; }
   .tools .fine { order: 3; width: 100%; }
 }
+
+/* Interactive checks sit on the page like a figure in a book. Blue is what the student moves. */
+.check { grid-column: 1 / -1; margin-top: 34px; padding-top: 22px; border-top: 1.5px solid var(--print); scroll-margin-top: 20px; }
+.check h2 { font: 800 25px/1.2 var(--title); margin-bottom: 12px; }
+.check .guess, .check .play { max-width: 760px; }
+.check .guess > p, .check .task { font-size: 18px; }
+.check .task { font-weight: 650; margin: 22px 0 10px; }
+.options { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.options button { min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--print); border-radius: 2px; font-weight: 600; text-align: left; }
+.options button:hover:not(:disabled) { background: #e8f0f4; }
+.options button:disabled { opacity: 1; border-color: #14181d59; font-weight: 500; }
+.options .hit { background: var(--print); color: #fff; }
+.options .hit::after { content: ' ✓'; }
+.options .miss { text-decoration: line-through; }
+.board { display: block; width: 100%; max-width: 640px; background: #fff; border: 1.5px solid var(--rule); touch-action: pan-y; user-select: none; }
+.board.grab { cursor: grab; touch-action: none; }
+.board.grab:active { cursor: grabbing; }
+.board text { font: 600 15px var(--type); fill: var(--print); }
+.board text.mine { fill: var(--you); }
+.board .fill { fill: #1b3fb826; stroke: var(--you); stroke-width: 2; }
+.board .plain { fill: #14181d0d; stroke: #14181d8c; stroke-width: 1.5; }
+.board .solid-line { fill: none; stroke: var(--print); stroke-width: 2.5; }
+.board .thick { stroke-width: 6; }
+.board .you-line { fill: none; stroke: var(--you); stroke-width: 4; stroke-linecap: round; }
+.board .you-dot { fill: var(--you); }
+.board .faint, .board .cut { fill: none; stroke: #14181d59; stroke-width: 1.5; }
+.board .dash { stroke: #14181d99; stroke-width: 1.5; stroke-dasharray: 5 5; }
+.board .weight { fill: #5d6a73; }
+.board .ring { fill: none; stroke: var(--print); stroke-width: 2.5; }
+.board .grid line { stroke: var(--rule); stroke-width: 1; }
+.board .grid .axis { stroke: #14181d99; stroke-width: 1.5; }
+.board .handle circle:first-child { fill: #1b3fb826; }
+.board .handle circle:last-child { fill: var(--you); stroke: #fff; stroke-width: 2; }
+.solid-3d > div { border: 1.5px solid var(--rule); background: linear-gradient(#fff, #e8f0f4); max-width: 640px; cursor: grab; overflow: hidden; }
+.solid-3d canvas { display: block; }
+.slide { display: grid; grid-template-columns: 210px minmax(0, 1fr) 84px; gap: 14px; align-items: center; min-height: 44px; max-width: 640px; font-size: 16px; }
+.slide input { width: 100%; accent-color: var(--you); height: 28px; }
+.slide output { font-weight: 650; font-variant-numeric: tabular-nums; }
+.check .solid { margin-top: 12px; }
+.check .note { margin-top: 14px; padding-left: 0; }
+.note.try { margin-top: 2px; }
+@media (max-width: 820px) { .slide { grid-template-columns: minmax(0, 1fr) 76px; gap: 0 12px; } .slide span { grid-column: 1 / -1; padding-top: 6px; } .check h2 { font-size: 22px; } }
+@media print { .check { display: none; } }
