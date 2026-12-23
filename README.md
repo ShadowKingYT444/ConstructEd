@@ -32,7 +32,7 @@ npm run dev
 | **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12 = 60` are all read. A right answer with nothing under it waits until one line shows where it comes from. |
 | **When a line is wrong** | It names the slip, or tries your own number in the problem: “with x = 5 the problem says 3 = 11”. It never says what the right line is, so this is free. |
 | **Help on one step** | A question is free, and so is what a school word means. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
-| **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. A step the answer skips goes on your card too, because the answer leans on it. A complete other method, such as Heron's formula, is paid back with a whole new problem. Or pass the pen to a person sitting next to you. |
+| **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. Reading a pasted answer, closing it and typing the line yourself still counts as borrowed. A step the answer skips goes on your card too, because the answer leans on it. A complete other method, such as Heron's formula, is paid back with a whole new problem. Or pass the pen to a person sitting next to you. |
 | **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |
 | **The loan card** | Every borrowed step, each attempt at it alone, and the date it comes back: 1, 3, 7 and 21 days after each success. It comes back in another setting where it can, so a kite string takes the place of the ladder. A miss puts it back on loan. |
 | **Your homework** | Type an equation, paste a worksheet, or open a study guide as PDF or text. An instruction such as “Factor each expression” counts for every question under it, and columns, powers and stacked fractions in a PDF are read. It lists the problems it can check, gives a reason for each one it cannot, and keeps the sheet, so the next question is one press away. |
@@ -45,7 +45,7 @@ Seventeen kinds of problem:
 - **Calculus:** derivatives of powers, tangent lines.
 - **Numbers:** fractions, a percent of a number, percent change, prices before and after a change.
 - **Physics:** time in the air.
-- **One rule with numbers in it:** areas, perimeters, volumes, speed, density, force and voltage, for any letter in the rule.
+- **One rule with numbers in it:** areas, perimeters, volumes, speed, acceleration from rest, density, force and voltage, for any letter in the rule.
 
 Equations and expressions can be your own, in any letter, with brackets or fractions. Other full methods count too, such as Heron's formula or completing the square.
 
