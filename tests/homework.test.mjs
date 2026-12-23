@@ -259,6 +259,17 @@ test('side notes a student writes are checked too', () => {
   assert.equal(judgeLine(sum, 'LCD = 12').status, 'work')
   assert.equal(judgeLine(sum, 'LCD = 10').status, 'no')
 })
+test('two conversions on one line are read, and a wrong one says what to do', () => {
+  const page = build(readGuide('Work out 3/4 + 2/5')[0].ref)
+  assert.equal(judgeLine(page, '3/4 = 15/20 and 2/5 = 8/20').status, 'work')
+  assert.match(judgeLine(page, '3/4 = 15/20 and 2/5 = 9/20').note, /multiply the top by 4 too/)
+  assert.match(judgeLine(page, '3/4 = 3/20').note, /multiply the top by 5 too/)
+})
+test('a chatbot answer in LaTeX is read line by line', () => {
+  const page = build(readGuide('Differentiate y = 3x^4 - 2x')[0].ref)
+  const { lines } = readAnswer(page, 'Using the power rule:\n\n\\[ \\frac{dy}{dx} = 3 \\cdot 4x^{3} - 2 \\]\n\\[ \\frac{dy}{dx} = 12x^3 - 2 \\]')
+  assert.deepEqual(lines.map((l) => l.mark.status), ['work', 'ok'])
+})
 test('hours and minutes are read together', () => {
   for (const [text, want] of [['A car travels 180 km in 2 h 15 min. Find its speed.', '80 km/h'], ['A car travels 180 km in 2h 15m. Find its speed.', '80 km/h'], ['A bus goes 90 km in 1 hr 30 min. What is its average speed?', '60 km/h']]) assert.equal(build(readGuide(text)[0].ref).answer, want)
 })

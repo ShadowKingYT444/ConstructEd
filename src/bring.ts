@@ -308,7 +308,7 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
     // The longest run of words that reads as maths wins, so sentences around an equation fall away.
     for (let i = 0; i < words.length; i++)
       for (let j = Math.min(words.length, i + 40); j > i; j--) {
-        const bit = words.slice(i, j).join(' ').replace(/[\s.,;:]+$/, '')
+        const bit = words.slice(i, j).join(' ').replace(/(?:[\s.,;:]|\s(?:or|and|so|which)(?=[\s.,;:]*$))+$/i, '')
         // "At x = 2" must not turn into "= 2".
         if (!signs.test(bit) || (i && /^[=<>≤≥]/.test(bit)) || (best && bit.length <= best.text.length)) continue
         if (judged(bit).status !== 'huh') best = { text: bit, from: i, to: j }

@@ -41,7 +41,7 @@ function unwrap(rows: string[]) {
 }
 
 /** A fraction on one line, with brackets only where they are needed. "2" before "1/2" is two and a half, not 21/2. */
-export const over = (top: string, bottom: string, before = '') => `${/\d$/.test(before) && /^\d/.test(top) ? ' ' : /[a-z)]$/i.test(before) ? '·' : ''}${/^[\d.]*[a-z]?$/i.test(top) ? top : `(${top})`}/${/^(?:[\d.]+|[a-z])$/i.test(bottom) ? bottom : `(${bottom})`}`
+export const over = (top: string, bottom: string, before = '') => /^d[a-z]?$/.test(top) && /^d[a-z]$/.test(bottom) ? `${top}/${bottom}` : `${/\d$/.test(before) && /^\d/.test(top) ? ' ' : /[a-z)]$/i.test(before) ? '·' : ''}${/^[\d.]*[a-z]?$/i.test(top) ? top : `(${top})`}/${/^(?:[\d.]+|[a-z])$/i.test(bottom) ? bottom : `(${bottom})`}`
 
 type Piece = { str: string; x: number; y: number; tall: number; end: number; gap: string }
 /** The printed lines of a PDF page. A raised digit is a power, a number over a number is a fraction, and a wide gap is the next column. */

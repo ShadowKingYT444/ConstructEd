@@ -78,6 +78,16 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
     const marks = [judgeLine(page, `${two[1]} = ${two[2]}`, done, seen), judgeLine(page, `${two[3]} = ${two[4]}`, done, seen)]
     return marks.find((m) => m.status === 'no' || m.status === 'huh') ?? marks[two[1].toLowerCase() === 'b' ? 0 : 1]
   }
+  // "3/4 = 15/20 and 2/5 = 8/20" is two lines in one, and it is as good as its weaker half.
+  const halves = page.common ? raw.split(/\s*(?:\band\b|;|,)\s*/i) : []
+  if (halves.length === 2 && halves.every((t) => /\d\s*\/\s*\d+\s*=/.test(t))) {
+    const marks = halves.map((t) => judgeLine(page, t, done, seen))
+    return marks.find((m) => m.status === 'no' || m.status === 'huh') ?? marks.find((m) => m.status === 'work') ?? marks[0]
+  }
+  // "3/4 = 3/20" is about one fraction, not about the sum.
+  const [top, low, up, down] = (page.common && raw.match(/^\s*(\d+)\s*\/\s*(\d+)\s*=\s*(\d+)\s*\/\s*(\d+)\s*$/)?.slice(1).map(Number)) || []
+  if (low && down && top * down !== up * low)
+    return { status: 'no', note: down % low === 0 && down !== low ? `${top}/${low} is not ${up}/${down}. The bottom was multiplied by ${down / low}, so multiply the top by ${down / low} too.` : `${top}/${low} and ${up}/${down} are not equal.` }
   const aside = beside(page, raw)
   if (aside) return aside
   let mark = judge(page, plainly(page, raw), done, seen)
