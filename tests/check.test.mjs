@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build, fresh, starters } from '../src/pages.ts'
-import { equationRef } from '../src/bring.ts'
+import { equationRef, readAnswer, readGuide } from '../src/bring.ts'
 import { answer, judgeLine, judgeStroke } from '../src/check.ts'
 
 const page = (family) => build(starters.find((s) => s.family === family))
@@ -259,3 +259,31 @@ test('an inequality sign has no place in an equation, and fractions below zero a
   assert.equal(judgeLine(eq('3x = -5'), 'x = -5/3').move, 'value')
 })
 table('words and arrows around the maths', page('linear'), [['2x = 18 → x = 9', 'ok:value'], ['2x = 18 => x = 9', 'ok:value'], ['x = 9 ✓', 'ok:value'], ['answer: x = 9', 'ok:value'], ['x is 9', 'ok:value'], ['3x - 12 = x + 6 (expand)', 'ok:open'], ['check: 3(9-4) = 9+6', 'work']])
+
+test('a minus or a decimal at the start of a line is not a bullet', () => {
+  const prompt = (t) => build(readGuide(t)[0].ref).prompt
+  assert.equal(prompt('-2x + 3 = 7'), 'Solve −2x + 3 = 7')
+  assert.equal(prompt('0.5x + 1.2 = 3.7'), 'Solve 0.5x + 1.2 = 3.7')
+  assert.equal(prompt('3. 2x + 3 = 7'), 'Solve 2x + 3 = 7')
+  assert.equal(prompt('b) 2x + 3 = 7'), 'Solve 2x + 3 = 7')
+  assert.equal(prompt('- 2x + 3 = 7'), 'Solve 2x + 3 = 7')
+  assert.deepEqual(readAnswer(page('percent'), '0.8 × P = 48\nP = 48 ÷ 0.8 = 60').lines.map((l) => l.mark.move), ['setup', 'solve'])
+  assert.equal(readAnswer(page('linear'), '-2x = -18').lines[0].mark.move, 'gather')
+  assert.deepEqual(readAnswer(page('slope'), 'm = \\frac{8-2}{3-1} = 3\nUse (1, 2): 2 = 3(1) + b, so b = -1.\nThe equation is y = 3x - 1.').lines.map((l) => l.mark.move), ['slope', 'place', 'line'])
+})
+
+test('homework keeps its words, its order and its unit', () => {
+  const got = (t) => { const f = readGuide(t)[0]; return f?.ref ? `${build(f.ref).prompt} ${build(f.ref).answer}` : f?.why }
+  assert.match(got('What is x if 3x + 1 = 10?'), /Solve 3x \+ 1 = 10 x = 3/)
+  assert.match(got('Solve by factoring: x^2 - x - 6 = 0'), /Solve x² − x − 6 = 0 x = −2 or x = 3/)
+  assert.match(got('Find x: 6x-4=20'), /Solve 6x − 4 = 20/)
+  assert.match(got('After a 10% increase, rent is $880. What was it before?'), /\$800/)
+  assert.match(got('A 10 ft ladder leans against a wall at an angle of 70° with the ground. How high does it reach?'), /10 ft ladder.* 9\.4 ft/)
+  assert.match(got('A right triangle has legs 6 in and 8 in. Find the hypotenuse.'), /6 in and 8 in.* 10 in/)
+  assert.match(got('Find the area of an isosceles triangle with equal sides 10 and base 12.'), /48 cm²/)
+  assert.match(got('A ladder 6 m long makes a 65 degree angle with the ground. How far is its foot from the wall?'), /6 m ladder/)
+  assert.match(got('After a 10% increase, rent is $880. What was it before?'), /^An item/)
+  const feet = build(fresh({ family: 'ladder', p: { length: 10, angle: 70, want: 'top', u: 'ft' } }, 5))
+  assert.match(feet.prompt, / ft ladder/)
+  assert.equal(judgeLine(build({ family: 'ladder', p: { length: 10, angle: 70, want: 'top', u: 'ft' } }), 'h = 9.4 ft').move, 'value')
+})

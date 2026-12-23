@@ -20,7 +20,7 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
 
 /** Symbols that are slow to reach on a phone keyboard. */
 export function Keys({ keys, press, erase }: { keys: string[]; press: (k: string) => void; erase: () => void }) {
-  const all = [...keys, '²', '√(', ')', '·', '/', '='].filter((k, i, a) => a.indexOf(k) === i)
+  const all = [...keys, '²', '√(', '(', ')', '·', '/', '='].filter((k, i, a) => a.indexOf(k) === i)
   return (
     <div className="keys" aria-label="Maths keys">
       {all.map((k) => (

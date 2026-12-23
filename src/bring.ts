@@ -20,6 +20,8 @@ export function plain(text: string) {
     .replace(/\\[()[\]]|\\[,;! ]|\\left|\\right|\*\*|`|\$(?!\d)|(?<=\d)\$(?!\d)/g, ' ')
 }
 
+/** "3.", "(b)" or a dash in front of a problem. The minus of −2x and the 0. of 0.5x are not bullets. */
+const bullet = /^\s*(?:\(?\d+[.)](?!\d)\s*|\(?[a-h][.)]\s*|•\s*|#+\s*|[-*]+\s+)/i
 export type Found = { text: string; ref?: Ref; why?: string }
 const n = '(-?\\d+(?:\\.\\d+)?)'
 const find = (text: string, ...patterns: string[]) => {
@@ -86,11 +88,22 @@ export function systemRef(text: string): { ref?: Ref; why?: string } | null {
   }
 }
 
+/** The unit the homework measures in, when it is not the one the page would use. */
+const unitOf = (text: string) => (/\d[- ]?(?:ft|feet|foot)\b/i.test(text) ? 'ft' : /\d ?inch(es)?\b|\d ?in\b(?! (?:the|a|an|front)\b)/i.test(text) ? 'in' : (text.match(/\d ?(mm|km|cm|m|yd)\b(?!\/)/i)?.[1].toLowerCase() ?? ''))
 function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
+  const found = storyRef(text)
+  const [u, own] = [unitOf(text), found?.ref?.family === 'ladder' ? 'm' : 'cm']
+  if (found?.ref && /^(ladder|triangle|right)$/.test(found.ref.family) && u && u !== own) found.ref.p.u = u
+  return found
+}
+function storyRef(text: string): { ref?: Ref; why?: string } | null {
   const launch = find(text, `${n} ?m/s[^.]*?${n} ?(?:°|deg)`)
   if (launch && /how far|how high|range|maximum height|distance/i.test(text) && !/how long|time/i.test(text)) return { why: 'I can check the time in the air so far, not the distance or the height.' }
   if (launch && /launch|throw|thrown|kick|fire|leaves|project|ball/i.test(text)) return { ref: { family: 'launch', p: { v: launch[0], angle: launch[1] } } }
-  const sale = text.match(/\$ ?(\d+(?:\.\d+)?)[^.]*?(\d+(?:\.\d+)?) ?%/)
+  const money = '\\$ ?(\\d+(?:\\.\\d+)?)'
+  const rate = '(\\d+(?:\\.\\d+)?) ?(?:%|percent)'
+  const late = text.match(new RegExp(`${rate}[^$.]*?${money}`, 'i'))
+  const sale = text.match(new RegExp(`${money}[^.]*?${rate}`, 'i')) ?? (late && [late[0], late[2], late[1]])
   if (sale && /before|original|was the price/i.test(text)) {
     const up = /increas|rise|rose|went up|raised|tax|tip/i.test(text)
     const item = text.match(/\b(?:a|an|the) (\w+) (?:costs?|is|sells|now)/i)?.[1] ?? 'item'
@@ -108,8 +121,8 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
     return leg < long ? { ref: { family: 'right', p: { a: leg, c: long } } } : { why: 'The hypotenuse has to be the longest side.' }
   }
   if (/triangle/i.test(text)) {
-    const two = find(text, `two[^.]*?${n}[^.]*?(?:base|third)[^.\\d]*?${n}`, `base[^.\\d]*?${n}[^.]*?(?:two|equal)[^.\\d]*?(?:sides|legs)[^.\\d]*?${n}`)
-    const s = two ? (/two[^.]*?\d[^.]*?(base|third)/i.test(text) ? [two[0], two[0], two[1]] : [two[1], two[1], two[0]]) : find(text, `${n}\\D{1,14}${n}\\D{1,24}${n}`)
+    const two = find(text, `(?:two|equal)[^.]*?${n}[^.]*?(?:base|third)[^.\\d]*?${n}`, `base[^.\\d]*?${n}[^.]*?(?:two|equal)[^.\\d]*?(?:sides|legs)[^.\\d]*?${n}`)
+    const s = two ? (/(two|equal)[^.]*?\d[^.]*?(base|third)/i.test(text) ? [two[0], two[0], two[1]] : [two[1], two[1], two[0]]) : find(text, `${n}\\D{1,14}${n}\\D{1,24}${n}`)
     if (!s) return { why: 'I need all three sides of this triangle.' }
     const [a, b, c] = s
     const [side, base] = a === b ? [a, c] : a === c ? [a, b] : [b, a]
@@ -129,6 +142,20 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   return null
 }
 
+/** "What is x if 3x + 1 = 10?": the longest run of words that is an equation. */
+function equationIn(text: string) {
+  const words = text.split(/\s+/)
+  let best: { ref?: Ref; size: number } | null = null
+  for (let i = 0; i < words.length; i++)
+    for (let j = words.length; j > i; j--) {
+      const bit = words.slice(i, j).join(' ').replace(/^[(:,]+|[,.;:?]+$/g, '')
+      if (!/[=<>≤≥]/.test(bit) || (best && bit.length <= best.size)) continue
+      const { ref } = equationRef(bit)
+      if (ref) best = { ref, size: bit.length }
+    }
+  return best?.ref ? { ref: best.ref } : null
+}
+
 /** Every line of a study guide, with the page it became or the reason it did not. */
 export function readGuide(text: string): Found[] {
   const out: Found[] = []
@@ -137,7 +164,7 @@ export function readGuide(text: string): Found[] {
   const pair = (t = '') => /=/.test(t) && /x/i.test(t) && /y/i.test(t) && !/tangent|curve|f\(/i.test(t) && !/\band\b|;/.test(t)
   for (let i = 0; i + 1 < rows.length; i++) if (pair(rows[i]) && pair(rows[i + 1])) rows.splice(i, 2, `${rows[i].trim()} and ${rows[i + 1].replace(/^\s*(?:\(?\d+[.)]|[-•*])\s+/, '').trim()}`)
   for (const chunk of rows) {
-    const line = chunk.replace(/^\s*(?:\(?\d+[.)]|[-•*]|[a-h][.)])\s*/i, '').replace(/\s+/g, ' ').trim()
+    const line = chunk.replace(bullet, '').replace(/\s+/g, ' ').trim()
     if (line.length < 5 || !/\d/.test(line)) continue
     const story = lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
     if (story) {
@@ -149,7 +176,8 @@ export function readGuide(text: string): Found[] {
       if (/[?]|find|solve|calculate/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
       continue
     }
-    out.push({ text: line, ...equationRef(eq) })
+    const whole = equationRef(eq)
+    out.push({ text: line, ...(whole.ref || !/is not on this page|cannot read/.test(whole.why ?? '') ? whole : (equationIn(eq) ?? whole)) })
   }
   const seen = new Set<string>()
   return out.filter((f) => !seen.has(f.text) && seen.add(f.text)).slice(0, 40)
@@ -163,7 +191,7 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
   for (const row of plain(text).split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)/i)) {
     const signs = page.ref.family === 'inequality' ? /[=<>≤≥]/ : /=/
     if (!signs.test(row)) continue
-    const words = row.replace(/^\s*(?:\d+[.)]|[-•*#]+)\s*/, '').trim().split(/\s+/)
+    const words = row.replace(bullet, '').trim().split(/\s+/)
     let best: Pasted | null = null
     // The longest run of words that reads as maths wins, so sentences around an equation fall away.
     for (let i = 0; i < words.length; i++)

@@ -135,7 +135,7 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
         const v = wants(claim, 'y', { x, m, b: env.b })?.[0]
         if (v !== undefined && !same(v, y, 1e-6)) return `At x = ${show(x)} this line is at ${show(v)}, and the point is at ${show(y)}.`
       }
-      return
+      return 'It passes through both points, but it is not a straight line.'
     }
     if (mentions(claim, 'b')) {
       const v = one('b', { m })

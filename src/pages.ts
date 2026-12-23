@@ -472,6 +472,17 @@ const coef = (a: number, name: string, frac = false) => {
   return (a < 0 ? '-' : '') + size
 }
 const sum = (a: number, b: number, name = 'x', frac = false) => (a === 0 ? fixed(b, frac) : `${coef(a, name, frac)}${b ? (b < 0 ? ` - ${fixed(-b, frac)}` : ` + ${fixed(b, frac)}`) : ''}`)
+/** Homework typed in a hurry, set the way a book would print it. */
+const neatly = (eq: string) =>
+  eq
+    .replace(/<=|=</g, '≤')
+    .replace(/>=|=>/g, '≥')
+    .replace(/\^2/g, '²')
+    .replace(/\*/g, '·')
+    .replace(/\s*([=<>≤≥])\s*/g, ' $1 ')
+    .replace(/(?<=[\w)²])\s*([-+−–])\s*(?=[\w(√])/g, ' $1 ')
+    .replace(/-/g, '−')
+    .trim()
 export const xNames: Names = [letter('x')]
 
 /** The same page about another letter, so homework about n stays about n. */
@@ -571,7 +582,7 @@ function linear(p: Ref['p']): Page {
     ref: { family: 'linear', p },
     title: 'Solve for x',
     subject: 'Algebra',
-    prompt: `Solve ${eq.replace(/-/g, '−').replace(/\*/g, '·')}`,
+    prompt: `Solve ${neatly(eq)}`,
     names: xNames,
     units: [],
     cases: [[{ x }]],
@@ -671,7 +682,7 @@ function quadratic(p: Ref['p']): Page {
     ref: { family: 'quadratic', p },
     title: 'Solve a quadratic',
     subject: 'Algebra',
-    prompt: `Solve ${eq.replace(/\^2/g, '²').replace(/-/g, '−').replace(/\*/g, '·')}`,
+    prompt: `Solve ${neatly(eq)}`,
     names: [[/^x_?[12](?= ?=)/i, 'x'], ...xNames],
     units: [],
     cases: roots.map((x) => [{ x }]),
@@ -706,7 +717,7 @@ function percent(p: Ref['p']): Page {
     ref: { family: 'percent', p },
     title: up ? 'Before the rise' : 'Before the sale',
     subject: 'Word problem',
-    prompt: up ? `A ${p.item} costs $${show(after)} after its price went up by ${rate}%. What did it cost before? Call that price p.` : `A ${p.item} costs $${show(after)} after ${rate}% off. What was the price before the sale? Call it p.`,
+    prompt: up ? `${/^[aeiou]/i.test(String(p.item)) ? 'An' : 'A'} ${p.item} costs $${show(after)} after its price went up by ${rate}%. What did it cost before? Call that price p.` : `${/^[aeiou]/i.test(String(p.item)) ? 'An' : 'A'} ${p.item} costs $${show(after)} after ${rate}% off. What was the price before the sale? Call it p.`,
     names: [letter('p', 'price|original'), [/^x(?![a-z])/i, 'p']],
     units: [],
     cases: [[{ p: was }]],
@@ -979,7 +990,7 @@ function inequality(p: Ref['p']): Page {
     ref: { family: 'inequality', p },
     title: 'Solve an inequality',
     subject: 'Algebra',
-    prompt: `Solve ${eq.replace(/-/g, '−').replace(/<=|=</g, '≤').replace(/>=|=>/g, '≥').replace(/\*/g, '·')}. Which numbers can x be?`,
+    prompt: `Solve ${neatly(eq)}. Which numbers can x be?`,
     names: xNames,
     units: [],
     cases: [[{ x: edge }]],
@@ -1044,7 +1055,7 @@ function slope(p: Ref['p']): Page {
         ink: `${fixed(y1)} = ${frac ? `(${mm})` : mm}*${times} + b`,
         why: 'A point is on a line when its two numbers make the equation true.',
         needs: ['slope'],
-        match: (l) => relates(l, 'b') && !has(l, 'x', 'y') && uses(l, ...[x1, y1, x2, y2, m * x1, m * x2].map(Math.abs)) && !reaches(l, 'b'),
+        match: (l) => l.parts.some((q) => mentions(q, 'b') && !(q.length === 2 && q.some((n) => isName(n, 'b')) && q.some(isPlain))) && !has(l, 'x', 'y') && uses(l, ...[x1, y1, x2, y2, m * x1, m * x2].map(Math.abs)),
       },
       {
         id: 'line',
@@ -1065,7 +1076,8 @@ function slope(p: Ref['p']): Page {
     prompt: `${all ? 'Write the equation' : 'What is the slope'} of the line through ${point(x1, y1)} and ${point(x2, y2)}${all ? ', as y = mx + b.' : '? Call it m.'}`,
     names: [letter('m', 'slope|gradient'), letter('b', 'intercept|c'), letter('x'), letter('y')],
     units: [],
-    cases: [[{ m, b, x: x1, y: y1 }, { m, b, x: x2, y: y2 }]],
+    // The third point is there because a curve can pass through the first two.
+    cases: [[x1, x2, x1 + 0.37 * (x2 - x1), x2 + 2.6].map((x) => ({ m, b, x, y: m * x + b }))],
     loose: 0,
     keys: all ? ['m', 'b', 'x', 'y', '(', ')'] : ['m', '(', ')'],
     figure: { kind: 'points', p: [x1, y1], q: [x2, y2] },
@@ -1085,7 +1097,22 @@ function slope(p: Ref['p']): Page {
 }
 
 const makers = { inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right }
-export const build = (ref: Ref): Page => makers[ref.family](ref.p)
+export const build = (ref: Ref): Page => (ref.p.u ? measured(makers[ref.family](ref.p), String(ref.p.u)) : makers[ref.family](ref.p))
+
+/** The same page in the unit of the homework, so a 10 ft ladder stays 10 ft long. */
+function measured(page: Page, u: string): Page {
+  const say = (t: string) => t.replace(/\b(?:cm|m)(?=²|\b)(?!\/s)/g, u)
+  return {
+    ...page,
+    say,
+    prompt: say(page.prompt),
+    answer: say(page.answer),
+    units: [`${u}²`, u, ...(u === 'ft' ? ['feet', 'foot'] : u === 'in' ? ['inches', 'inch'] : [])],
+    moves: page.moves.map((m) => ({ ...m, ask: say(m.ask), nudge: say(m.nudge), idea: say(m.idea), why: say(m.why) })),
+    terms: page.terms.map(([t, text]) => [t, say(text)]),
+    facts: page.facts.map(([t, text]) => [t, say(text)]),
+  }
+}
 
 /** A new problem of the same kind. The seed is stored with the attempt, so it can be rebuilt. */
 export function fresh(ref: Ref, seed: number): Ref {
@@ -1182,6 +1209,7 @@ export function fresh(ref: Ref, seed: number): Ref {
     }
   }
   const next = make()
+  if (p.u) next.p.u = p.u
   return JSON.stringify(next.p) === JSON.stringify(p) || (family === 'triangle' && next.p.s === p.s && next.p.b === p.b) ? fresh(ref, seed + 1) : next
 }
 

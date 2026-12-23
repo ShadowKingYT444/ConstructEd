@@ -161,7 +161,7 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
           <path d={`M${w[0] - 13} ${w[1]}v-13h13`} className="fig-thin" />
           {arc(40, f.angle)}
           {text(foot, `${f.angle}°`, 60, -18)}
-          {text([Math.cos(r) / 2, Math.sin(r) / 2], `${f.length} m`, -16, -14, 'end')}
+          {text([Math.cos(r) / 2, Math.sin(r) / 2], `${f.length} ${page.ref.p.u ?? 'm'}`, -16, -14, 'end')}
           {f.want === 'top' ? text([top[0], top[1] / 2], 'h', 20) : text([top[0] / 2, 0], 'h', 0, 22)}
           <circle cx={p[0]} cy={p[1]} r="4" className="fig-dot" />
         </>

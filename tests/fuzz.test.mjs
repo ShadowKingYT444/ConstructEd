@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build, fresh, starters } from '../src/pages.ts'
 import { judgeLine } from '../src/check.ts'
+import { value } from '../src/math.ts'
 const want = (p, line, ok) => {
   const m = judgeLine(p, line)
   assert.ok(
@@ -109,4 +110,26 @@ test('pairs of equations and right triangles: 200 problems, no wrong verdict', (
     want(side, `x = ${v * v}`, 0)
     want(side, `x = ${a + (b ?? c)}`, 0)
   }
+})
+
+test('a line from another problem, or with one number changed, never pays a step back', () => {
+  let tried = 0
+  for (const s of starters)
+    for (let k = 1; k < 120; k++) {
+      const [p, q] = [build(fresh(s, k)), build(fresh(s, k + 1))]
+      const done = []
+      p.moves.forEach((own, i) => {
+        const near = own.ink.replace(/\d+(\.\d+)?(?!.*\d)/, (d) => String(Number(d) + 1))
+        for (const line of [q.moves[i]?.ink, near]) {
+          if (!line || line === 'draw' || line === own.ink) continue
+          tried++
+          const m = judgeLine(p, line, done)
+          // A line that happens to be true here as well is not a wrong line.
+          if (m.status === 'ok') assert.equal(judgeLine(p, own.ink, done).status, 'ok')
+          if (m.status === 'ok') assert.ok(m.line.parts.every((x) => p.cases.some((c) => c.every((e) => x.slice(1).every((n, j) => Math.abs(value(n, e) - value(x[j], e)) <= 0.012 * Math.max(1, Math.abs(value(n, e))))))) || p.ref.family === 'inequality', `${p.prompt} | ${line}`)
+        }
+        done.push(own.id)
+      })
+    }
+  assert.ok(tried > 5000, `${tried} lines`)
 })
