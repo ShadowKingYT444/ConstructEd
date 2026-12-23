@@ -10,7 +10,7 @@ import { Ink } from './Ink.tsx'
 import { Keys } from './Bits.tsx'
 
 /** One borrowed step, on new numbers, with every kind of help switched off. */
-export function Alone({ loan, save, leave }: { loan: Loan; save: (l: Loan) => void; leave: () => void }) {
+export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Loan) => void; leave: () => void; example?: boolean }) {
   const [start] = useState(loan)
   const [round, setRound] = useState(0)
   const [seed] = useState(() => Date.now() % 100_000)
@@ -118,7 +118,7 @@ export function Alone({ loan, save, leave }: { loan: Loan; save: (l: Loan) => vo
                   <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
                   <p className="say"><b>{move.name}.</b> You made that decision with nobody in the room.</p>
                   {after.length > 0 && <p className="rest">Your step carries the rest: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
-                  <p className="next-check">One success is not proof. This step comes back {dueText(loan.due, result.t)}, with different numbers.</p>
+                  <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : ' step comes'} back {dueText(loan.due, result.t)}, with different numbers.</p>
                   <button className="solid big" onClick={leave}>Tape it into my page</button>
                 </>
               ) : (

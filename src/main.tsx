@@ -82,6 +82,7 @@ function App() {
             else setBook(put)
           }}
           leave={() => leave(loan.sheet)}
+          example={!!demo}
         />
       ) : demo ? (
         <main>

@@ -37,7 +37,7 @@ npm run dev
 | **Your homework** | Type an equation, paste problems, or open a study guide as PDF or text. It lists the problems it can check and gives a reason for each one it cannot. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
-Seven kinds of problem: triangle area, projectile time, tangent lines, ladder trigonometry, linear equations, quadratics, and percentage stories. Linear and quadratic pages take any equation in x with a real answer.
+Nine kinds of problem: triangle area, the missing side of a right triangle, projectile time, tangent lines, ladder trigonometry, linear equations, quadratics, pairs of equations, and percentage stories. Linear and quadratic pages take any equation with a real answer, in any letter, with brackets or fractions. Other full methods count too, such as Heron's formula or completing the square.
 
 ## How it decides
 
@@ -53,7 +53,7 @@ This builds the app, runs the maths tests, then plays the full loop in Chrome at
 
 ## Limits
 
-- It checks the seven kinds of problem above. Triangles need two equal sides.
+- It checks the nine kinds of problem above. Triangle area needs two equal sides, and pairs of equations need whole numbers.
 - It sees what happens on the page. Help taken elsewhere is only recorded if you paste it or pass the pen.
 - It has not been tested with students yet, so it makes no claim about learning gains. The [ConstructEd write-up](docs/constructed.md) has the evidence behind the idea and the plan to test it.
 - Pages are saved in this browser only.

@@ -269,7 +269,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
         {!taken.length && example && <button className="solid big" onClick={example}>See it on an example</button>}
         {!lifted && taken.length > 0 && (
           <p className="tally">
-            {!onPage.length ? (next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
+            {!onPage.length ? (readOnly && alone ? 'Nothing on this page is borrowed any more.' : next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
             : way ? `Finished, and every line is yours. ${way}`
             : taken.length + head.length < page.moves.length ? 'Finished, and the answer is yours. The page cannot show how you got it, so add a line if someone will read this.'
             : head.length ? `Finished, and every line is yours. You did ${head.length} ${head.length === 1 ? 'step' : 'steps'} in your head.`

@@ -25,7 +25,7 @@ A = 1/2 * 13 * 12 = 78
 | **6. 1:36** | Press **Loan card**. | "Every borrowed step is on this card. One success is not proof, so each step comes back tomorrow, then after three days, then a week, with new numbers." |
 | **7. 1:48** | Go back to a page. Drag slowly over the red and blue lines. | "In one school study, students who practised with plain ChatGPT-style help scored 17 percent lower once it was gone. Help is fine. You just have to pay it back. This is Borrowed Ink." |
 
-**30 second version:** scenes 2, 3 and 4 only, without the slanted line.
+**30 second version:** on the blank page press **See it on an example**, **Lift the borrowed ink**, then **Do step 1 alone**. Type the line, press **Tape it into my page**. That is the whole idea in four taps and one line of maths.
 
 **If a judge asks**
 
