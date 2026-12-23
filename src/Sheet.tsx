@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { readLine } from './math.ts'
 import { build } from './pages.ts'
 import type { Pt } from './pages.ts'
-import { answer, judgeLine, judgeStroke } from './check.ts'
+import { answer, bareAnswer, judgeLine, judgeStroke } from './check.ts'
 import type { Mark as Verdict, Reply } from './check.ts'
 import { readAnswer } from './bring.ts'
-import { borrow, date, doneMoves, inHead, lineOf, loansOn, nextMove, paid, shaky, steps, uid } from './book.ts'
+import { borrow, date, doneMoves, inHead, lineOf, loansOn, nextMove, paid, shaky, steps, uid, support } from './book.ts'
 import type { Book, Entry, From, Loan, Sheet } from './book.ts'
 import { Figure, plot, tutorStroke } from './Figure.tsx'
 import type { Mark } from './Figure.tsx'
@@ -50,18 +50,19 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   // Only ink that is on the page can be lifted. An idea waiting to be used is not there yet.
   const onPage = owed.filter((l) => done.includes(l.move))
   const lifted = sheet.lifted && onPage.length > 0
-  const { owed: owedMoves, falls } = shaky(book, sheet)
   const taken = steps(book, sheet)
   const head = inHead(sheet).filter((id) => !taken.some((x) => x.id === id))
-  const way = useMemo(() => {
+  const [way, wayBy] = useMemo(() => {
     for (const e of sheet.entries.filter((x) => x.kind === 'line'))
       try {
         const said = page.way?.(readLine(page.read?.(e.text) ?? e.text, page.names, page.units))
-        if (said) return said
+        if (said) return [said, e.by] as const
       } catch {
         /* a sketch or an old line that no longer reads */
       }
+    return [undefined, undefined] as const
   }, [sheet.entries, page])
+  const { owed: owedMoves, falls } = shaky(book, sheet, wayBy === 'you')
   const loanFor = (move?: string) => loans.find((l) => l.move === move)
   const nudged = next && sheet.nudges.some((n) => n.move === next.id)
   const idea = next && loanFor(next.id)
@@ -101,12 +102,22 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
     if (innerWidth <= 820) scrollTo({ top: box.getBoundingClientRect().top + scrollY - 190, behavior: 'smooth' })
     return () => { box.style.paddingBottom = '' }
   }, [lifted, sheet.id])
+  /** On a page with a figure, a line that uses only what the problem gives does not lean on a borrowed step. */
+  const standsAlone = (text: string) => {
+    if (!page.figure) return false
+    const made = page.moves.filter((m) => (owedMoves.has(m.id) || falls.has(m.id)) && m.ink !== 'draw').map((m) => m.ink).join(' ; ')
+    const read = (t: string, what: RegExp) => new Set(t.replace(/sqrt|sin|cos|tan|pi/gi, ' ').match(what) ?? [])
+    const [letters, numbers] = [read(made, /[a-z]+(?:_[a-z])?/gi), read(made, /\d+(?:\.\d+)?/g)]
+    const known = read(`${page.prompt} 1 2`, /\d+(?:\.\d+)?/g)
+    if ([...read(text, /[a-z]+(?:_[a-z])?/gi)].some((l) => letters.has(l) || l.length > 2)) return false
+    return wayBy === 'you' || ![...read(text, /\d+(?:\.\d+)?/g)].some((n) => numbers.has(n) && !known.has(n))
+  }
   // Working that was written after a borrowed line leans on it too.
   const leaning = new Set<string>()
   let weak = false
   for (const e of sheet.entries) {
     if (e.move && (owedMoves.has(e.move) || falls.has(e.move))) weak = true
-    else if (!e.move && e.kind === 'line' && weak) leaning.add(e.id)
+    else if (!e.move && e.kind === 'line' && weak && !standsAlone(e.text)) leaning.add(e.id)
   }
   const count = useRef(sheet.entries.length)
   useEffect(() => {
@@ -118,15 +129,16 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const update = (change: (s: Sheet) => Sheet, after: (b: Book) => Book = (b) => b) =>
     edit((b) => after({ ...b, sheets: b.sheets.map((s) => (s.id === sheet.id ? change(s) : s)) }))
   const add = (entries: Entry[], level: (b: Book) => Book = (b) => b) => {
-    update((s) => ({ ...s, entries: [...s.entries, ...entries], lifted: false }), level)
+    update((s) => ({ ...s, entries: support([...s.entries, ...entries]), lifted: false }), level)
     setReply(null)
     setMiss(null)
   }
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
 
+  const full = (lines: Verdict[]) => lines.some((l) => l.line && page.way?.(l.line))
   /** An answer that jumps ahead leans on steps it does not show. Those go on the page, and on the card, as well. */
   const unshown = (lines: Verdict[], by: From, wrong = false): Entry[] => {
-    if (lines.some((l) => l.line && page.way?.(l.line))) return []
+    if (full(lines)) return []
     const have = new Set([...doneMoves(sheet), ...lines.flatMap((l) => l.move ?? [])])
     const missing = new Set<string>()
     const dig = (id: string) => page.moves.find((m) => m.id === id)!.needs.forEach((n) => { if (!have.has(n)) missing.add(n); dig(n) })
@@ -145,8 +157,16 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
       setMiss(mark.status === 'no' ? plot(page, text) : null)
       return setNote({ bad: true, text: mark.note })
     }
+    // The right answer alone proves nothing, so it waits for one line that it can come from.
+    const last = page.moves[page.moves.length - 1]
+    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !sheet.entries.length && bareAnswer(mark.line)) {
+      const ask = 'That is right. Now show one line it comes from, and the page is finished.'
+      add([entry({ text, by, status: 'work', waits: last.id, note: '' })])
+      setDraft('')
+      return setNote({ text: ask })
+    }
     const extra = by !== 'you' && mark.move ? unshown([mark], by) : []
-    add([...extra, entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by), b) : b))
+    add([...extra, entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by, undefined, full([mark])), b) : b))
     setPasted(false)
     setDraft('')
     setNote(mark.note ? { text: mark.note } : leans(extra.length))
@@ -194,9 +214,10 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
 
   const meter = (
     <ol className="blocks">
-      {page.moves.map((m) => {
+      {/* Another full method has no use for the usual steps, so only the steps it took are shown. */}
+      {page.moves.filter((m) => !(way && !next) || taken.some((x) => x.id === m.id)).map((m) => {
         const s = taken.find((x) => x.id === m.id)
-        const state = !s ? (head.includes(m.id) || (way && !next) ? 'head' : 'blank') : lifted && owedMoves.has(m.id) ? 'hole' : lifted && falls.has(m.id) ? 'drop' : s.state === 'ink' ? 'red' : s.state
+        const state = !s ? (head.includes(m.id) ? 'head' : 'blank') : lifted && owedMoves.has(m.id) ? 'hole' : lifted && falls.has(m.id) ? 'drop' : s.state === 'ink' ? 'red' : s.state
         return <li key={m.id} className={state} title={s ? `${m.name}: ${state === 'you' || state === 'paid' ? 'yours' : 'borrowed'}` : state === 'head' ? 'Done in your head' : 'Not done yet'} />
       })}
     </ol>
@@ -364,7 +385,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
               rows.splice(at < 0 ? rows.length : at, 0, e)
             }
             add([...strokes, ...rows], (b) =>
-              [...(drew ? ['draw'] : []), ...extra.flatMap((e) => e.move ?? []), ...good.flatMap((l) => l.mark.move ?? [])].reduce((x, m) => borrow(x, sheet, m, 'ink', 'paste'), b),
+              [...(drew ? ['draw'] : []), ...extra.flatMap((e) => e.move ?? []), ...good.flatMap((l) => l.mark.move ?? [])].reduce((x, m) => borrow(x, sheet, m, 'ink', 'paste', undefined, full(good.map((l) => l.mark))), b),
             )
             setNote(leans(extra.length, wrong))
           }}

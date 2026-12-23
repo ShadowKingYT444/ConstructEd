@@ -178,3 +178,8 @@ for (const [text, answers] of Object.entries(finals))
     const page = build(readGuide(text)[0].ref)
     for (const line of answers) assert.equal(judgeLine(page, line).move, page.moves.at(-1).id, line)
   })
+
+lines('Find the equation of the line through (1, 2) and (3, 8)', { 'm = 3, b = -1': /^ok:place/, 'b = -1, m = 3': /^ok:place/, 'm = 3, b = 2': /^no/ })
+lines('In a right triangle the hypotenuse is 13 cm and one leg is 5 cm. Find the other leg.', { '5, 12, 13': /^ok:solve/, '5-12-13': /^ok:solve/, '5, 11, 13': /^no/ })
+lines('Find the derivative of y = 2x^3 - 5x^2 + 4x - 7 at x = 2', { 8: /^ok:value/, 9: /^no/ })
+lines('A car travels 180 km in 3 hours. Find its average speed.', { '180/3 = 60': /^ok:value/, '180/3': /^ok:put/, '180/3 = 90': /^no/ })

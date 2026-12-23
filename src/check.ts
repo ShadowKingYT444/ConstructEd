@@ -29,6 +29,12 @@ function plainly(page: Page, raw: string) {
     // 0.91666 is 11/12 with the end cut off instead of rounded.
     text = text.replace(/\d*\.\d{3,}/g, (d) => { const long = 10 ** d.split('.')[1].length; return Math.trunc((a / b) * long + 1e-9) / long === Number(d) ? String(a / b) : d })
   }
+  // "5, 12, 13" names all three sides of a right triangle.
+  const three = family === 'right' ? text.match(/^\s*\(?\s*(\d+(?:\.\d+)?)\s*[,:–\s-]\s*(\d+(?:\.\d+)?)\s*[,:–\s-]\s*(\d+(?:\.\d+)?)\s*\)?\s*$/)?.slice(1).map(Number) : undefined
+  if (three) {
+    const left = [Number(p.a), Number(p.b ?? p.c)].reduce((all, n) => { const at = all.indexOf(n); return at < 0 ? all : all.filter((_, i) => i !== at) }, three)
+    if (left.length === 1) text = `x = ${left[0]}`
+  }
   if (/^(derive|tangent)$/.test(family)) text = text.replace(/^\s*d\s*\/\s*dx\s*=/i, "y' =").replace(/\b([yf]) prime\b/gi, "$1'")
   if (family === 'formula') {
     text = text.replace(/^\s*the\s+/i, '').replace(/^\s*[≈~]\s*(?=[\d$.])/, '')
@@ -37,13 +43,22 @@ function plainly(page: Page, raw: string) {
   return own ? text.replace(/(\d+(?:\.\d+)?) ?(mm|cm|km|m)(?![a-z²³^\d])/g, (all, n, u) => (u === own ? all : `${Number(((Number(n) * lengths[u]) / lengths[own]).toFixed(6))} ${own}`)) : text
 }
 
+/** Only a value, with no sum that leads to it: "x = 4", "60" or "x = 2 or x = 3". */
+export const bareAnswer = (line?: Line) => !!line && line.parts.every((q) => q.length < 3 && q.every((n) => n.k === 'var' || isPlain(n)))
+
 export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
   if (raw.length > 400) return { status: 'huh', note: 'That is too long for one line. Write one step on each line.' }
+  // "m = 3, b = −1" is two lines in one.
+  const two = page.ref.family === 'slope' ? raw.match(/^\s*([mb])\s*=\s*([-−\d./]+)\s*(?:,|;|\band\b|\s)\s*(?!\1)([mb])\s*=\s*([-−\d./]+)\s*$/i) : null
+  if (two) {
+    const marks = [judgeLine(page, `${two[1]} = ${two[2]}`, done, seen), judgeLine(page, `${two[3]} = ${two[4]}`, done, seen)]
+    return marks.find((m) => m.status === 'no' || m.status === 'huh') ?? marks[two[1].toLowerCase() === 'b' ? 0 : 1]
+  }
   let mark = judge(page, plainly(page, raw), done, seen)
   // "4.5 m" on its own answers the question when that is what the page asks for.
-  if (mark.status === 'huh' && /^\s*[≈~]?\s*\d+(?:\.\d+)?\s*[a-z²³/]*\s*$/i.test(raw)) {
+  if ((mark.status === 'huh' || (mark.status === 'no' && page.ref.family === 'derive')) && /^\s*[=≈~]?\s*\d+(?:\.\d+)?\s*[a-z²³/]*\s*$/i.test(raw)) {
     const letter = page.moves[page.moves.length - 1].ink.match(/^([a-z]\w*) ?=/i)?.[1]
-    const again = letter ? judge(page, plainly(page, `${letter} = ${raw.replace(/[≈~]/, '')}`), done, seen) : mark
+    const again = letter ? judge(page, plainly(page, `${letter} = ${raw.replace(/[=≈~]/, '')}`), done, seen) : mark
     if (again.status === 'ok') mark = again
   }
   if (mark.status === 'no' && page.turned) mark = { ...mark, note: page.turned(raw, mark.note) }

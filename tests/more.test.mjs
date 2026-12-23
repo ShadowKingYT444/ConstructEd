@@ -49,7 +49,7 @@ const table = [
   [fraction(3, 4, '/', 2, 5), { '3/4 * 5/2': 'flip', '15/8': 'work', '6/20': /turn it over/, '4/3 * 2/5': /Only the second/ }],
   [formula({ k: 'circle', dia: 10 }), { 'r = 5': 'half', '10/2 = 5': 'half', 'r = 10': /all the way across/, 'r = 999': /from the middle to the edge/, 'A = π * 5^2': 'put', '25π': 'value', 'A = 25π cm²': 'value', 'A = 7854 mm²': 'value', 'A = 78.5': 'value', 'A = 314.16': /diameter/, 'A = 31.4': /distance around/, 'A = 78.54 cm': 'huh', 'A = 78.54 cm^2': 'value' }],
   [formula({ k: 'speed', d: 150, t: 2.5 }), { 'v = 150/2.5': 'put', '150 / 2.5': 'put', '60 km/h': 'value', '150=2.5v': 'put', 'v = 16.67 m/s': 'value', 'v = 60 m/s': /60 m\/s is 216 km\/h/, 'v = 60 km': 'huh', 'v = 375': /slower/, 'v = 2.5/150': /Turn the division/, 'v = d/t': 'work' }],
-  [formula({ k: 'off', W: 40, p: 25 }), { '40 - 10 = 30': 'put', '75% of 40': 'put', '$30': 'value', '0.25 * 40 = 10': 'work', '40 - 25 = 15': /takes off dollars/, 'N = 10': /amount taken off/ }],
+  [formula({ k: 'off', W: 40, p: 25 }), { '40 - 10 = 30': 'value', '40 - 10': 'put', '75% of 40': 'put', '$30': 'value', '0.25 * 40 = 10': 'work', '40 - 25 = 15': /takes off dollars/, 'N = 10': /amount taken off/ }],
   [formula({ k: 'part', P: 12, W: 80 }), { '15%': 'value', 'p = 15%': 'value', '10% = 8': 'work', 'p = 12/80 * 100': 'alone' }],
   [formula({ k: 'speed', d: 150, v: 60 }), { 't = 150 min': 'value', 't = 2 h 30 min': 'value', 't = 2.5 min': /0\.0417 h/ }],
   [formula({ k: 'force', F: 20, m: 4 }), { '20=4a': 'put', 'a = 5 m/s^2': 'value' }],

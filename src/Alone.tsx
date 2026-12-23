@@ -33,7 +33,8 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
   const at = page.moves.findIndex((m) => m.id === loan.move)
   const move = page.moves[at]
   const drawing = move.ink === 'draw'
-  const before = page.moves.slice(0, at)
+  // A method that was borrowed whole is paid back with a whole problem, by any method.
+  const before = loan.whole ? [] : page.moves.slice(0, at)
   const after = page.moves.slice(at + 1).filter((m) => m.ink !== 'draw')
 
   const hand = (ok: boolean, why: string, text: string, pts?: Pt[]) => {
@@ -70,7 +71,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
 
   const marks: Mark[] = []
   const f = page.figure
-  if (f && !drawing && page.moves[0].ink === 'draw' && f.kind === 'triangle') marks.push({ id: 'given', by: 'lent', pts: [f.a, f.foot], snap: [f.a, f.foot] })
+  if (f && !drawing && !loan.whole && page.moves[0].ink === 'draw' && f.kind === 'triangle') marks.push({ id: 'given', by: 'lent', pts: [f.a, f.foot], snap: [f.a, f.foot] })
   if (f && !drawing && f.kind === 'launch') marks.push({ id: 'given', by: 'lent', pts: [f.tip, [f.tip[0], 0]], snap: [f.tip, [f.tip[0], 0]] })
   // After a miss the tutor shows the step on this problem. The next attempt has other numbers.
   const shown = drawing && f ? tutorStroke(page) : null
@@ -104,7 +105,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
               {before.filter((m) => m.ink !== 'draw').map((m) => <li key={m.id}><Ink text={m.ink} page={page} /></li>)}
             </ol>
           )}
-          <h2 className="task">{move.ask}</h2>
+          <h2 className="task">{loan.whole ? 'Do the whole problem. Any method counts, and the answer has to be right.' : move.ask}</h2>
           {!result && !drawing && (
             <>
               <form className="answer" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) line(draft) }}>
@@ -124,7 +125,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
               {result.ok ? (
                 <>
                   <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
-                  <p className="say"><b>{move.name}.</b> You made that decision with nobody in the room.</p>
+                  <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You made that decision with nobody in the room.</p>
                   {after.length > 0 && <p className="rest">Your step carries the rest: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
                   <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : ' step comes'} back {dueText(loan.due, result.t)}, with different numbers.</p>
                   <button className="solid big" onClick={leave}>Tape it into my page</button>

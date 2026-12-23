@@ -272,3 +272,38 @@ test('a wrong line in a pasted answer is left out, and the right one lands in it
   await expect(page.locator('.line.lent .ink')).toHaveText([/4x\s*\+\s*12\s*=/, /2x\s*=\s*8/, /x\s*=\s*4/])
   await expect(page.getByText('A wrong line was left out.')).toBeVisible()
 })
+
+test('lines that do not use the borrowed step stay on the page', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Draw it for me/ }).click()
+  const line = page.getByLabel('Write a line of working')
+  for (const text of ['s = 18', 'A = sqrt(18*5*5*8)', 'A = 60']) { await line.fill(text); await line.press('Enter') }
+  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await expect(page.getByText('1 of 2 steps still stands')).toBeVisible()
+  await expect(page.locator('.line.falls')).toHaveCount(0)
+})
+
+test('a full method that was pasted is paid back with a whole new problem', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Help from somewhere else').click()
+  await page.getByRole('button', { name: /Paste an answer/ }).click()
+  await page.locator('textarea').first().fill('s = (13 + 13 + 10)/2 = 18\nA = √(18 × 5 × 5 × 8) = √3600 = 60 cm²')
+  await page.getByRole('button', { name: /in red/ }).click()
+  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.locator('.owed button, .rail button').first().click()
+  await expect(page.getByText('Do the whole problem.')).toBeVisible()
+  const [side, base] = (await page.locator('.exam .prompt').innerText()).match(/\d+/g)!.map(Number)
+  await page.getByLabel('Your line').fill(`A = ${(base * Math.sqrt(side ** 2 - (base / 2) ** 2)) / 2}`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('PAID BACK')).toBeVisible()
+})
+
+test('a bare right answer waits for a line it can come from', async ({ page }) => {
+  await page.goto('/')
+  const line = page.getByLabel('Write a line of working')
+  await line.fill('60'); await line.press('Enter')
+  await expect(page.getByText('Now show one line it comes from')).toBeVisible()
+  await expect(page.getByText(/^Finished/)).toHaveCount(0)
+  await line.fill('h = 12'); await line.press('Enter')
+  await expect(page.getByText(/^Finished/).first()).toBeVisible()
+})

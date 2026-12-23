@@ -115,6 +115,7 @@ export function formula(p: Ref['p']): Page {
       needs: ['put'],
       match: (l) => l.parts.some((q) => q.some((n) => isName(n, want)) && q.some((n) => (!isPlain(n) || raw(n)) && Number.isFinite(value(n, { pi: Math.PI })))) && uses(l, ...Object.values(v)),
     })
+  const rule = moves[moves.length - 1]
   moves.push({
     id: 'value',
     name: 'Work it out',
@@ -124,7 +125,7 @@ export function formula(p: Ref['p']): Page {
     ink: `${want} = ${answer.replace('−', '-')}`,
     why: ends ? 'Two decimals are close enough here.' : `Check the size: does ${size(want)} fit the problem?`,
     needs: [moves[moves.length - 1].id],
-    match: (l) => (reaches(l, want) && !l.parts.every((q) => q.filter(isPlain).every(raw))) || only(l, v[want]) || l.parts.some((q) => q.some((n) => isName(n, want)) && q.some(exact)),
+    match: (l) => (reaches(l, want) && !l.parts.every((q) => q.filter(isPlain).every(raw))) || only(l, v[want]) || (!!rule.match?.(l, []) && l.parts.some((q) => q.length > 1 && q.every((n) => Number.isFinite(value(n, pi))) && isPlain(q[q.length - 1]) && same(value(q[q.length - 1], pi), v[want], 0.004))) || l.parts.some((q) => q.some((n) => isName(n, want)) && q.some(exact)),
   })
   const clash = (l: string) => all.some((o) => o !== l && o.toLowerCase() === l.toLowerCase())
   const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...(also[k] ? [[also[k], out] as Names[0]] : []), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l)))), ...(all.includes('x') ? [] : [[/^x/i, want] as Names[0]])]

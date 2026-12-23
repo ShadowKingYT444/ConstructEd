@@ -14,11 +14,13 @@ export type Entry = {
   move?: string
   status: 'ok' | 'work' | 'no'
   note: string
+  /** A right answer with nothing under it. It takes this step as soon as a line that supports it is on the page. */
+  waits?: string
 }
 /** idea: told what to do, wrote it alone. ink: someone else wrote the line. */
 export type Level = 'idea' | 'ink'
 export type Try = { t: number; ref: Ref; ok: boolean; text: string; pts?: Pt[]; note: string }
-export type Loan = { id: string; sheet: string; ref: Ref; move: string; level: Level; from: From; t: number; tries: Try[]; kept: number; due: number }
+export type Loan = { id: string; sheet: string; ref: Ref; move: string; level: Level; from: From; t: number; tries: Try[]; kept: number; due: number; whole?: boolean }
 export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean }
 export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[] }
 
@@ -40,6 +42,11 @@ export const paid = (l: Loan) => l.kept > 0
 export const isDue = (l: Loan, now = Date.now()) => l.kept > 0 && l.due <= now
 /** Which line of the page took this step, counted as the page shows them. */
 export const lineOf = (s: Sheet, move: string) => s.entries.filter((e) => e.kind === 'line' || e.move).findIndex((e) => e.status === 'ok' && e.move === move) + 1
+/** A bare answer counts once there is a drawing, a step or a sum on the page that it can rest on. */
+export const support = (entries: Entry[]): Entry[] =>
+  entries.some((e) => !e.waits && (e.move || (e.kind === 'line' && /\d\s*[-−+*·×÷/^²³]|√|sqrt/i.test(e.text))))
+    ? entries.map((e) => (e.waits ? { ...e, status: 'ok' as const, move: e.waits, waits: undefined, note: '' } : e))
+    : entries
 export const doneMoves = (s: Sheet) => [...new Set(s.entries.flatMap((e) => (e.status === 'ok' && e.move ? [e.move] : [])))]
 
 /** The next step is the first one after the furthest step on the page. Steps done in the head are skipped. */
@@ -76,21 +83,24 @@ export function steps(book: Book, s: Sheet): Step[] {
 }
 
 /** Everything on the page that stands on ink the student has not paid back. */
-export function shaky(book: Book, s: Sheet) {
+/** `own`: the student reached the end by another full method, so the last step does not lean on the usual ones. */
+export function shaky(book: Book, s: Sheet, own = false) {
   const { moves } = build(s.ref)
   const loans = loansOn(book, s)
   const owed = new Set(loans.filter((l) => !paid(l)).map((l) => l.move))
   const proven = new Set(loans.filter(paid).map((l) => l.move))
   const falls = new Set<string>()
   // A step paid back stands on its own evidence, so it also holds up what was built on it.
-  for (const m of moves) if (!proven.has(m.id) && m.needs.some((n) => owed.has(n) || falls.has(n))) falls.add(m.id)
+  const last = moves[moves.length - 1].id
+  for (const m of moves) if (!(own && m.id === last) && !proven.has(m.id) && m.needs.some((n) => owed.has(n) || falls.has(n))) falls.add(m.id)
   return { owed, falls }
 }
 
-export function borrow(book: Book, sheet: Sheet, move: string, level: Level, from: From, t = Date.now()): Book {
+/** `whole` is for a full method that came in one go, such as a pasted Heron. It is paid back with a whole new problem. */
+export function borrow(book: Book, sheet: Sheet, move: string, level: Level, from: From, t = Date.now(), whole = false): Book {
   const old = book.loans.find((l) => l.sheet === sheet.id && l.move === move)
   if (old) return { ...book, loans: book.loans.map((l) => (l === old ? { ...l, level: level === 'ink' ? 'ink' : l.level, from } : l)) }
-  return { ...book, loans: [...book.loans, { id: uid(), sheet: sheet.id, ref: sheet.ref, move, level, from, t, tries: [], kept: 0, due: t }] }
+  return { ...book, loans: [...book.loans, { id: uid(), sheet: sheet.id, ref: sheet.ref, move, level, from, t, tries: [], kept: 0, due: t, ...(whole ? { whole } : {}) }] }
 }
 
 export function settle(loan: Loan, attempt: Try): Loan {
