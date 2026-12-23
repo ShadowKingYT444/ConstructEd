@@ -8,11 +8,12 @@ import { another, turn } from './turn.ts'
 import { chance, otherChance } from './chance.ts'
 import { badFraction, joined, leftOut, linearHint, quadraticSlip, sidesOf, systemSlip } from './mistakes.ts'
 import { otherStory, story } from './story.ts'
+import { fairNumber, number, otherNumber } from './number.ts'
 import { collected, isMono, pieces } from './whole.ts'
 import type { Whole } from './whole.ts'
 
 export type Pt = [number, number]
-export type Family = 'story' | 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope' | 'expand' | 'factor' | 'derive' | 'fraction' | 'formula' | 'turn' | 'chance'
+export type Family = 'number' | 'story' | 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope' | 'expand' | 'factor' | 'derive' | 'fraction' | 'formula' | 'turn' | 'chance'
 export type Ref = { family: Family; p: Record<string, number | string> }
 export type Verdict = { ok: boolean; note: string }
 
@@ -61,6 +62,8 @@ export type Page = {
   hint?: (line: Line) => string | undefined
   /** Sums that are right in themselves but rest on a wrong decision. */
   trap?: (line: Line) => string | undefined
+  /** The usual mistake behind a number that is a right sum and a wrong way. */
+  stray?: (v: number) => string | undefined
   /** A right answer in another unit, or something else that is neither wrong nor finished. It stays in the box. */
   odd?: (line: Line) => string | undefined
   /** What a number on its own stands for, when it is a fair step on the way. */
@@ -1094,6 +1097,7 @@ function right(p: Ref['p']): Page {
       if (!ls.length && !/[=<>≈]/.test(raw) && /√|sqrt/i.test(raw) && has(a) && has(k)) return `x = ${raw}`
       return raw
     },
+    stray: (w) => (same(w, a + k) || same(w, Math.abs(a - k)) ? 'Lengths don’t add or subtract around a corner. Their squares do.' : undefined),
     names: [leg ? letter('x', 'b|(?:other |missing |short |unknown |third )?(?:leg|side)') : letter('x', 'hypotenuse|c|(?:missing |long |longest |third )?side')],
     units: [],
     cases: [[{ x }]],
@@ -1319,7 +1323,7 @@ function slope(p: Ref['p']): Page {
   }
 }
 
-const makers = { story, inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right, expand, factor, derive, fraction, formula, turn, chance }
+const makers = { number, story, inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right, expand, factor, derive, fraction, formula, turn, chance }
 export const build = (ref: Ref): Page => (ref.p.u ? measured(makers[ref.family](ref.p), String(ref.p.u)) : makers[ref.family](ref.p))
 
 /** The same page in the unit of the homework, so a 10 ft ladder stays 10 ft long. */
@@ -1391,6 +1395,8 @@ export function fresh(ref: Ref, seed: number): Ref {
         return { family, p: otherStory(p, n) }
       case 'chance':
         return { family, p: otherChance(p, n) }
+      case 'number':
+        return { family, p: otherNumber(p, n) }
       case 'formula': {
         const [row, k] = [rules[String(p.k)], String(p.k)]
         const all = Object.keys(row.letters)
@@ -1502,7 +1508,8 @@ export function fresh(ref: Ref, seed: number): Ref {
   const next = make()
   if (p.u) next.p.u = p.u
   // An expression has to need the same steps again, or the borrowed one might not come up.
-  if (/expand|factor|derive|fraction/.test(family)) {
+  if (family === 'number' && !fairNumber(next.p)) return fresh(ref, seed + 1)
+  if (/expand|factor|derive|fraction|number/.test(family)) {
     const steps = (r: Ref) => build(r).moves.map((m) => m.id).join()
     const q = next.p as Record<string, number>
     const fair = family !== 'fraction' || (gcd(q.a, q.b) === 1 && gcd(q.c, q.d) === 1 && (q.op as unknown) === p.op && (p.op !== '-' || q.a / q.b > q.c / q.d))
@@ -1568,4 +1575,17 @@ export const starters: Ref[] = [
   { family: 'formula', p: { k: 'fall', h: 20 } },
   { family: 'expand', p: { e: '(2x^3)(4x^2)' } },
   { family: 'story', p: { k: 'plan', a: 20, b: 5, c: 45, thing: 'GB' } },
+  { family: 'number', p: { k: 'low', a: 12, b: 18 } },
+  { family: 'number', p: { k: 'root', n: 50 } },
+  { family: 'number', p: { k: 'mean', of: '4, 8, 6, 10' } },
+  { family: 'number', p: { k: 'put', e: '3x^2 - 5', x: 4 } },
+  { family: 'number', p: { k: 'sum', e: '7 + 3 * 4' } },
+  { family: 'formula', p: { k: 'share', n: 3, d: 5, W: 60 } },
+  { family: 'formula', p: { k: 'interest', P: 500, r: 4, t: 3 } },
+  { family: 'formula', p: { k: 'slant', b: 8, h: 5 } },
+  { family: 'formula', p: { k: 'cube', a: 4 } },
+  { family: 'formula', p: { k: 'ball', r: 3 } },
+  { family: 'formula', p: { k: 'gain', v: 30, s: 10, t: 5 } },
+  { family: 'formula', p: { k: 'mom', m: 2, v: 5 } },
+  { family: 'formula', p: { k: 'ke', m: 4, v: 3 } },
 ]

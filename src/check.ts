@@ -1,6 +1,6 @@
 // The marker. It reads a line or a stroke, decides if it is true on this page, and finds which step it takes.
 import { meaning } from './glossary.ts'
-import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
+import { bare, holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value, walk } from './math.ts'
 import type { Env, Line, Names, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
 import { evidence, lastSlip } from './prove.ts'
@@ -9,7 +9,7 @@ import { inOwn } from './units.ts'
 import { judgeUnequal, tryNumber } from './unequal.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
-export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line; also?: string[] }
+export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line; also?: string[]; /** A right sum that fits nothing on the way to the answer. */ loose?: boolean }
 
 /** `done` holds the steps already on the page and `seen` its lines, for steps that depend on what came before. */
 /** 453 cm is 4.53 m on a page in metres, and "1 and 3/20" is 1 3/20. */
@@ -157,7 +157,53 @@ const anywhere = (page: Page, k: number): Env => Object.fromEntries([...page.nam
 const kinds: Record<string, Record<string, string>> = { triangle: { h: 'length', A: 'area' }, right: { x: 'length' }, ladder: { h: 'length' }, launch: { t: 'time', y: 'speed' } }
 const kindOf = (u: string) => (/³|\^3|cubic/.test(u) ? 'volume' : /\/s²/.test(u) ? 'rate' : /\/s/.test(u) ? 'speed' : /²|square|sq/i.test(u) ? 'area' : /^s(ec|$)/i.test(u) ? 'time' : /°|deg/i.test(u) ? 'angle' : 'length')
 
+/** Every number that turns up on the way to the answer: the parts of each line, and what you get from some of them. */
+function along(page: Page): number[] {
+  const out: number[] = (page.prompt.match(/\d+(?:\.\d+)?/g) ?? []).flatMap((g) => [Number(g), Number(g) ** 2])
+  const some = (all: number[]) => all.slice(0, 6).reduce<number[][]>((sets, x) => [...sets, ...sets.map((s) => [...s, x])], [[]]).filter((s) => s.length)
+  const env = page.cases.flat()
+  /** The pieces a product or a sum is made of. A divisor counts as 1 over itself, a subtracted piece as minus itself. */
+  const split = (n: Node, e: Env, ops: string): number[] => {
+    const b = bare(n)
+    if (b.k !== 'bin' || !ops.includes(b.op)) return [value(b, e)]
+    const right = split(b.b, e, ops)
+    return [...split(b.a, e, ops), ...(b.op === '/' ? right.map((x) => 1 / x) : b.op === '-' ? right.map((x) => -x) : right)]
+  }
+  for (const m of page.moves) {
+    let line: Line
+    try { line = readLine(page.read?.(m.ink) ?? m.ink, page.names, page.units) } catch { continue }
+    for (const e of env) for (const side of line.parts.flat()) walk(side, (n) => {
+      const b = bare(n)
+      out.push(value(b, e))
+      if (b.k !== 'bin') return
+      if ('*/'.includes(b.op)) for (const s of some(split(b, e, '*/'))) { const x = s.reduce((t, q) => t * q, 1); out.push(x, 1 / x) }
+      // 2 · (5 + 8) can also be done as 2 · 5 and 2 · 8.
+      if (b.op === '*') for (const [one, other] of [[b.a, b.b], [b.b, b.a]]) for (const t of split(other, e, '+-')) out.push(Math.abs(value(one, e) * t))
+      if ('+-'.includes(b.op)) for (const s of some(split(b, e, '+-'))) out.push(Math.abs(s.reduce((t, q) => t + q, 0)))
+    })
+  }
+  // 100% − 20% = 80% on the way to 0.8, and half of the way around for Heron's formula.
+  if (/%|percent/i.test(page.prompt)) {
+    const given = (page.prompt.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+    for (const p of given) out.push(p / 100, 100 - p, 100 + p, 1 - p / 100, 1 + p / 100, ...given.map((q) => (p / 100) * q))
+    // Tenths, halves and quarters are what people build a percent from in their head.
+    for (const q of given) out.push(q / 10, q / 20, q / 100, q / 2, q / 4)
+  }
+  // b², 4ac and what is left of them, for the formula, and the sums and products of the two numbers for factoring.
+  if (page.ref.family === 'quadratic') {
+    const [l, r] = readLine(String(page.ref.p.eq), page.names, page.units).parts[0]
+    const f = (x: number) => value(l, { x }) - value(r, { x })
+    const [c, a, b] = [f(0), (f(1) + f(-1)) / 2 - f(0), (f(1) - f(-1)) / 2]
+    out.push(a, b, c, -b, b * b, 4 * a, 2 * a, a * c, 4 * a * c, -4 * a * c, b * b - 4 * a * c, Math.sqrt(b * b - 4 * a * c), b / 2, (b / 2) ** 2)
+  }
+  if (page.ref.family === 'triangle') { const [a, b] = out.filter((_, i) => i === 0 || i === 2); out.push(2 * a + b, a + b / 2, a - b / 2) }
+  return out.filter(Number.isFinite)
+}
+
+const digits: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12' }
+
 function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
+  raw = raw.replace(/(?<![a-z])(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?![a-z])/gi, (w) => digits[w.toLowerCase()])
   if (page.ref.family === 'slope' && /[xy]_?[12](?!\d)/i.test(raw) && /y_?[12]/i.test(raw)) return { status: 'huh', note: 'That’s the rule for any two points. Put the numbers of these two points in.' }
   if (page.ref.family === 'triangle' && /s\s*[-−]\s*a\b/i.test(raw)) return { status: 'huh', note: 'That’s Heron’s formula, and it works here. Put the numbers of this triangle in it, starting with s, half of the way around.' }
   // Many students carry on with "= x² + x − 12" under the line before.
@@ -174,7 +220,7 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     const mine = page.keys.filter((k) => /^[a-z]$/i.test(k))
     if (lost && mine.length && !/a\^2\+b\^2/i.test(said)) return { status: 'huh', note: `“${lost[1]}” isn’t on this page. The ${mine.length > 1 ? 'letters' : 'letter'} here ${mine.length > 1 ? 'are' : 'is'} ${mine.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` }
     if (/a\^2\+b\^2=c\^2|c\^2=a\^2\+b\^2/i.test(said)) return { status: 'huh', note: 'That’s Pythagoras for any right triangle. Put this problem’s own numbers in.' }
-    if (error instanceof Unreadable) return { status: 'huh', note: error.message }
+    if (error instanceof Unreadable) return { status: 'huh', note: error.message.replace(/^(“[^”]{2,}”) is not on this page\.$/, 'I don’t know what $1 means here. Use numbers and the letters in the problem.') }
     throw error
   }
   if (page.ref.family === 'inequality') return judgeUnequal(page, line, done)
@@ -252,14 +298,22 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (lost) return { status: 'no', line, note: lost }
   if (!move) {
     // Sums that are right but answer a different question, such as adding the discount back on.
-    const why = page.names.some(([, n]) => mentions(line.parts[0], n)) ? undefined : page.trap?.(line)
-    return why ? { status: 'no', line, note: why } : { status: 'work', line, note: page.partly?.(line, done, seen) ?? 'That’s true. I’ll keep it as working.' }
+    const named = page.names.some(([, n]) => mentions(line.parts[0], n))
+    const why = named ? undefined : page.trap?.(line)
+    if (why) return { status: 'no', line, note: why }
+    const w = named || page.whole ? undefined : line.parts[0].map((n) => value(n, {})).find(Number.isFinite)
+    const part = page.partly?.(line, done, seen)
+    if (part || w === undefined || along(page).some((x) => same(x, w, 0.006))) return { status: 'work', line, note: part ?? 'That’s true. I’ll keep it as working.' }
+    const slip = page.stray?.(w)
+    if (slip) return { status: 'no', line, note: `The sum is right, but it doesn’t lead to the answer. ${slip}` }
+    return { status: 'work', line, loose: true, note: 'The sum is right, but I can’t see yet how it helps here. I’ll keep it as working.' }
   }
   if (done.includes(move.id)) {
     // (−3 ± √65)/4 is exact, so there is no number left to work out.
     const sum = !(page.ref.family === 'quadratic' && page.loose) && line.parts.some((p) => p.some((n) => page.names.some(([, x]) => isName(n, x))) && p.some((n) => Number.isFinite(value(n, {})) && !isPlain(n)))
     const left = page.ref.family === 'system' && ['x', 'y'].filter((l) => mentions(line.parts[0], l))
-    return { status: 'work', line, note: sum ? (/±|\+\/?-/.test(raw) ? 'True. Now work out both numbers, one with + and one with −.' : 'True. Now work it out to one number.') : left && left.length === 1 && !line.parts[0].some((n) => isName(n, left[0])) ? `True. Only ${left[0]} is left in this line, so you can find it from here.` : seen.some((t) => t.replace(/\s/g, '') === raw.replace(/\s/g, '')) ? 'That’s true. You’ve done this step already, so it counts as working.' : 'True, and it’s on the way. It doesn’t finish the next step yet, so I’ll keep it as working.' }
+    const over = move.id === page.moves[page.moves.length - 1].id
+    return { status: 'work', line, note: !sum && over ? 'That’s true, and you already have the answer.' : sum ? (/±|\+\/?-/.test(raw) ? 'True. Now work out both numbers, one with + and one with −.' : 'True. Now work it out to one number.') : left && left.length === 1 && !line.parts[0].some((n) => isName(n, left[0])) ? `True. Only ${left[0]} is left in this line, so you can find it from here.` : seen.some((t) => t.replace(/\s/g, '') === raw.replace(/\s/g, '')) ? 'That’s true. You’ve done this step already, so it counts as working.' : 'True, and it’s on the way. It doesn’t finish the next step yet, so I’ll keep it as working.' }
   }
   // 0.33 is close to 1/3, but an equation asks for the number itself.
   const goal = page.cases[0]?.[0]?.x

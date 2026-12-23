@@ -120,6 +120,47 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
       done: `${N}(x + ${K}) = ${N}x + ${N * K}. Each row has its own x and its own ${K}, so the ${N} reaches both.`,
     }
   },
+  level: (seed) => {
+    const all = [[2, 9, 4, 5], [1, 7, 3, 5], [8, 2, 6, 8], [3, 10, 6, 5]][Math.abs(seed) % 4]
+    const m = all.reduce((a, b) => a + b, 0) / 4
+    const sum = (f: (x: number) => number) => all.reduce((t, x) => t + Math.max(0, f(x)), 0)
+    return {
+      kind: 'level', title: 'What does the mean do?',
+      guess: { ask: 'Four numbers have a mean of 5. You add a fifth number, and it’s 5 too. What happens to the mean?', options: ['It goes up', 'It stays at 5', 'It goes down'], right: 1, why: 'The new one brings exactly what everybody already has, so nothing has to be shared out again.' },
+      task: 'Move the line until the blocks above it exactly fill the gaps below it.',
+      start: { a: all[0], b: all[1], c: all[2], d: all[3], line: m > 5 ? 2 : 8 },
+      controls: [{ key: 'line', label: 'Line', min: 0, max: 10, step: 1 }],
+      ok: (s) => s.line === m,
+      hint: (s) => `${sum((x) => x - s.line)} blocks stick out above the line, and ${sum((x) => s.line - x)} are missing below it. ${s.line < m ? 'Move the line up.' : 'Move the line down.'}`,
+      done: `At ${m} the blocks above fill the gaps below. So everybody could have ${m}, and that’s the mean: ${all.join(' + ')} = ${m * 4}, shared by 4.`,
+    }
+  },
+  glue: (seed) => {
+    const [a, b, g] = [[8, 12, 4], [6, 9, 3], [12, 18, 6], [10, 15, 5]][Math.abs(seed) % 4]
+    return {
+      kind: 'glue', title: 'Why is it still the same amount?',
+      guess: { ask: '6 of 8 slices of a pizza are left. You push the slices together in pairs. How much pizza is left now?', options: ['Less', 'The same', 'More'], right: 1, why: 'You have 3 of 4 bigger slices now. There are half as many, and each one is twice as big.' },
+      task: `${a} of these ${b} pieces are dark. Glue them into the biggest equal pieces that keep dark and light apart.`,
+      start: { a, b, g: 1 },
+      controls: [{ key: 'g', label: 'Pieces glued together', min: 1, max: 9, step: 1 }],
+      ok: (s) => s.g === g,
+      hint: (s) => (b % s.g ? `${b} pieces can’t be put into groups of ${s.g}. Some are left over.` : a % s.g ? 'One of the groups is part dark and part light now.' : `That works: ${a / s.g} of ${b / s.g}. Can the pieces get bigger still?`),
+      done: `${a}/${b} and ${a / g}/${b / g} are the same amount. ${g} is the biggest number that goes into both ${a} and ${b}.`,
+    }
+  },
+  dots: (seed) => {
+    const [one, rows, goal] = [[3, 4, 23], [2, 5, 22], [4, 3, 19], [5, 4, 25]][Math.abs(seed) % 4]
+    return {
+      kind: 'dots', title: 'Why does times come first?',
+      guess: { ask: 'You have 2 loose dots and 3 rows with 4 dots in each. How many dots is that?', options: ['20', '14', '24'], right: 1, why: '3 rows of 4 make 12, and the 2 loose ones make 14. The loose ones never join the rows, so 2 + 3 isn’t a step here.' },
+      task: `There are ${one} loose dots and ${rows} rows. Make ${goal} dots altogether.`,
+      start: { one, rows, each: 1 },
+      controls: [{ key: 'each', label: 'Dots in each row', min: 1, max: 8, step: 1 }],
+      ok: (s) => one + rows * s.each === goal,
+      hint: (s) => `${one} + ${rows} · ${s.each} is ${one} + ${rows * s.each}, so ${one + rows * s.each} dots.`,
+      done: `${one} + ${rows} · ${(goal - one) / rows} = ${one} + ${goal - one} = ${goal}. The rows have to be counted before the loose dots can be added.`,
+    }
+  },
   bag: (seed) => {
     const [top, low] = [[1, 4], [1, 3], [2, 5], [3, 4]][Math.abs(seed) % 4]
     return {
@@ -341,7 +382,8 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
     const letters = Object.keys(rules[k].letters)
     const want = letters.find((l) => ref.p[l] === undefined && !(l === 'r' && ref.p.dia !== undefined)) ?? letters[0]
     const v = Object.fromEntries(letters.filter((l) => l !== want).map((l) => [l, Number(l === 'r' && ref.p.dia !== undefined ? Number(ref.p.dia) / 2 : ref.p[l])]))
-    const keys = Object.keys(v)
+    // Half of a start speed says little about a change, so that one stays as it is.
+    const keys = Object.keys(v).filter((l) => k !== 'gain' || l === 't')
     const key = keys[Math.abs(seed) % keys.length]
     const at = (n: number) => solve(k, want, { pi: Math.PI, ...v, [key]: n })
     const base = at(v[key])
@@ -365,12 +407,13 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
 }
 
 const byFamily: Partial<Record<Family, string>> = { triangle: 'shear', right: 'squares', ladder: 'lean', linear: 'balance', story: 'balance', inequality: 'flip', slope: 'line', system: 'meet', quadratic: 'roots', expand: 'tiles', factor: 'tiles', tangent: 'touch', derive: 'touch', launch: 'throw', percent: 'updown', fraction: 'bars', chance: 'bag' }
-const byRule: Record<string, string> = { third: 'corners', fall: 'drop', tri: 'shear', trap: 'shear', box: 'can', tube: 'can', part: 'updown', off: 'updown', up: 'updown', grow: 'updown', drop: 'updown' }
+const byNumber: Record<string, string> = { low: 'glue', root: 'rooted', mean: 'level', put: 'dots', sum: 'dots' }
+const byRule: Record<string, string> = { slant: 'shear', cube: 'can', share: 'updown', interest: 'updown',  third: 'corners', fall: 'drop', tri: 'shear', trap: 'shear', box: 'can', tube: 'can', part: 'updown', off: 'updown', up: 'updown', grow: 'updown', drop: 'updown' }
 
 const side = (x: number, n: number) => [x ? `${x === 1 ? '' : x}x` : '', n ? String(n) : ''].filter(Boolean).join(' + ') || '0'
 const byShape = { root: 'rooted', abs: 'apart', under: 'share' }
 /** One bracket with something in front of it, one term made of powers, or two brackets. */
 const expandKind = (e: string) => (isMono(readLine(e, xNames).parts[0][0]) ? 'rows' : (e.match(/\(/g) ?? []).length === 1 && !/\)\s*(?:\^|²)/.test(e) ? 'reach' : 'tiles')
-export const kindFor = (ref: Ref) => (ref.family === 'expand' ? expandKind(String(ref.p.e)) : ref.family === 'turn' ? byShape[(shapeOf(String(ref.p.eq)) as { kind: 'root' }).kind] : ref.family === 'formula' ? byRule[String(ref.p.k)] ?? 'scale' : byFamily[ref.family]!)
+export const kindFor = (ref: Ref) => (ref.family === 'number' ? byNumber[String(ref.p.k)] : ref.family === 'expand' ? expandKind(String(ref.p.e)) : ref.family === 'turn' ? byShape[(shapeOf(String(ref.p.eq)) as { kind: 'root' }).kind] : ref.family === 'formula' ? byRule[String(ref.p.k)] ?? 'scale' : byFamily[ref.family]!)
 export const checkFor = (ref: Ref, seed: number, kind = kindFor(ref)): Check => kinds[kind](seed, ref)
 export const allKinds = Object.keys(kinds)

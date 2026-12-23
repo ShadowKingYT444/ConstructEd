@@ -713,3 +713,8 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 .idea > div:last-child { min-height: 218px; }
 @media (min-width: 760px) { .idea > div:last-child { min-height: 172px; } }
 .fine .link + .link { margin-left: 18px; }
+.for-phone { display: none; }
+@media (max-width: 820px) { .for-phone { display: block; margin: 14px 0 0; } }
+.board .gap { fill: none; stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.board .group { fill: none; stroke: var(--ink); stroke-width: 3.5; }
+.board .solid-line.wide { stroke-width: 4; }

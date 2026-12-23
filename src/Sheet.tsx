@@ -199,7 +199,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
       return setNote({ text: ask })
     }
     const extra = by !== 'you' && mark.move ? unshown([mark], by) : []
-    add([...extra, entry({ text, by, status: mark.status, move: mark.move, also: by === 'you' ? mark.also : undefined, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by, undefined, full([mark])), b) : b))
+    add([...extra, entry({ text, by, status: mark.status, move: mark.move, also: by === 'you' ? mark.also : undefined, note: mark.note, ...(mark.loose ? { loose: true } : {}) })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by, undefined, full([mark])), b) : b))
     setPasted(false)
     setDraft('')
     setNote(told ? { text: 'The answer you pasted showed you this step, so it goes in red.' } : mark.note ? { text: mark.note } : leans(extra.length))
@@ -285,11 +285,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                     {isPaid && e.by !== 'you' && e.kind === 'line' ? <><Ink text={e.text} page={page} /><Slip loan={loan} /></> : e.kind === 'stroke' ? <span className="ink">{e.text.split(' ').map((w, i) => <span key={i} className="tk" style={{ '--i': i } as React.CSSProperties}>{w}&nbsp;</span>)}</span> : <Ink text={e.text} page={page} />}
                     {e.by !== 'you' && !lifted && !isPaid && e.note && <p className="why">{e.note}</p>}
                   </div>
-                  <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : <small>✓ working</small>}</span>
+                  <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : <small>{e.loose ? 'working' : '✓ working'}</small>}</span>
                 </li>
               )
             })}
-            {!readOnly && !lifted && (next || taken.length < page.moves.length) && (
+            {!readOnly && !lifted && next && (
               <li className={`line now ${by === 'you' ? 'you' : 'lent'}`}>
                 <span className="tag">{by === 'you' ? 'you' : 'helper'}</span>
                 <form
@@ -394,7 +394,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             : taken.length + head.length < page.moves.length ? 'Done, and the answer is yours. The page doesn’t show how you got it, so add a line if your teacher wants to see your working.'
             : head.length ? `Done, and every line is yours. You did ${head.length} ${head.length === 1 ? 'step' : 'steps'} in your head.`
             : 'Done, and every step is yours. There’s no red ink to lift.')
-            : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
+            : `${mine === 0 ? 'None of the steps is yours yet' : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours`}. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
           </p>
         )}
         {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id) && sheet.entries.some((e) => e.by === 'you' && e.move === s.id)) ? 'The lines that fell were built on the borrowed one. Your arithmetic was fine, but it started from a step you didn’t do yourself.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}

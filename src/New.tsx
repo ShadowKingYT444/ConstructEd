@@ -161,11 +161,12 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
           <button className="solid" disabled={!text.trim() || share !== null}>{good.length > 1 ? `Use these ${good.length} problems` : !good.length && notes ? 'Learn these notes' : 'Start'}</button>
         </div>
       </form>
+      {!text && <p className="for-phone"><a href="#/exam">{book.exam ? 'See the plan for your test' : 'Got a test coming up? Make a plan'}</a></p>}
       {share !== null && <p className="note" role="status">Reading {from?.name}… {share > 0 && `${Math.round(share * 100)}%`}</p>}
       {error && <p className="note bad" role="alert">{error}</p>}
       {from?.photo && share === null && text && <p className="note">Here’s what I read. Small powers and minus signs are easy to misread in a photo, so check it against your page and fix anything that’s off.</p>}
       {only?.ref && /^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(only.ref.family) && <p className="note">I read this as: {build(only.ref).prompt}</p>}
-      {tried && only && !only.ref && <p className="note bad" role="alert">I can’t check this one yet. {only.why}</p>}
+      {tried && only && !only.ref && <p className="note bad" role="alert">I can’t check this one yet. {/not on this page/.test(only.why ?? '') ? 'Open “All kinds of problem” below to see what I know.' : only.why}</p>}
       {notes && share === null && (
         <section>
           <h2>{facts.length === 1 ? 'One thing' : `${facts.length} things`} here to know by heart</h2>

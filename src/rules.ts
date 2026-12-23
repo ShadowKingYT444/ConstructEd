@@ -3,14 +3,15 @@ import { readLine } from './math.ts'
 import { unitsIn } from './units.ts'
 import { gcd, xNames } from './pages.ts'
 import { rules } from './formula.ts'
-import { collect, collected, pieces } from './whole.ts'
+import { collect, collected, pieces, under } from './whole.ts'
 import type { Node } from './math.ts'
 import type { Ref } from './pages.ts'
 import type { Term } from './whole.ts'
 
 type Read = { ref?: Ref; why?: string } | null
 /** One letter becomes x, and the page keeps the letter of the homework. */
-function oneLetter(raw: string): { why?: string; node?: Node; terms?: Term[]; e?: string; v?: string } {
+function oneLetter(typed: string): { why?: string; node?: Node; terms?: Term[]; e?: string; v?: string } {
+  const raw = under(typed)
   const all = [...new Set(raw.replace(/sin|cos|tan|sqrt|ln|log/gi, '#').match(/[a-z#]/gi) ?? [])]
   if (all.includes('#')) return { why: 'I can check powers of one letter so far, not roots or functions.' }
   if (!all.length) return { why: 'I can check two fractions with a sign between them, and expressions with a letter in them.' }
@@ -117,8 +118,34 @@ const short = (text: string) =>
     .replace(/^\s*(?:decrease|reduce)\s+[$£€]?\s?(\d+(?:\.\d+)?)\s+by\s+(\d+(?:\.\d+)?) ?(?:%|percent)\.?\s*$/i, 'Something costs $$$1 and is $2% off. What does it cost now?')
     .replace(/^\s*(?:write|express|give)\s+(\d+(?:\.\d+)?)\s+(?:out of|as a percent(?:age)? of)\s+(\d+(?:\.\d+)?)(?:\s+as a percent(?:age)?)?\.?\s*$/i, 'What percent of $2 is $1?')
 
+/** Rules with one usual question each, read straight from its usual words. */
+function oneRef(all: string): Read {
+  const t = all.replace(/\s*Call it [A-Za-z]\.?\s*$/i, '')
+  const is = (w: RegExp) => w.test(t)
+  const at = (w: string) => read(t.match(new RegExp(w, 'i'))?.[1])
+  const of = (k: string, p: Record<string, number | undefined>, need: string): Read => (Object.values(p).every((v) => v !== undefined && v > 0) ? { ref: { family: 'formula', p: { k, ...p } as Ref['p'] } } : { why: need })
+  const part = t.match(/^(?:what is|what[’']s|find|calculate|work out)?:? ?(\d+) ?\/ ?(\d+) of \$? ?(\d+(?:\.\d+)?) ?[?.]?$/i)
+  if (part) return Number(part[1]) < Number(part[2]) ? of('share', { n: Number(part[1]), d: Number(part[2]), W: Number(part[3]) }, '') : { why: 'I can check fractions smaller than 1 of a number so far.' }
+  if (is(/\binterest\b/i) && is(/\d ?(?:%|percent)/i)) {
+    if (is(/compound/i)) return { why: 'I can check simple interest so far, not compound interest.' }
+    if (is(/how much (?:money )?(?:will|do|would|does)[^?]*\b(?:have|total|altogether|worth)|total amount|final (?:amount|balance)/i)) return { why: 'I can check the interest itself so far. Ask for that, and add it to the amount at the end.' }
+    return of('interest', { P: at('[$£€] ?' + num), r: at(num + ' ?(?:%|percent)'), t: at(num + '[- ]?(?:years?|yrs?)') }, 'I need the amount, the yearly percent and the number of years to check the interest.')
+  }
+  const [kg, ms] = [at(num + ' ?kg'), at(num + ' ?(?:m ?\\/ ?s|met(?:er|re)s? per second)(?!\\^|²)')]
+  if (is(/kinetic energy/i)) return of('ke', { m: kg, v: ms }, 'I need the mass in kg and the speed in m/s to check a kinetic energy.')
+  if (is(/momentum/i) && is(/\d/)) return of('mom', { m: kg, v: ms }, 'I need the mass in kg and the speed in m/s to check a momentum.')
+  const two = t.match(/from (\d+(?:\.\d+)?) ?(?:m ?\/ ?s )?to (\d+(?:\.\d+)?) ?m ?\/ ?s\b(?!\^|²)/i)
+  if (two && Number(two[1]) > 0 && is(/accelerat/i) && !is(/\d ?kg/i)) return Number(two[1]) < Number(two[2]) ? of('gain', { v: Number(two[2]), s: Number(two[1]), t: at(num + ' ?s(?:ec(?:ond)?s?)?\\b') }, 'I need both speeds and the time in seconds to check an acceleration.') : { why: 'I can check something that speeds up so far, not something that slows down.' }
+  if (is(/\bsphere|spherical/i) && is(/volume/i)) { const dia = at('diameter\\D{0,14}' + num); return dia ? { ref: { family: 'formula', p: { k: 'ball', dia } } } : of('ball', { r: at('radius\\D{0,14}' + num) ?? at(num + ' ?[a-z]* radius') }, 'I need the radius or the diameter to check a sphere.') }
+  if (is(/\bcube\b/i) && is(/surface/i)) return of('cube', { a: at('(?:sides?|edges?|length)\\D{0,14}' + num) ?? at(num + ' ?[a-z]* ?(?:sides?|edges?|cube)') }, 'I need the length of a side to check a cube.')
+  if (is(/parallelogram/i) && is(/area/i)) return of('slant', { b: at('base\\D{0,14}' + num) ?? at(num + ' ?[a-z]* base'), h: at('height\\D{0,14}' + num) ?? at(num + ' ?[a-z]* height') }, 'I need the base and the height that stands on it to check a parallelogram.')
+  return null
+}
+
 export function formulaRef(text: string): Read {
   const t = short(clock(text)).replace(/²/g, '^2').replace(/³/g, '^3').replace(/(\d) ?ml\b/gi, '$1 cm^3')
+  const one = oneRef(t)
+  if (one) return one
   const is = (w: RegExp) => w.test(t)
   const asks = (w: string) => new RegExp(`^(?:the )?(?:${w})\\b|(?:find|what|calculate|work out|how)[^.?]*\\b(?:${w})\\b|\\b(?:${w})\\b[^.?]*\\?`, 'i').test(t)
   const right = is(/right[- ](?:angled )?triangle/i) && is(/\blegs?\b/i) && asks('area')

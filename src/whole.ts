@@ -67,7 +67,7 @@ export function pieces(n: Node): Term[] | null {
   if (b.op === '-') return [...l, ...r.map(([c, p]): Term => [-c, p])]
   if (b.op === '*') return l.flatMap(([c, p]) => r.map(([d, q]): Term => [c * d, p + q]))
   // x⁵ over x² is a power again, as long as the bottom has no more x's than the top.
-  if (b.op === '/' && l.length === 1 && r.length === 1 && r[0][0] && r[0][1] && l[0][1] >= r[0][1]) return [[l[0][0] / r[0][0], l[0][1] - r[0][1]]]
+  if (b.op === '/' && r.length === 1 && r[0][0] && r[0][1] && l.every(([, p]) => p >= r[0][1])) return l.map(([c, p]): Term => [c / r[0][0], p - r[0][1]])
   if (r.length !== 1 || r[0][1] !== 0) return null
   if (b.op === '/') return l.map(([c, p]): Term => [c / r[0][0], p])
   const k = r[0][0]
@@ -119,4 +119,6 @@ export const collected = (n: Node) => {
   return !!all && !splits(n) && addends(n).every(finished) && addends(n).length === Math.max(1, collect(all).length)
 }
 /** One term that isn't in its shortest form yet, such as (2x³)(4x²), (2x)³ or x⁵/x². */
+/** 12x/4x is how people type 12x over 4x, so the letter goes under the line too. 1/2x stays half of x. */
+export const under = (raw: string) => raw.replace(/([a-z)]\s*(?:\^\s*\d+|[²³])?\s*\/\s*)(\d+(?:\.\d+)?[a-z](?:\s*\^\s*\d+|[²³])?)(?![\w(^])/gi, '$1($2)')
 export const isMono = (n: Node) => { const t = pieces(n); return !!t && t.length === 1 && t[0][1] >= 0 && mentions([n], 'x') && !splits(n) && !collected(n) }

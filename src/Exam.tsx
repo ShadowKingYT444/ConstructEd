@@ -7,7 +7,7 @@ import type { Book, Mock } from './book.ts'
 import { judgeLine } from './check.ts'
 import { readFile } from './files.ts'
 import { problemsIn } from './New.tsx'
-import { daysLeft, finish, makeMock, named, notesOn, onTest, plan, score, topicOf, topics } from './exam.ts'
+import { daysLeft, finish, makeMock, named, notesOn, onTest, plan, score, topicOf, topics, unfinished } from './exam.ts'
 import { known, pointsIn } from './notes.ts'
 import type { Task } from './exam.ts'
 import { Ink } from './Ink.tsx'
@@ -31,7 +31,7 @@ export function ExamPrep({ book, edit, take, doTask, open, setOpen }: Props) {
   const list = onTest(book)
   const past = (book.mocks ?? []).filter((m) => m.done).sort((a, b) => b.done! - a.done!)
   const half = (book.mocks ?? []).find((m) => !m.done)
-  const go = (t: Task) => (t.kind === 'test' ? start(6) : doTask(t))
+  const go = (t: Task) => (t.kind === 'test' ? (half ? setOpen(half.id) : start(6)) : doTask(t))
   return (
     <main className="new exam-prep">
       <h1>{book.exam.name}</h1>
@@ -40,7 +40,7 @@ export function ExamPrep({ book, edit, take, doTask, open, setOpen }: Props) {
         <section className="today">
           <h2>Today</h2>
           {days[0].tasks.length ? (
-            <ul>{days[0].tasks.map((t, i) => <li key={t.id} className={t.done ? 'did' : ''}><span><b>{t.text}</b><small>{t.why}</small></span>{t.done ? <em>Done ✓</em> : <button className={i === days[0].tasks.findIndex((x) => !x.done) ? 'solid' : 'quiet'} onClick={() => go(t)}>{t.kind === 'test' ? 'Start the test' : 'Start'}</button>}</li>)}</ul>
+            <ul>{days[0].tasks.map((t, i) => <li key={t.id} className={t.done ? 'did' : ''}><span><b>{t.text}</b><small>{t.why}</small></span>{t.done ? <em>Done ✓</em> : <button className={i === days[0].tasks.findIndex((x) => !x.done) ? 'solid' : 'quiet'} onClick={() => go(t)}>{t.kind === 'test' ? (half ? 'Carry on' : 'Start the test') : 'Start'}</button>}</li>)}</ul>
           ) : <p>Nothing left for today. Rest counts as studying too.</p>}
           {days[0].tasks.length > 0 && days[0].tasks.every((t) => t.done) && <p className="note">That’s everything for today. Stop here, sleep on it, and pick it up tomorrow.</p>}
         </section>
@@ -166,6 +166,7 @@ function Test({ book, mock, put, take, doTask, close }: { book: Book; doTask: Pr
                   <span>{item.said.trim() ? <>You wrote <Ink text={item.said} page={page} /></> : 'You left this one blank.'}</span>
                   {item.ok ? <b>Right ✓</b> : standing(book, item.ref) === 'finished' ? <button className="quiet" onClick={() => take(item.ref)}>Worked through ✓</button> : <button className="quiet" onClick={() => take(item.ref)}>Work through it</button>}
                   {!item.ok && item.said.trim() && <p className="fine">{whyNot(item.ref, item.said)}</p>}
+                  {item.ok && unfinished(item.ref, item.said) && <p className="fine">Finish the sum on a real test: {written(unfinished(item.ref, item.said)!)}</p>}
                 </div>
               ) : <label>Answer <input value={item.said} autoComplete="off" onChange={(e) => say(n, e.target.value)} /></label>}
             </li>

@@ -171,6 +171,8 @@ function App() {
   useEffect(() => {
     if (shared) return
     const move = () => {
+      // A link from a tutor holds a page of its own, so it opens like a new visit.
+      if (location.hash.startsWith('#page=')) return location.reload()
       const to = placeOf(location.hash)
       setDemo((d) => (to.example ? (d ?? exampleBook()) : null))
       setTest(to.loan ?? null)

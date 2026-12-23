@@ -4,7 +4,7 @@ import type { Line, Names, Node } from './math.ts'
 import { fixed, gcd, lcm, letter, ratio, spell, xNames } from './pages.ts'
 import type { Move, Page, Ref } from './pages.ts'
 import { bends } from './slips.ts'
-import { isWhole, addends, collect, collected, factors, isMono, isSum, pieces, splits, wholes } from './whole.ts'
+import { isWhole, under, addends, collect, collected, factors, isMono, isSum, pieces, splits, wholes } from './whole.ts'
 import type { Term, Whole } from './whole.ts'
 
 const ups = '⁰¹²³⁴⁵⁶⁷⁸⁹'
@@ -22,7 +22,7 @@ const terms: [RegExp, string][] = [
   [/like terms|alike/, 'Like terms have the same letter with the same power, such as 3x and 5x. 3x and 5 aren’t alike.'],
   [/bracket/, 'What stands in front of a bracket multiplies everything inside it.'],
 ]
-const base = (whole: Whole): Pick<Page, 'names' | 'units' | 'cases' | 'loose' | 'keys' | 'terms' | 'whole'> => ({ names: xNames, units: [], cases: [[whole.env(2), whole.env(3)]], loose: 0, keys: ['x', '(', ')'], terms, whole })
+export const base = (whole: Whole): Pick<Page, 'names' | 'units' | 'cases' | 'loose' | 'keys' | 'terms' | 'whole'> => ({ names: xNames, units: [], cases: [[whole.env(2), whole.env(3)]], loose: 0, keys: ['x', '(', ')'], terms, whole })
 
 export function expand(p: Ref['p']): Page {
   const given = String(p.e)
@@ -30,6 +30,9 @@ export function expand(p: Ref['p']): Page {
   const all = pieces(node)!
   const end = collect(all)
   const open = splits(node)
+  // (6x² + 9x)/(3x): there is no bracket to multiply out, only a bottom that divides every term.
+  const whole = bare(node)
+  const shared = open && whole.k === 'bin' && whole.op === '/' && !splits(whole.a) ? whole : undefined
   let two = false
   walk(node, (m) => { if (m.k === 'bin' && isSum(bare(m.a)) && (m.op === '^' || (m.op === '*' && isSum(bare(m.b))))) two = true })
   const twice = [...new Set(all.map((t) => t[1]))].filter((q) => all.filter((t) => t[1] === q).length > 1).sort((a, b) => b - a)
@@ -38,12 +41,12 @@ export function expand(p: Ref['p']): Page {
   if (open)
     moves.push({
       id: 'open',
-      name: 'Multiply out the brackets',
-      ask: 'Write it without brackets. You don’t have to add anything up yet.',
-      nudge: two ? 'Each term of the first bracket meets each term of the second. How many products is that?' : 'Something stands in front of the bracket. How many terms does it have to reach?',
-      idea: two ? 'Multiply every term of the first bracket by every term of the second one.' : 'Multiply every term inside the bracket by what stands in front of it, sign included.',
+      name: shared ? 'Divide each term' : 'Multiply out the brackets',
+      ask: shared ? 'Write it without the fraction, one term at a time.' : 'Write it without brackets. You don’t have to add anything up yet.',
+      nudge: shared ? 'The whole top is divided. How many terms does that reach?' : two ? 'Each term of the first bracket meets each term of the second. How many products is that?' : 'Something stands in front of the bracket. How many terms does it have to reach?',
+      idea: shared ? 'Divide every term on top by what stands below it.' : two ? 'Multiply every term of the first bracket by every term of the second one.' : 'Multiply every term inside the bracket by what stands in front of it, sign included.',
       ink: write(all),
-      why: two ? 'Two terms times two terms makes four products.' : 'The number outside belongs to every term inside, not only the first.',
+      why: shared ? 'The bottom belongs to every term on top, not only the first.' : two ? 'Two terms times two terms makes four products.' : 'The number outside belongs to every term inside, not only the first.',
       needs: [],
       match: some((n) => !splits(n) && (all.length === end.length || !collected(n))),
     })
@@ -132,6 +135,13 @@ export function expand(p: Ref['p']): Page {
         if (!q) return
         const is = (t: Term[] | null) => !!t && JSON.stringify(collect(t)) === JSON.stringify(q)
         if (isMono(node)) return q.length === 1 ? miscount(...q[0]) : 'That’s a sum, and there’s nothing to add in the problem.'
+        if (shared) {
+          const [top, low] = [pieces(shared.a)!, pieces(shared.b)![0]]
+          const cut = top.map(([c, p]): Term => [c / low[0], p - low[1]])
+          if (top.some((_, i) => is(top.map((t, j) => (i === j ? cut[j] : t))))) return 'Only one term was divided. The bottom divides every term on top.'
+          const mine = pieces(n)!
+          if (low[1] && mine.length === cut.length && mine.every(([c], i) => same(c, cut[i][0])) && mine.some(([, p], i) => p !== cut[i][1])) return 'The numbers fit. The x below also takes one x out of every term on top.'.replace('one x', low[1] === 1 ? 'one x' : `${low[1]} x’s`)
+        }
         for (const [note, bent] of bends(node)) if (is(pieces(bent)) && !is(all)) return note
         if (q.length === 1 && end.length === 2 && q[0][0] === end[0][0] + end[1][0]) return 'Those terms aren’t alike, so they can’t be joined into one.'
         const off = [5, 4, 3, 2, 1, 0].filter((k) => !same(at(q, k), at(end, k)))
@@ -149,9 +159,10 @@ export function expand(p: Ref['p']): Page {
       },
     }),
     ref: { family: 'expand', p },
-    title: open ? 'Multiply out' : isMono(node) ? 'Exponents' : 'Simplify',
+    read: under,
+    title: open && !shared ? 'Multiply out' : isMono(node) ? 'Exponents' : 'Simplify',
     subject: 'Algebra',
-    prompt: `${open ? (moves.length > 1 ? 'Expand and simplify' : 'Expand') : 'Simplify'} ${pretty(given)}.`,
+    prompt: `${open && !shared ? (moves.length > 1 ? 'Expand and simplify' : 'Expand') : 'Simplify'} ${pretty(given)}.`,
     answer: pretty(write(end)),
     facts: [
       ...(powers ? [[/exponent|power|small number|add|count|x’s|multipl|divid|cancel/, 'x³ is short for x · x · x. When you’re not sure of a rule for exponents, write out every x and count them.'] as [RegExp, string]] : []),

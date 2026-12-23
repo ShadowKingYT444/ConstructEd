@@ -49,6 +49,15 @@ const opposites = ['high low', 'higher lower', 'more less', 'increase decrease',
 export function swapped(text: string, said: string): [string, string] | undefined {
   const [a, b] = [tokens(text), tokens(said)]
   const at = (list: string[], w: string) => { const all = list.flatMap((x, i) => (stem(x) === stem(w) ? [i] : [])); return all.length === 1 ? all[0] : -1 }
+  // "from a dilute solution to a concentrated one", with the two ends traded.
+  const ends = (t: string) => { const m = t.match(/\b(?:from|out of|between)\b(.{2,80}?)\b(?:to|into|and)\b([^.;,:]{2,80})/i); return m && [tokens(m[1]), tokens(m[2])].map((l) => l.filter((w) => !small.has(w.toLowerCase()))) }
+  const [mine, theirs] = [ends(said), ends(text)]
+  if (mine && theirs && !/\bbetween\b/i.test(said + text)) {
+    const has = (l: string[], w: string) => l.some((x) => stem(x) === stem(w))
+    const gone = (from: number) => theirs[from].find((w) => !has(theirs[1 - from], w) && has(mine[1 - from], w) && !has(mine[from], w))
+    const [x, y] = [gone(0), gone(1)]
+    if (x && y) return [x, y]
+  }
   for (const [x, y] of opposites) {
     const [p, q, r, s] = [at(a, x), at(a, y), at(b, x), at(b, y)]
     if (Math.min(p, q, r, s) >= 0 && p < q !== r < s) return p < q ? [x, y] : [y, x]

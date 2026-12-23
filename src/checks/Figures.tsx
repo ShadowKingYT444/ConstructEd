@@ -131,6 +131,40 @@ export const figures: Record<string, (p: Props) => ReactNode> = {
       <Word x={230} y={278} you>{`${s.rows}(x + ${s.dots}) = ${s.rows === 1 ? '' : s.rows}x + ${s.rows * s.dots}`}</Word>
     </Board>
   ),
+  level: ({ s, set }) => {
+    const Y = (n: number) => 290 - n * 24
+    return (
+      <Board name={`Four piles of ${s.a}, ${s.b}, ${s.c} and ${s.d} blocks, and a line at ${s.line}`} move={(_, y) => set({ line: snap((290 - y) / 24, 1, 0, 10) })}>
+        {[s.a, s.b, s.c, s.d].map((h, i) => (
+          <g key={i}>
+            {Array.from({ length: 10 }, (_, k) => (k < h || k < s.line) && <rect key={k} x={72 + i * 84} y={Y(k + 1) + 2} width="64" height="20" className={k >= h ? 'gap' : k >= s.line ? 'weight' : 'plain'} />)}
+            <Word x={104 + i * 84} y={316}>{h}</Word>
+          </g>
+        ))}
+        <path d={`M44 ${Y(s.line)}H424`} className="solid-line wide" />
+        <Word x={442} y={Y(s.line) + 5} you>{s.line}</Word>
+      </Board>
+    )
+  },
+  glue: ({ s }) => {
+    const w = 396 / s.b
+    return (
+      <Board name={`A bar of ${s.b} pieces, ${s.a} of them dark, glued in groups of ${s.g}`}>
+        {Array.from({ length: s.b }, (_, i) => <rect key={i} x={32 + i * w} y="110" width={w} height="96" className={i < s.a ? 'weight' : 'plain'} />)}
+        {Array.from({ length: Math.ceil(s.b / s.g) }, (_, i) => <rect key={i} x={32 + i * s.g * w} y="102" width={Math.min(s.g, s.b - i * s.g) * w} height="112" className="group" />)}
+        <Word x={230} y={74} you>{s.b % s.g || s.a % s.g ? `groups of ${s.g} don’t fit` : `${s.a / s.g} of ${s.b / s.g}`}</Word>
+        <Word x={230} y={250}>{`${s.a} of ${s.b} small pieces`}</Word>
+      </Board>
+    )
+  },
+  dots: ({ s }) => (
+    <Board name={`${s.one} loose dots and ${s.rows} rows with ${s.each} dots in each`}>
+      {Array.from({ length: s.one }, (_, i) => <circle key={i} cx="60" cy={82 + i * 38} r="13" className="plain" />)}
+      <Word x={104} y={164}>+</Word>
+      {Array.from({ length: s.rows }, (_, r) => Array.from({ length: s.each }, (_, i) => <circle key={`${r}-${i}`} cx={150 + i * 36} cy={82 + r * 38} r="13" className="weight" />))}
+      <Word x={230} y={300} you>{`${s.one} + ${s.rows} · ${s.each} = ${s.one + s.rows * s.each}`}</Word>
+    </Board>
+  ),
   bag: ({ s }) => (
     <Board name={`A bag with ${s.dark} dark and ${s.white} white marbles`}>
       <path d="M90 60Q60 280 120 284H340Q400 280 370 60" className="solid-line" />

@@ -7,6 +7,7 @@ import type { Mark } from './check.ts'
 import type { Node } from './math.ts'
 import { build, plane, xNames } from './pages.ts'
 import { chanceRef } from './chance.ts'
+import { numberRef } from './number.ts'
 import { shapeOf } from './turn.ts'
 import { region } from './unequal.ts'
 import type { Page, Ref } from './pages.ts'
@@ -136,7 +137,7 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
 /** A condition the page would drop makes it a different problem, and a wrong page is worse than none. */
 function cannot(text: string, { family, p }: Ref): string | undefined {
   // A bag or a die has already been read number by number.
-  if (family === 'chance' || family === 'story') return
+  if (family === 'chance' || family === 'story' || family === 'number') return
   if (family === 'formula' && p.k === 'fall') text = text.replace(/\bg ?(?:=|is|of) ?9\.8(?!\d)(?: ?m ?\/ ?s(?: ?(?:\^ ?2|²|2))?)?/gi, '')
   const bare = clock(text).replace(/m\/s ?(?:\^ ?2|2|²)/g, 'm/s').replace(/(k?m|cm|mm|ft|in|yd)(?: ?\^ ?|(?=[23]))[23]\b/g, '$1')
   if (family === 'launch') {
@@ -155,6 +156,8 @@ function cannot(text: string, { family, p }: Ref): string | undefined {
   return left === undefined ? undefined : `I would not know what to do with the ${left} in this one, so I won’t guess.`
 }
 function storyRef(text: string): { ref?: Ref; why?: string } | null {
+  const plain = numberRef(text)
+  if (plain) return plain
   const luck = chanceRef(text)
   if (luck) return luck
   const rule = formulaRef(text)
@@ -276,7 +279,7 @@ export function readGuide(text: string): Found[] {
       out.push({ text: line, why: `This asks for ${wants}. I can only check the letter on its own so far, so take out the equation and solve that first.` })
       continue
     }
-    const story = tellRef(line) ?? expressionRef(line) ?? lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
+    const story = numberRef(line) ?? tellRef(line) ?? expressionRef(line) ?? lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
     if (story) {
       out.push({ text: line, ...story })
       continue

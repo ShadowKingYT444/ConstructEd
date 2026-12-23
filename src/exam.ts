@@ -3,17 +3,17 @@ import { gapsFrom, known, like } from './notes.ts'
 import { build, fresh, starters, xNames } from './pages.ts'
 import type { Ref } from './pages.ts'
 import { doneMoves, isDue, loansOn, paid, uid } from './book.ts'
-import type { Book, Loan, Mock } from './book.ts'
-import { readLine } from './math.ts'
+import type { Book, Loan, Mock, Sheet } from './book.ts'
+import { isName, readLine, same, value } from './math.ts'
 import { shapeOf } from './turn.ts'
 import { isMono } from './whole.ts'
 import { judgeLine } from './check.ts'
 import { readGuide } from './bring.ts'
-import { touched } from './threads.ts'
+import { titleOf, touched } from './threads.ts'
 
 const DAY = 86_400_000
 const dawn = (t: number) => new Date(t).setHours(0, 0, 0, 0)
-export const topicOf = (r: Ref) => (r.family === 'formula' ? `formula.${r.p.k}` : r.family === 'turn' ? `turn.${(shapeOf(String(r.p.eq)) as { kind?: string }).kind}` : r.family === 'expand' && isMono(readLine(String(r.p.e), xNames).parts[0][0]) ? 'expand.powers' : r.family)
+export const topicOf = (r: Ref) => (r.family === 'number' ? `number.${r.p.k}` : r.family === 'formula' ? `formula.${r.p.k}` : r.family === 'turn' ? `turn.${(shapeOf(String(r.p.eq)) as { kind?: string }).kind}` : r.family === 'expand' && isMono(readLine(String(r.p.e), xNames).parts[0][0]) ? 'expand.powers' : r.family)
 export const daysLeft = (day: string, now = Date.now()) => Math.round((new Date(`${day}T00:00:00`).getTime() - dawn(now)) / DAY)
 
 export type Topic = { key: string; title: string; subject: string; ref: Ref; tried: number; finished: number; owed: Loan[]; right: number; wrong: number; last: number }
@@ -61,7 +61,7 @@ export function plan(b: Book, now = Date.now()): Day[] {
     const t = dawn(now + 0) + i * DAY + DAY / 2
     const tasks: Task[] = []
     const step = (l: Loan) => ({ id: l.id, kind: 'loan' as const, loan: l, done: false })
-    for (const l of owed.slice(i * 3, i * 3 + 3)) tasks.push({ ...step(l), text: `Do your borrowed step from “${build(l.ref).title}” alone`, why: 'Someone wrote this one for you' })
+    for (const l of owed.slice(i * 3, i * 3 + 3)) tasks.push({ ...step(l), text: `Do your borrowed step from “${titleOf({ ref: l.ref } as Sheet)}” alone`, why: 'Someone wrote this one for you' })
     for (const l of mine.filter((l) => paid(l) && (i ? dawn(l.due) === dawn(t) : isDue(l, now)))) tasks.push({ ...step(l), text: `Try a step from “${build(l.ref).title}” again`, why: 'You could do it a while ago. Can you still?' })
     // The day before, a full practice test comes first. After that, every third day or so.
     const test = left > 0 && [1, 4, 8, 12].includes(left - i)
@@ -108,7 +108,20 @@ export function isRight(ref: Ref, said: string): boolean {
   if (!said.trim()) return false
   const page = build(ref)
   const mark = judgeLine(page, said, page.moves.slice(0, -1).map((m) => m.id), page.moves.slice(0, -1).map((m) => m.ink))
-  return mark.status === 'ok' && mark.move === page.moves.at(-1)!.id
+  return (mark.status === 'ok' && mark.move === page.moves.at(-1)!.id) || !!unfinished(ref, said)
+}
+/** x = 35/7 is the right number with one sum still to do. Gives the finished answer. */
+export function unfinished(ref: Ref, said: string): string | undefined {
+  if (!/^(linear|story|turn|formula|right)$/.test(ref.family) || !/\d\s*[-+*/·×÷]\s*\d/.test(said)) return
+  const page = build(ref)
+  const name = page.moves.at(-1)!.ink.match(/^([A-Za-zρ]+) = /)?.[1]
+  const goal = name && page.cases.length === 1 ? page.cases[0][0]?.[name] : undefined
+  if (goal === undefined) return
+  try {
+    const line = readLine(page.read?.(said) ?? said, page.names, page.units)
+    const sides = line.parts.length === 1 ? line.parts[0].filter((n) => !isName(n, name!)) : []
+    if (sides.length === 1 && same(value(sides[0], {}), goal, 1e-6)) return page.moves.at(-1)!.ink
+  } catch { return }
 }
 export const finish = (m: Mock): Mock => ({ ...m, done: Date.now(), items: m.items.map((i) => ({ ...i, ok: isRight(i.ref, i.said) })), ...(m.gaps ? { gaps: m.gaps.map((g) => ({ ...g, ok: !!g.said.trim() && like(g.said.trim(), g.word) })) } : {}) })
 export const score = (m: Mock) => ({ right: m.items.filter((i) => i.ok).length + (m.gaps ?? []).filter((g) => g.ok).length, of: m.items.length + (m.gaps?.length ?? 0) })
@@ -136,6 +149,11 @@ const called: [RegExp, (r: Ref) => boolean][] = [
   [/circumference|areas? of (?:a )?circles?|^\W*circles?\W*$/i, rule('circle')],
   [/distance.{1,8}time|^\W*(?:average )?speed\W*$|speed.{1,16}(?:distance|time)/i, rule('speed')],
   [/probabilit/i, is('chance')],
+  [/\bmean\b|\baverages?\b/i, is('number', (r) => r.p.k === 'mean')],
+  [/(?:simplif\w+|reduc\w+|equivalent) fractions|lowest terms|simplest form/i, is('number', (r) => r.p.k === 'low')],
+  [/surds?|radicals?|square roots?/i, is('number', (r) => r.p.k === 'root')],
+  [/order of operations|pemdas|bodmas|bidmas/i, is('number', (r) => r.p.k === 'sum')],
+  [/substitut|evaluat|function notation/i, is('number', (r) => r.p.k === 'put')],
   [/(?:word|story) problems?/i, is('story')],
   [/absolute value/i, is('turn', (r) => /\|/.test(String(r.p.eq)))],
   [/radical|root equations?|square roots?/i, is('turn', (r) => /sqrt|√/.test(String(r.p.eq)))],

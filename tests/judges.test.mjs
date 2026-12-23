@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { equationRef, readGuide } from '../src/bring.ts'
 import { judgeLine } from '../src/check.ts'
-import { pointsIn } from '../src/notes.ts'
+import { pointsIn, swapped, words } from '../src/notes.ts'
+import { isRight, unfinished } from '../src/exam.ts'
 import { build, proof } from '../src/pages.ts'
 
 const page = (q) => { const one = equationRef(q); return build((one.ref ? one : readGuide(q)[0]).ref) }
@@ -45,4 +46,39 @@ test('questions and slips are answered about the thing that was asked', () => {
   assert.match(JSON.stringify(f.first), /multiply to 10 and add up to 7/)
   const c = page('A bag has 4 red and 8 blue marbles. What is the probability of not picking a red one?')
   assert.match(judgeLine(c, 'P = 4/12').note, /chance for the red ones/)
+})
+
+test('a letter right behind the bottom number belongs under the line', () => {
+  assert.match(page('Simplify 12x/4x').prompt, /12x\/\(4x\)/)
+  assert.equal(judgeLine(page('Simplify 12x/4x'), '3').status, 'ok')
+  assert.equal(judgeLine(page('Simplify (6x^2 + 9x)/3x'), '2x + 3').status, 'ok')
+  assert.match(judgeLine(page('Simplify (6x^2 + 9x)/3x'), '2x + 9x').note, /Only one term was divided/)
+  assert.equal(judgeLine(page('Simplify 1/2x + 3x'), '3.5x').status, 'ok')
+})
+
+test('notes written the other way round are not known', () => {
+  const text = 'Osmosis is the movement of water across a membrane from a dilute solution to a concentrated solution.'
+  assert.deepEqual(swapped(text, 'water moves across a membrane from a concentrated solution to a dilute solution'), ['dilute', 'concentrated'])
+  assert.equal(swapped(text, 'water moves from a dilute solution to a concentrated solution'), undefined)
+  const all = words({ cue: 'Osmosis', text }, 'the movement of water across a membrane from a concentrated solution to a dilute solution')
+  assert.ok(all.some((w) => w.key && !w.had))
+})
+
+test('a right sum from a wrong method gets no tick', () => {
+  const per = page('Find the perimeter of a rectangle that is 5 cm by 8 cm.')
+  assert.match(judgeLine(per, '5*8 = 40').note, /doesn’t lead to the answer.*squares inside/)
+  assert.equal(judgeLine(per, '5+8 = 13').loose, undefined)
+  const v = page('A car travels 150 miles in 2.5 hours. What is its average speed?')
+  assert.equal(judgeLine(v, '150 * 2.5 = 375').status, 'no')
+  assert.equal(judgeLine(v, '150 - 2.5 = 147.5').status, 'no')
+  assert.ok(judgeLine(page('Solve 3(x - 4) = x + 6'), '3 + 4 = 7').loose)
+  assert.match(judgeLine(v, 'v = 60', ['put', 'value']).note, /already have the answer/)
+})
+
+test('a test answer left as a sum is right, and a number can be a word', () => {
+  const ref = equationRef('7x - 7 = 28').ref
+  assert.equal(isRight(ref, 'x = 35/7'), true)
+  assert.equal(unfinished(ref, 'x = 35/7'), 'x = 5')
+  assert.equal(isRight(ref, 'x = 36/7'), false)
+  assert.equal(judgeLine(build(ref), 'x = five').status, 'ok')
 })

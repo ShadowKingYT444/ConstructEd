@@ -15,6 +15,8 @@ export type Entry = {
   move?: string
   status: 'ok' | 'work' | 'no'
   note: string
+  /** A right sum that the page can't place. It gets no tick. */
+  loose?: boolean
   /** A right answer with nothing under it. It takes this step as soon as a line that supports it is on the page. */
   waits?: string
   /** Earlier steps that this same line shows too. */
