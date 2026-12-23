@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "ocr": "node scripts/ocr.mjs",
+    "predev": "npm run ocr",
     "dev": "vite",
+    "prebuild": "npm run ocr",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
@@ -16,15 +19,19 @@
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/libre-franklin": "^5.3.1",
     "@fontsource/mynerve": "^5.3.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2",

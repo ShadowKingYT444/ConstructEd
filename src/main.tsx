@@ -12,7 +12,8 @@ import type { Book, Loan } from './book.ts'
 import type { Ref } from './pages.ts'
 import { SheetView } from './Sheet.tsx'
 import { Alone } from './Alone.tsx'
-import { Bring, LoanCard } from './Card.tsx'
+import { LoanCard } from './Card.tsx'
+import { NewProblem } from './New.tsx'
 import { Sidebar, Toast } from './Sidebar.tsx'
 import type { View } from './Sidebar.tsx'
 import { drop, titleOf, undo } from './threads.ts'
@@ -25,6 +26,8 @@ function App() {
   const [view, setView] = useState<View>('thread')
   const [test, setTest] = useState<string | null>(null)
   const [list, setList] = useState(false)
+  const [file, setFile] = useState<File | null>(null)
+  const [over, setOver] = useState(false)
   const [gone, setGone] = useState<Gone | null>(null)
   const [demo, setDemo] = useState<Book | null>(null)
   const [kept, setKept] = useState(true)
@@ -69,8 +72,8 @@ function App() {
     setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
     setView('thread')
   }
-  // What is left of the worksheet, in its own order.
-  const asked = useMemo(() => (book.guide ? readGuide(book.guide.text).filter((f) => f.ref) : []), [book.guide])
+  // What is left of the worksheet this problem came from, in its own order.
+  const asked = useMemo(() => (book.guides ?? []).map((g) => readGuide(g.text).filter((f) => f.ref)).find((list) => list.some((f) => alike(f.ref!, sheet.ref))) ?? [], [book.guides, sheet.ref])
   const left = asked.filter((f) => standing(book, f.ref!) === 'new')
   const after = asked.length > 1 && left[0] ? { text: left[0].text, count: `${asked.length - left.length} of ${asked.length} opened`, go: () => take(left[0].ref!) } : undefined
   const closeList = useCallback(() => setList(false), [])
@@ -81,6 +84,28 @@ function App() {
   }
   // The exam book, the example and a shared page have nothing around them.
   const alonePage = !!loan || !!demo || !!shared
+  // A file can be dropped anywhere in the app.
+  useEffect(() => {
+    if (alonePage) return
+    let leave = 0
+    const move = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      clearTimeout(leave)
+      leave = window.setTimeout(() => setOver(false), 180)
+      setOver(true)
+    }
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.files.length) return
+      e.preventDefault()
+      setOver(false)
+      setFile(e.dataTransfer.files[0])
+      setView('new')
+    }
+    addEventListener('dragover', move)
+    addEventListener('drop', drop)
+    return () => { clearTimeout(leave); removeEventListener('dragover', move); removeEventListener('drop', drop) }
+  }, [alonePage])
   // The Back button closes whatever is open on top of the page, instead of leaving the app.
   const away = !!loan || view !== 'thread' || !!demo
   useEffect(() => {
@@ -114,7 +139,7 @@ function App() {
       )}
       <div className="stage">
       <header className="top">
-        {!alonePage && <button className="menu" onClick={() => setList(true)}>Threads</button>}
+        {!alonePage && <button className="menu" onClick={() => setList(true)}>Threads{open > 0 && <b>{open}</b>}</button>}
         <button className="brand" onClick={() => { setTest(null); setDemo(null); setView('thread') }} aria-label="Borrowed Ink, back to my work">
           <span className="b-lent">Borrowed</span> <span className="b-you">Ink</span>
         </button>
@@ -155,20 +180,15 @@ function App() {
           </div>
           <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={alone} newPage={() => {}} readOnly />
         </main>
+      ) : view === 'new' ? (
+        <NewProblem book={book} edit={setBook} take={take} dropped={file} taken={() => setFile(null)} />
       ) : view === 'card' ? (
         <LoanCard book={book} alone={alone} open={show} close={() => setView('thread')} />
       ) : (
         <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => setView('new')} after={after} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
       )}
-      {view === 'new' && !alonePage && (
-        <Bring
-          close={() => setView('thread')}
-          book={book}
-          keep={(guide) => setBook((b) => ({ ...b, guide }))}
-          take={take}
-        />
-      )}
       </div>
+      {over && <div className="drop-here"><p>Drop it here and I’ll read it</p></div>}
       {gone && <Toast text={gone.loans.length ? `Deleted “${titleOf(gone.sheet)}”, along with ${gone.loans.length === 1 ? 'the step you borrowed' : `the ${gone.loans.length} steps you borrowed`} there.` : `Deleted “${titleOf(gone.sheet)}”.`} act="Undo" press={() => { setBook((b) => undo(b, gone)); setGone(null); setView('thread') }} done={() => setGone(null)} />}
     </div>
   )

@@ -51,6 +51,8 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
   // Homework about n, t or y is the same equation. The page gives the letter back when it speaks.
   const letters = [...new Set((eq.replace(/sqrt|sin|cos|tan/gi, '').match(/(?<![a-z])[a-z](?![a-z])/gi) ?? []).map((c) => c.toLowerCase()))]
   const v: Record<string, string> = letters.length === 1 && letters[0] !== 'x' ? { v: letters[0] } : {}
+  const joined = text.match(/(?<![a-z])([a-z])(\d)(?![\d.]*[a-z(])/i)
+  if (joined && /=/.test(text)) return { why: `Is ${joined[0]} a power or a product? Write ${joined[1]}^${joined[2]} or ${joined[2]}${joined[1]}, and I can take it.` }
   if (letters.length > 1) return { why: 'There is more than one letter in this equation. With two letters I need two equations.' }
   if ('v' in v) eq = eq.replace(new RegExp(`(?<![a-z])${letters[0]}(?![a-z])`, 'gi'), 'x')
   try {
@@ -207,6 +209,8 @@ function equationIn(text: string) {
   let best: { ref?: Ref; size: number } | null = null
   for (let i = 0; i < words.length; i++)
     for (let j = words.length; j > i; j--) {
+      // "x = 7x + 12 = 0" is not "7x + 12 = 0" with something in front of it.
+      if (/[=+\-−*/^]$/.test(words[i - 1] ?? '') || /^[=+\-−*/^]/.test(words[j] ?? '')) continue
       const bit = words.slice(i, j).join(' ').replace(/^[(:,]+|[,.;:?]+$/g, '')
       if (!/[=<>≤≥]/.test(bit) || (best && bit.length <= best.size)) continue
       const { ref } = equationRef(bit)

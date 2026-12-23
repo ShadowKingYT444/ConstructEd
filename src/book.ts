@@ -29,8 +29,8 @@ export type Said = { t: number; by: 'you' | 'tutor'; text: string }
 /** One interactive check: which one, what the student expected first, and how many tries it took. */
 export type Checked = { id: string; t: number; kind: string; seed: number; guess?: string; tries: number; ok: boolean }
 /** The worksheet the student pasted or opened. It stays, so the next question is one press away. */
-export type Guide = { name: string; text: string }
-export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guide?: Guide }
+export type Guide = { id: string; name: string; text: string; t: number }
+export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guides?: Guide[] }
 
 export const day = 86_400_000
 /** Days until a step is checked again, after 1, 2, 3 and more successes in a row. */
@@ -152,9 +152,16 @@ const key = 'borrowed-ink-v2'
 export function load(first: Ref): Book {
   try {
     const b = JSON.parse(localStorage.getItem(key) ?? '') as Book
-    if (b.v === 2 && b.sheets.some((s) => s.id === b.open)) {
-      b.sheets.forEach((s) => build(s.ref))
-      return b
+    if (b.v === 2) {
+      // One page that no longer opens must not take the others with it.
+      const sheets = b.sheets.filter((s) => {
+        try {
+          return !!build(s.ref)
+        } catch {
+          return false
+        }
+      })
+      if (sheets.length) return { ...b, sheets, open: sheets.some((s) => s.id === b.open) ? b.open : sheets[0].id, loans: b.loans.filter((l) => sheets.some((s) => s.id === l.sheet)) }
     }
   } catch {
     /* first visit, or storage from an older version */

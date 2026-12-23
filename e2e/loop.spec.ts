@@ -27,6 +27,13 @@ const write = async (page: Page, text: string) => {
 }
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
+/** On a phone the loan card is in the drawer with the threads. */
+const card = async (page: Page) => {
+  const drawer = page.getByRole('button', { name: /^Threads/ })
+  if (await drawer.isVisible()) await drawer.click()
+  await page.getByRole('button', { name: /^Loan card/ }).click()
+}
+
 for (const [width, height] of [[390, 844], [1440, 900]]) {
   test(`${width}px: own work, help on one step, lose it, retry it on a new problem`, async ({ page }) => {
     const errors: string[] = []
@@ -68,7 +75,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await expect(page.locator('.line.falls')).toHaveCount(0)
 
     await page.reload()
-    await page.getByRole('button', { name: /Loan card/ }).click()
+    await card(page)
     await expect(page.locator('.tries')).toHaveText('✗✓')
     await expect(page.getByText('0 of 1')).toBeVisible()
     await fits(page)
@@ -90,7 +97,7 @@ test('a borrowed line on the figure is paid back by drawing, and a slanted line 
 
 test('small talk borrows nothing, and the Moon question gets the Moon', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page' }).click()
+  await page.getByRole('button', { name: 'New problem' }).click()
   await page.getByRole('button', { name: /Time in the air/ }).click()
   const ask = async (text: string) => {
     await page.getByLabel('Ask about this page').fill(text)
@@ -112,7 +119,7 @@ test('a wrong line in a pasted answer is caught, the rest is borrowed, and a tut
   await expect(page.locator('.pasted .wrong')).toHaveCount(1)
   await page.getByRole('button', { name: /Leave out 1 wrong line/ }).click()
   await expect(page.locator('.line.lent')).toHaveCount(3)
-  await page.getByRole('button', { name: /Loan card/ }).click()
+  await card(page)
   await page.getByRole('button', { name: /Copy a tutor link/ }).click()
   const link = await page.evaluate(() => navigator.clipboard.readText())
   const tutor = await context.newPage()
@@ -132,7 +139,7 @@ test('a paid step comes back the next day', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-24T18:30:00'))
   await page.reload()
   await expect(page.locator('.card-tab b')).toHaveText('1')
-  await page.getByRole('button', { name: /Loan card/ }).click()
+  await card(page)
   await page.getByRole('button', { name: 'Check again' }).click()
   // It comes back in another setting, so the same words cannot give the step away.
   await expect(page.getByText('A new setting.')).toBeVisible()
@@ -164,8 +171,9 @@ test('the example falls apart in one tap, says what it is, and leaves the loan c
   // The visitor pays the example back with their own line, on new numbers.
   await page.getByRole('button', { name: 'Do line 1 alone' }).click()
   // The numbers are random, so only the bracket is taken apart and the other side is copied.
-  const [, k, sign, d, right] = (await page.locator('.exam .prompt').innerText()).match(/Solve (\d+)\(x ([+−]) (\d+)\) = (.+)$/)!
-  await page.getByLabel('Your line').fill(`${k}x ${sign} ${Number(k) * Number(d)} = ${right}`)
+  const sides = (await page.locator('.exam .prompt').innerText()).replace(/^Solve /, '').split(' = ')
+  const open = (t: string) => t.replace(/^(\d+)\((?:(\d*)x ([+−]) (\d+)|(\d+) \+ x)\)$/, (_, k, m, sign, d, e) => (e ? `${k * e} + ${k}x` : `${k * (m || 1)}x ${sign} ${k * d}`))
+  await page.getByLabel('Your line').fill(sides.map(open).join(' = '))
   await page.keyboard.press('Enter')
   await expect(page.locator('.stamp')).toContainText('Paid back')
   await page.getByRole('button', { name: 'Tape it into my page' }).click()
@@ -200,9 +208,9 @@ test('a line pasted into the blue pen asks who wrote it, and Back closes the exa
 test('an inequality is borrowed, lifted and done again alone on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
   await page.locator('textarea').first().fill('Solve 7 - 2x > 1')
-  await page.locator('.found button').first().click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   const line = page.getByLabel('Write a line of working')
   await line.fill('-2x > -6')
   await line.press('Enter')
@@ -225,7 +233,7 @@ test('an inequality is borrowed, lifted and done again alone on a phone', async 
 
 test('Back closes the loan card, the new page window and the example, and stays in the app', async ({ page }) => {
   await page.goto('/')
-  for (const open of [/^Loan card/, 'New page', 'See it on an example']) {
+  for (const open of [/^Loan card/, 'New problem', 'See it on an example']) {
     await page.getByRole('button', { name: open }).click()
     await page.waitForTimeout(150)
     await page.goBack()
@@ -253,9 +261,9 @@ for (const [name, viewport] of Object.entries({ desktop: { width: 1440, height: 
 
 test('a pasted answer is charged for the steps it skips', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
   await page.locator('textarea').first().fill('Solve 3(x - 5) + 3x = 39')
-  await page.locator('.found button').first().click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   await page.getByText('Help from somewhere else').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.locator('textarea').first().fill('The answer is x = 9')
@@ -267,9 +275,9 @@ test('a pasted answer is charged for the steps it skips', async ({ page }) => {
 
 test('a wrong line in a pasted answer is left out, and the right one lands in its place', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
   await page.locator('textarea').first().fill('Solve 4(x + 3) = 2x + 20')
-  await page.locator('.found button').first().click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   await page.getByText('Help from somewhere else').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.locator('textarea').first().fill('First expand: 4x + 12 = 2x + 20. Then 2x = 6. So x = 4.')
@@ -315,7 +323,7 @@ test('a bare right answer waits for a line it can come from', async ({ page }) =
 
 test('substitution after a borrowed elimination step stands on its own', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
   await page.getByRole('button', { name: 'Two equations', exact: true }).click()
   await page.getByRole('button', { name: /Write it for me/ }).click()
   const line = page.getByLabel('Write a line of working')
@@ -327,12 +335,12 @@ test('substitution after a borrowed elimination step stands on its own', async (
 
 test('a worksheet stays, so the next question is one press away', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
-  const box = page.getByLabel('Type or paste problems')
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
+  const box = page.getByLabel('Type or paste a problem')
   await box.fill('Solve each equation.\n1) 3x + 5 = 20\n2) 2x - 7 = 9\nFactor each expression.\n3) x^2 + 5x + 6\n4) Describe the water cycle.')
-  await expect(page.getByText('3 problems I can check')).toBeVisible()
-  await expect(page.getByText('1 I cannot check')).toBeVisible()
-  await page.getByRole('button', { name: /3x \+ 5 = 20/ }).click()
+  await expect(page.getByText('I found 3 problems. Pick one to start')).toBeVisible()
+  await expect(page.getByText('One I can’t check yet')).toBeVisible()
+  await page.locator('main').getByRole('button', { name: /3x \+ 5 = 20/ }).click()
   const line = page.getByLabel('Write a line of working')
   for (const text of ['3x = 15', 'x = 5']) {
     await line.fill(text)
@@ -341,19 +349,19 @@ test('a worksheet stays, so the next question is one press away', async ({ page 
   await expect(page.getByText('1 of 3 opened. Next: 2x − 7 = 9')).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Next on your worksheet' }).click()
-  await expect(page.getByText('Solve 2x − 7 = 9')).toBeVisible()
+  await expect(page.locator('main').getByText('Solve 2x − 7 = 9')).toBeVisible()
   // The list says where every question stands, and opens the same page again.
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
-  await expect(page.getByRole('button', { name: /3x \+ 5 = 20/ })).toContainText('Finished')
-  await page.getByRole('button', { name: /3x \+ 5 = 20/ }).click()
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
+  await expect(page.locator('main').getByRole('button', { name: /3x \+ 5 = 20/ })).toContainText('Finished')
+  await page.locator('main').getByRole('button', { name: /3x \+ 5 = 20/ }).click()
   await expect(page.locator('.line .ink').first()).toContainText(/3x\s*=\s*15/)
 })
 
 test('an answer that was read and closed is still borrowed', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
-  await page.getByLabel('Type or paste problems').fill('4(x + 3) = 2x + 20')
-  await page.locator('.found button').first().click()
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
+  await page.getByLabel('Type or paste a problem').fill('4(x + 3) = 2x + 20')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.getByLabel('The answer you were given').fill('2x = 8\nx = 4')
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
@@ -365,9 +373,9 @@ test('an answer that was read and closed is still borrowed', async ({ page }) =>
 
 test('an answer typed twice does not hold itself up', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New page', exact: true }).click()
-  await page.getByLabel('Type or paste problems').fill('4(x + 3) = 2x + 20')
-  await page.locator('.found button').first().click()
+  await page.getByRole('button', { name: 'New problem', exact: true }).click()
+  await page.getByLabel('Type or paste a problem').fill('4(x + 3) = 2x + 20')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   const line = page.getByLabel('Write a line of working')
   for (const says of ['Now show one line it comes from', 'That answer is on the page already']) {
     await line.fill('x = 4')
