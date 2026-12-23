@@ -324,7 +324,7 @@ test('a numbered question that cannot be read is never dropped in silence', () =
 test('a piece cut out of a longer sentence is never called wrong', () => {
   const page = build(starters[0])
   const { lines } = readAnswer(page, 'Half the base is 10/2 = 5 cm. Then h^2 = 13^2 - 5^2 = 144, so h = 12.')
-  assert.deepEqual(lines.map((l) => l.mark.status), ['huh', 'ok', 'ok'])
+  assert.deepEqual(lines.map((l) => l.mark.status), ['work', 'ok', 'ok'])
   const sum = build(readGuide('Solve 4(x+3) = 2x+20')[0].ref)
   assert.deepEqual(readAnswer(sum, 'Then take away 2x and 12: 2x = 6.').lines.map((l) => l.mark.status), ['no'])
 })
