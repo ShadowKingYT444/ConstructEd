@@ -31,19 +31,19 @@ npm run dev
 | --- | --- |
 | **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12 = 60` are all read. |
 | **When a line is wrong** | It names the slip, or tries your own number in the problem: “with x = 5 the problem says 3 = 11”. It never says what the right line is, so this is free. |
-| **Help on one step** | A question is free. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
-| **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. Or pass the pen to a person sitting next to you. |
+| **Help on one step** | A question is free, and so is what a school word means. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
+| **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. A step the answer skips goes on your card too, because the answer leans on it. Or pass the pen to a person sitting next to you. |
 | **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |
 | **The loan card** | Every borrowed step, each attempt at it alone, and the date it comes back: 1, 3, 7 and 21 days after each success. A miss puts it back on loan. |
 | **Your homework** | Type an equation, paste problems, or open a study guide as PDF or text. It lists the problems it can check and gives a reason for each one it cannot. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
-Sixteen kinds of problem:
+Seventeen kinds of problem:
 
 - **Algebra:** linear equations, inequalities, pairs of equations, the equation of a line, quadratics, expanding and simplifying, factoring.
 - **Geometry:** triangle area from three sides, the missing side of a right triangle, ladder trigonometry.
 - **Calculus:** derivatives of powers, tangent lines.
-- **Numbers:** fractions, a percent of a number, prices before and after a change.
+- **Numbers:** fractions, a percent of a number, percent change, prices before and after a change.
 - **Physics:** time in the air.
 - **One rule with numbers in it:** areas, perimeters, volumes, speed, density, force and voltage, for any letter in the rule.
 
@@ -51,7 +51,7 @@ Equations and expressions can be your own, in any letter, with brackets or fract
 
 ## How it decides
 
-No language model is used. [`math.ts`](src/math.ts) parses a typed line and puts the page's real values into it, so a line is right when it is true, whatever its form. [`pages.ts`](src/pages.ts) holds each kind of problem with its steps, what each step rests on, and the usual mistakes. [`prove.ts`](src/prove.ts) shows why a false line cannot be right. [`check.ts`](src/check.ts) finds which step a line takes and measures a drawn line by its angle, end points and length. [`book.ts`](src/book.ts) records who wrote what and works out what falls. The question box answers from the page or says that it will not guess.
+No language model is used. [`math.ts`](src/math.ts) parses a typed line and puts the page's real values into it, so a line is right when it is true, whatever its form. [`pages.ts`](src/pages.ts) holds each kind of problem with its steps, what each step rests on, and the usual mistakes. [`prove.ts`](src/prove.ts) shows why a false line cannot be right. [`mistakes.ts`](src/mistakes.ts) names a mistake only when the student's line is exactly what that mistake gives. [`check.ts`](src/check.ts) finds which step a line takes and measures a drawn line by its angle, end points and length. [`book.ts`](src/book.ts) records who wrote what and works out what falls. The question box answers from the page or says that it will not guess.
 
 ## Tests
 
@@ -63,7 +63,7 @@ This builds the app, runs the maths tests, then plays the full loop in Chrome at
 
 ## Limits
 
-- It checks the sixteen kinds of problem above, with one letter in an expression. Triangle area needs two equal sides, and pairs of equations need whole numbers.
+- It checks the seventeen kinds of problem above, with one letter in an expression. Triangle area needs two equal sides, and pairs of equations need whole numbers.
 - It sees what happens on the page. Help taken elsewhere is only recorded if you paste it or pass the pen.
 - It has not been tested with students yet, so it makes no claim about learning gains. The [ConstructEd write-up](docs/constructed.md) has the evidence behind the idea and the plan to test it.
 - Pages are saved in this browser only.
