@@ -22,7 +22,7 @@ function Slip({ loan }: { loan: Loan }) {
   return (
     <div className="slip">
       {won.pts ? <Figure page={page} marks={[{ id: 's', by: 'you', pts: won.pts }]} label="Your line on the new problem" /> : <Ink text={won.text} page={page} />}
-      <small>Yours, on a new problem. {date(won.t)}</small>
+      <small>New problem, {date(won.t)}</small>
     </div>
   )
 }

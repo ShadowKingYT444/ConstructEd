@@ -368,9 +368,17 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .card-view { padding: 0; }
   .loan-card { padding: 22px 16px 28px; }
   .loan-card thead { display: none; }
-  .loan-card tr { display: grid; gap: 7px; padding: 14px 0; border-bottom: 1.5px solid var(--card-rule); }
+  /* One loan is one short block: the step and its stamp on top, the facts and the button below. */
+  .loan-card table { margin-top: 14px; border-top: 3px double var(--print); }
+  .loan-card tbody tr { display: grid; grid-template: 'step next' auto 'from act' auto 'tries act' 1fr / minmax(0, 1fr) auto; gap: 5px 14px; padding: 14px 0; border-bottom: 1.5px solid var(--card-rule); }
   .loan-card td, .loan-card td:last-child { padding: 0; border: 0; text-align: left; }
-  .loan-card td[data-th]::before { content: attr(data-th) ': '; }
+  .loan-card td:nth-child(1) { grid-area: step; }
+  .loan-card td:nth-child(2) { grid-area: from; }
+  .loan-card td:nth-child(3) { grid-area: tries; }
+  .loan-card td:nth-child(4) { grid-area: next; max-width: 9.5em; font-size: 14px; text-align: right; }
+  .loan-card td:nth-child(5) { grid-area: act; align-self: end; }
+  .loan-card td:nth-child(4) .stamp { margin: 0 0 4px 8px; }
+  .loan-card td:nth-child(-n+3)[data-th]::before { content: attr(data-th) ': '; }
   .counts { gap: 12px 26px; }
   .bring { grid-template-columns: 1fr; gap: 26px; }
   .dialog { padding: 18px 16px 24px; }

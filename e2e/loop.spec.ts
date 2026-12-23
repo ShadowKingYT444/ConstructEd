@@ -64,7 +64,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await expect(page.getByText('Paid back')).toBeVisible()
     await fits(page)
     await page.getByRole('button', { name: 'Tape it into my page' }).click()
-    await expect(page.locator('.line.paid .slip')).toContainText('Yours, on a new problem')
+    await expect(page.locator('.line.paid .slip')).toContainText('New problem')
     await expect(page.locator('.line.falls')).toHaveCount(0)
 
     await page.reload()
@@ -220,7 +220,7 @@ test('an inequality is borrowed, lifted and done again alone on a phone', async 
   await expect(page.getByText('PAID BACK', { exact: false }).first()).toBeVisible()
   // The same problem again brings the same page back, so nothing borrowed can be copied in blue.
   await page.getByRole('button', { name: 'Tape it into my page' }).click()
-  await expect(page.getByText('Yours, on a new problem', { exact: false })).toBeVisible()
+  await expect(page.locator('.slip small').first()).toBeVisible()
 })
 
 test('Back closes the loan card, the new page window and the example, and stays in the app', async ({ page }) => {
