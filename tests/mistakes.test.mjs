@@ -20,6 +20,8 @@ const table = [
   [quad('(x - 2)(x - 3) = 2'), { 'x - 2 = 2 or x - 3 = 2': /only splits like that when it equals 0/, 'x = 4 or x = 5': /only splits like that when it equals 0/, 'x = 2 or x = 3': /has to be 2/ }],
   [quad('x^2 + 6x + 5 = 0'), { '(x+3)^2 = -5': /also makes a 9/, '(x+3)^2 + 5 = 0': /also makes a 9/, '(x+3)^2 = 14': /kept its sign/, '(x+6)^2 = 31': /12x in the middle/ }],
   [quad('2x^2 - 7x + 3 = 0'), { 'x = 1 or x = 3': /One of them is right/, 'x = (7 ± √(49 - 24))/2': /bottom of the formula is 2a/ }],
+  [quad('x^2 - 2x - 35 = 0'), { 'x = (2 ± √(4 - 140))/2': /b² − 4ac/, 'x = (2 ± √(-2^2 + 140))/2': /−2 squared is 4/ }],
+  [two('4x - y = 15', 'x + y = 0'), { '4x - 0 - x = 15': /changes the sign of both terms/ }],
   [quad('x^2 = 9'), { 'x = 4.5': /not 2 times x/, 'x = 81': /undoes a square/, '(x-3)^2 = 0': /multiply out to x² − 6x \+ 9/ }],
   [quad('x^2 + 6x = 0'), { '7x = 0': /not alike/ }],
   [two('2x + y = 11', 'x - y = 1'), { '2 + y + y = 11': /reach every term/, '3x = 10': /add the right sides/ }],

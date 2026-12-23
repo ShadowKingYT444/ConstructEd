@@ -665,6 +665,10 @@ function linear(p: Ref['p']): Page {
             const wrong = poly(inside)!.map((v) => v * joined)
             // "x = 7" is a finished answer, and not two terms joined into one x.
             if (solved) continue
+            // 9x − 3 = 3x + 4 turned into 6x = 1 is a sign that was kept, although 9 − 3 is 6 too.
+            const rest = n === l ? is(w, t2) : is(u, t1)
+            const [dx, dn] = [Math.abs(u[1] - w[1]), Math.abs(u[2] - w[2])]
+            if (!rest && ((same(dx, Math.abs(t1[1] - t2[1])) && same(dn, Math.abs(t1[2] + t2[2]))) || (same(dx, Math.abs(t1[1] + t2[1])) && same(dn, Math.abs(t1[2] - t2[2]))))) continue
             if (is(q, wrong) && !is(q, poly(n)!)) return inside.k === 'par' ? `Multiplying comes before ${m.op === '+' ? 'adding' : 'subtracting'}. The ${show(times)} belongs to the bracket, so it cannot be joined with the ${show(plain)} first.` : `${show(plain)} and ${sum(times, 0).replace('-', '−')} are not alike. One has an x and the other has none, so they cannot be joined.`
           }
         }
@@ -1001,6 +1005,8 @@ function system(p: Ref['p']): Page {
     ],
     partly: (l) => (mentions(l.parts[0], 'x') && mentions(l.parts[0], 'y') ? (l.parts[0].some((n) => isName(n, 'x') || isName(n, 'y')) ? 'True. Now put that into the other line, so only one letter is left.' : 'True. There are still two letters in it.') : undefined),
     wrong: (l) => {
+      const early = ['x', 'y'].some((n) => (l.raw.match(new RegExp(n, 'g')) ?? []).length > 1) ? systemSlip(l, [[a1, b1, c1], [a2, b2, c2]]) : undefined
+      if (early) return early
       if (twist(k1 * g1 + s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Do the same thing on both sides: if you ${add ? 'add' : 'subtract'} the left sides, ${add ? 'add' : 'subtract'} the right sides too.`
       if (twist(k1 * g1 - s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Look at the ${drop} terms again. ${add ? 'Subtracting' : 'Adding'} the lines does not make them cancel.`
       if (scaled && (twist(g1 + g2, c1 + c2)(l) || twist(g1 - g2, c1 - c2)(l))) return `The ${drop} terms do not cancel yet. The numbers in front of them have to match first.`

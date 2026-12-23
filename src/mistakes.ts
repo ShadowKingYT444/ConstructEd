@@ -111,6 +111,13 @@ const only = (sides: Node[]) => {
 const say = (a: number, b: number, c: number) => `${a ? `${a === 1 ? '' : a === -1 ? '−' : show(a)}x²` : ''}${b ? `${a ? (b < 0 ? ' − ' : ' + ') : b < 0 ? '−' : ''}${Math.abs(b) === 1 ? '' : show(Math.abs(b))}x` : ''}${c ? `${c < 0 ? ' − ' : ' + '}${show(Math.abs(c))}` : ''}`
 
 export function quadraticSlip(q: Line, { l, r, a, b, c, roots, names }: Curve, zero: boolean, seen: string[] = []): string | undefined {
+  // The part under the root says what went wrong, even when it has no root at all.
+  let inside: number | undefined
+  for (const n of q.parts.flat()) walk(n, (m) => { if (m.k === 'fn' && !mentions([m.a], 'x')) inside ??= value(m.a, {}) })
+  if (inside !== undefined && a * c && !same(inside, b * b - 4 * a * c)) {
+    if (same(inside, b * b + 4 * a * c)) return `Look under the root again. It is b² − 4ac, and here 4ac is ${show(4 * a * c)}.`
+    if (b < 0 && same(inside, -b * b - 4 * a * c)) return `Look under the root again. ${show(b)} squared is ${show(b * b)}, because a minus times a minus is a plus.`
+  }
   const vals = q.parts.map((p) => (p.length === 2 ? only(p) : NaN))
   const [L0, R0] = [poly(l)!, poly(r)!]
   if (vals.every(Number.isFinite)) {
@@ -214,19 +221,26 @@ export function systemSlip(l: Line, eqs: number[][]): string | undefined {
   const letter = A ? 'x' : 'y'
   const [[a1, b1, c1], [a2, b2, c2]] = eqs
   const at = A ? [a1, a2, b1, b2] : [b1, b2, a1, a2]
+  const put = () => {
+    // One line put into the other, with the number in front reaching only the first term.
+    for (const [[p, q, c], [P, Q, D]] of [[eqs[0], eqs[1]], [eqs[1], eqs[0]]].map(([e, f]) => (letter === 'x' ? [[e[1], e[0], e[2]], [f[1], f[0], f[2]]] : [e, f]))) {
+      if (!p || !P || P === 1) continue
+      const [k, m] = [c / p, -q / p]
+      for (const [slope, text] of [[m, P < 0 ? 'A minus in front of a bracket changes the sign of both terms inside it.' : bracketRule], [-P * m, 'A minus in front of a bracket changes the sign of both terms inside it.']] as const) {
+        if (text !== bracketRule && P > 0) continue
+        if (slope + Q && !same(slope, P * m) && same(got, (D - P * k) / (slope + Q))) return text
+      }
+    }
+  }
+  // A line such as 16 + y + 2y = 28 comes from putting one line into the other.
+  const spread = (l.raw.match(new RegExp(letter, 'g')) ?? []).length > 1
+  const said = spread ? put() : undefined
+  if (said) return said
   // One of the plain numbers was not multiplied along with its line.
   for (let m = 1; m < 7; m++) for (const n of [1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6]) {
     if ((m === 1 && Math.abs(n) === 1) || !same(m * at[2] + n * at[3], 0)) continue
     const K = m * at[0] + n * at[1]
     for (const [u, v] of [[1, Math.sign(n)], [1, n], [m, Math.sign(n)]]) if ((u !== m || v !== n) && same(got, (u * c1 + v * c2) / K)) return 'Multiply the whole line, the plain number too. One of them was left as it was.'
   }
-  // One line put into the other, with the number in front reaching only the first term.
-  for (const [[p, q, c], [P, Q, D]] of [[eqs[0], eqs[1]], [eqs[1], eqs[0]]].map(([e, f]) => (letter === 'x' ? [[e[1], e[0], e[2]], [f[1], f[0], f[2]]] : [e, f]))) {
-    if (!p || !P || P === 1) continue
-    const [k, m] = [c / p, -q / p]
-    for (const [slope, text] of [[m, P < 0 ? 'A minus in front of a bracket changes the sign of both terms inside it.' : bracketRule], [-P * m, 'A minus in front of a bracket changes the sign of both terms inside it.']] as const) {
-      if (text !== bracketRule && P > 0) continue
-      if (slope + Q && !same(slope, P * m) && same(got, (D - P * k) / (slope + Q))) return text
-    }
-  }
+  return put()
 }
