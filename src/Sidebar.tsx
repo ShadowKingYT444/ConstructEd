@@ -4,7 +4,7 @@ import { build } from './pages.ts'
 import { groups, inks, pin, rename, stateOf, titleOf } from './threads.ts'
 import type { Book, Sheet } from './book.ts'
 
-export type View = 'thread' | 'new' | 'card' | 'exam'
+import type { View } from './where.ts'
 type Props = {
   book: Book
   view: View
@@ -77,7 +77,7 @@ export function Sidebar({ book, view, waiting, go, open, edit, remove, out, clos
     <>
       {out && <div className="shade" onClick={close} />}
       <aside className={out ? 'shelf out' : 'shelf'} ref={box} aria-label="Your threads">
-        <button className="brand" onClick={() => { go('thread'); close() }} aria-label="Borrowed Ink, back to my work"><span className="b-lent">Borrowed</span> <span className="b-you">Ink</span></button>
+        <button className="brand" onClick={() => { go('new'); close() }} aria-label="Borrowed Ink, start page"><span className="b-lent">Borrowed</span> <span className="b-you">Ink</span></button>
         <p className="motto">Get help with a step, then learn to do it without the help.</p>
         <button className="solid start" onClick={() => { go('new'); close() }}>New problem</button>
         <input ref={find} className="find" type="search" value={look} onChange={(e) => setLook(e.target.value)} placeholder="Search your threads" aria-label="Search your threads" />

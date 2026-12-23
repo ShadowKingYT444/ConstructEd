@@ -87,7 +87,7 @@ function lineRef(text: string): { ref?: Ref; why?: string } | null {
   const [[x1, y1], [x2, y2]] = points
   if (x1 === x2 && y1 === y2) return { why: 'These are two times the same point, so many lines go through it.' }
   if (x1 === x2) return { why: 'This line goes straight up, so it has no slope.' }
-  return { ref: { family: 'slope', p: { x1, y1, x2, y2, ...(/equation|y ?= ?mx/i.test(text) ? {} : { want: 'slope' }) } } }
+  return { ref: { family: 'slope', p: { x1, y1, x2, y2, ...(/slope|gradient|steep/i.test(text) && !/equation|y ?= ?mx/i.test(text) ? { want: 'slope' } : {}) } } }
 }
 
 /** "2x + y = 11 and x − y = 1", on one line or two. */
@@ -330,7 +330,7 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
   const lines: Pasted[] = []
   const done: string[] = []
   const signs = page.ref.family === 'inequality' ? /[=≈<>≤≥]/ : /[=≈]/
-  const judged = (bit: string) => judgeLine(page, bit, done, lines.map((l) => l.text))
+  const judged = (bit: string) => judgeLine(page, bit, done, lines.map((l) => l.text), true)
   // A sum that does not add up is wrong wherever it stands, even in a sentence that is not about this problem.
   const sum = (bit: string) => {
     const text = bit.replace(/^[=≈\s]+|[\s.,;:(]+$/g, '')

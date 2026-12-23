@@ -29,7 +29,7 @@ function Slip({ loan }: { loan: Loan }) {
   )
 }
 
-export function SheetView({ book, sheet, edit, alone, newPage, after, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone?: (loan: Loan) => void; newPage: () => void; after?: { text: string; count: string; go: () => void }; example?: () => void; readOnly?: boolean }) {
+export function SheetView({ book, sheet, edit, alone, newPage, after, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone?: (loan: Loan) => void; newPage: () => void; after?: { label: string; text: string; count: string; go: () => void }; example?: () => void; readOnly?: boolean }) {
   const page = useMemo(() => build(sheet.ref), [sheet.ref])
   const [draft, setDraft] = useState('')
   // The maths keys come when the student starts to write, and then they stay, so nothing jumps.
@@ -294,7 +294,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                     if (draft.trim() && !pasted) write(draft)
                   }}
                 >
-                  <input ref={input} value={draft} onFocus={() => setKeys(true)} onChange={(e) => { setDraft(e.target.value); setNote(null); if (!e.target.value) setPasted(false) }} onPaste={() => by === 'you' && setPasted(true)} placeholder={sheet.entries.length ? 'Next line' : 'Write your first line'} aria-label="Write a line of working" autoComplete="off" autoCapitalize="off" spellCheck={false} />
+                  <input ref={input} value={draft} onFocus={() => setKeys(true)} onChange={(e) => { setDraft(e.target.value); setNote(null); if (!e.target.value) setPasted(false) }} onPaste={() => by === 'you' && setPasted(true)} placeholder={page.figure ? (sheet.entries.length ? 'Next line' : 'First line') : sheet.entries.length ? 'Write your next line' : 'Write your first line'} aria-label="Write a line of working" autoComplete="off" autoCapitalize="off" spellCheck={false} />
                   <button className="solid" disabled={!draft.trim() || pasted}>Check line</button>
                 </form>
               </li>
@@ -400,8 +400,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
         )}
         {!next && !owed.length && !readOnly && after && (
           <>
-            <button className="solid big" onClick={after.go}>Next on your worksheet</button>
-            <p className="fine upcoming">{after.count}. Next: {written(after.text)}</p>
+            <button className="solid big" onClick={after.go}>{after.label}</button>
+            <p className="fine upcoming">{after.text ? <>{after.count}. Next: {written(after.text)}</> : after.count}</p>
           </>
         )}
         {!next && !owed.length && !readOnly && !after && <button className="solid big" onClick={newPage}>Start a new problem</button>}
@@ -417,6 +417,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             if (seen.length) update((s) => ({ ...s, shown: [...new Set([...(s.shown ?? []), ...seen])] }))
           }}
           read={(text) => readAnswer(page, text)}
+          have={doneMoves(sheet)}
           show={(text) => <Ink text={text} page={page} />}
           keep={(lines, told) => {
             setPaste(false)
@@ -445,12 +446,14 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   )
 }
 
-function PasteBox({ close, read, show, keep }: { close: (lines: ReturnType<typeof readAnswer>['lines']) => void; read: (t: string) => ReturnType<typeof readAnswer>; show: (t: string) => React.ReactNode; keep: (l: ReturnType<typeof readAnswer>['lines'], told: boolean) => void }) {
+function PasteBox({ close, read, have, show, keep }: { have: string[]; close: (lines: ReturnType<typeof readAnswer>['lines']) => void; read: (t: string) => ReturnType<typeof readAnswer>; show: (t: string) => React.ReactNode; keep: (l: ReturnType<typeof readAnswer>['lines'], told: boolean) => void }) {
   const [text, setText] = useState('')
   const got = useMemo(() => read(text), [text]) // eslint-disable-line
   const wrong = got.lines.filter((l) => l.mark.status === 'no').length
   // Some lines are cut out of a longer sentence. Those are shown, but not judged and not kept.
   const checked = got.lines.filter((l) => l.mark.status !== 'huh')
+  const mine = (l: (typeof got.lines)[number]) => l.mark.status !== 'no' && !!l.mark.move && have.includes(l.mark.move)
+  const fresh = checked.filter((l) => l.mark.status !== 'no' && !mine(l)).length
   return (
     <Dialog title="Paste an answer you were given" close={() => close(got.lines)}>
       <p>It can be from a chatbot, a friend or an answer key. I’ll check every line, then put it on your page in red, because you didn’t write it.</p>
@@ -460,12 +463,13 @@ function PasteBox({ close, read, show, keep }: { close: (lines: ReturnType<typeo
         {got.lines.map((l, i) => (
           <li key={i} className={l.mark.status === 'no' ? 'wrong' : ''}>
             <span className="lent">{show(l.text)}</span>
-            <small>{l.mark.status === 'no' ? `Wrong. ${l.mark.note}` : l.mark.status === 'huh' ? 'Not checked. I couldn’t make sense of the words around it.' : 'True'}</small>
+            <small>{l.mark.status === 'no' ? `Wrong. ${l.mark.note}` : l.mark.status === 'huh' ? 'Not checked. I couldn’t make sense of the words around it.' : mine(l) ? 'True, and you already did this step' : 'True'}</small>
           </li>
         ))}
       </ol>
       {checked.length > 0 && wrong === checked.length && <p className="note bad">Every line here is wrong, so there’s nothing worth putting on your page.</p>}
-      {checked.length > wrong && <button className="solid big" onClick={() => keep(checked, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
+      {checked.length > wrong && !fresh && <><p className="note">There’s nothing to borrow here. You already did {checked.length - wrong === 1 ? 'the step that’s true' : 'every step that’s true'}, so your page stays in your own ink.</p><button className="solid big" onClick={() => close([])}>Back to my page</button></>}
+      {fresh > 0 && <button className="solid big" onClick={() => keep(checked, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
     </Dialog>
   )
 }

@@ -244,7 +244,7 @@ const kinds: Record<string, (seed: number, ref: Ref) => Check> = {
     const to = at(3 * v[key])
     return {
       kind: 'scale', title: `What does the ${name(key)} do to the ${name(want)}?`,
-      guess: { ask: `Look back at your problem: ${page.prompt} Double the ${name(key)} and keep the rest. What happens to the ${name(want)}?`, options: shown.map((i) => options[i]), right: shown.indexOf(right), why: `It goes from ${f(base, 2)} to ${f(base * times, 2)}. Seeing how one number pulls on another is a quick way to catch a wrong answer.` },
+      guess: { ask: `Look back at your problem: ${page.prompt} Double the ${name(key)} and keep the rest. What happens to the ${name(want)}?`, options: shown.map((i) => options[i]), right: shown.indexOf(right), why: `It goes from ${f(base, 2)} to ${f(base * times, 2)}. When you know roughly what should happen, a wrong answer jumps out at you.` },
       task: `Change the ${name(key)} until the ${name(want)} is ${f(to, 2)}.`,
       start: { n: v[key], base },
       controls: [{ key: 'n', label: name(key)[0].toUpperCase() + name(key).slice(1), min: v[key] / 2, max: v[key] * 4, step: v[key] / 4, unit: rules[k].letters[key][1] ? ` ${rules[k].letters[key][1]}` : '' }],

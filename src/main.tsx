@@ -5,7 +5,7 @@ import '@fontsource-variable/besley'
 import '@fontsource/mynerve/400.css'
 import '@fontsource-variable/caveat'
 import './style.css'
-import { fresh, starters } from './pages.ts'
+import { build, fresh, starters } from './pages.ts'
 import { alike, exampleBook, isDue, load, loansOn, newSheet, paid, save, standing, unpack } from './book.ts'
 import { readGuide } from './bring.ts'
 import type { Book, Loan } from './book.ts'
@@ -16,22 +16,33 @@ import { LoanCard } from './Card.tsx'
 import { NewProblem } from './New.tsx'
 import { ExamPrep } from './Exam.tsx'
 import { Sidebar, Toast } from './Sidebar.tsx'
-import type { View } from './Sidebar.tsx'
 import { drop, titleOf, undo, untouched } from './threads.ts'
+import { address, onTop, placeOf } from './where.ts'
+import type { View } from './where.ts'
+import { nextUp } from './next.ts'
+import { plan, topicOf } from './exam.ts'
+import type { Task } from './exam.ts'
 import type { Gone } from './threads.ts'
 
 const shared = location.hash.startsWith('#page=') ? unpack(location.hash.slice(6)) : null
 
 function App() {
-  const [book, setBook] = useState<Book>(() => shared ?? load(starters[0]))
-  // Someone new lands where they can type, with the idea shown underneath. After that, the last thread opens.
-  const [view, setView] = useState<View>(() => (!shared && book.sheets.every((s) => untouched(book, s)) && !book.guides?.length ? 'new' : 'thread'))
-  const [test, setTest] = useState<string | null>(null)
+  const [first] = useState(() => placeOf(location.hash))
+  const [book, setBook] = useState<Book>(() => {
+    if (shared) return shared
+    const b = load(starters[0])
+    const id = first.thread ?? b.loans.find((l) => l.id === first.loan)?.sheet
+    return b.sheets.some((s) => s.id === id) ? { ...b, open: id! } : b
+  })
+  // Without an address the app opens where a new problem starts, with what to do next above it.
+  const [view, setView] = useState<View>(() => (shared || (first.view === 'thread' && book.open === (first.thread ?? book.loans.find((l) => l.id === first.loan)?.sheet)) ? 'thread' : first.view === 'thread' ? 'new' : first.view))
+  const [test, setTest] = useState<string | null>(() => (book.loans.some((l) => l.id === first.loan) ? first.loan! : null))
+  const [mock, setMock] = useState(first.test ?? '')
   const [list, setList] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [over, setOver] = useState(false)
   const [gone, setGone] = useState<Gone | null>(null)
-  const [demo, setDemo] = useState<Book | null>(null)
+  const [demo, setDemo] = useState<Book | null>(() => (first.example ? exampleBook() : null))
   const [kept, setKept] = useState(true)
   const [again, setAgain] = useState('')
   useEffect(() => {
@@ -57,27 +68,63 @@ function App() {
     setBook((b) => ({ ...b, open: id }))
     setView('thread')
   }
-  const take = (ref: Ref, built?: boolean) => {
+  const go = (v: View) => {
+    setMock('')
+    setView(v)
+    scrollTo(0, 0)
+  }
+  const work = () => go(untouched(book, sheet) ? 'new' : 'thread')
+  const take = (ref: Ref, built?: boolean, via?: string) => {
+    const from = (id: string) => via && setBook((b) => ({ ...b, sheets: b.sheets.map((x) => (x.id === id ? { ...x, via } : x)) }))
     // The same problem on a clean page would let borrowed ink be copied in blue.
     const owed = book.sheets.find((x) => alike(x.ref, ref) && loansOn(book, x).some((l) => !paid(l)))
     if (owed) {
       setAgain(owed.id)
+      from(owed.id)
       return show(owed.id)
     }
     // A question of the student's own homework opens again as it was left.
     const mine = !built && book.sheets.find((x) => alike(x.ref, ref) && x.entries.length)
-    if (mine) return show(mine.id)
+    if (mine) {
+      from(mine.id)
+      return show(mine.id)
+    }
     // One of the built-in problems comes with new numbers the second time.
     const had = book.sheets.some((x) => alike(x.ref, ref) && (x.entries.length || loansOn(book, x).length))
-    const s = newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref)
+    const s = { ...newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref), via }
     // An untouched page is replaced, so the list only holds pages with work on them.
     setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
     setView('thread')
+    scrollTo(0, 0)
+  }
+  const doTask = (t: Task) => {
+    if (t.loan) {
+      const id = t.loan.sheet
+      setBook((b) => ({ ...b, sheets: b.sheets.map((x) => (x.id === id ? { ...x, via: 'plan' } : x)) }))
+      return alone(t.loan)
+    }
+    if (t.topic) return take(t.topic.ref, true, 'plan')
+    go('exam')
   }
   // What is left of the worksheet this problem came from, in its own order.
   const asked = useMemo(() => (book.guides ?? []).map((g) => readGuide(g.text).filter((f) => f.ref)).find((list) => list.some((f) => alike(f.ref!, sheet.ref))) ?? [], [book.guides, sheet.ref])
   const left = asked.filter((f) => standing(book, f.ref!) === 'new')
-  const after = asked.length > 1 && left[0] ? { text: left[0].text, count: `${asked.length - left.length} of ${asked.length} opened`, go: () => take(left[0].ref!) } : undefined
+  /** Where to go once this page is done: on with the practice test, the plan or the worksheet that it came from. */
+  const onward = () => {
+    const from = book.mocks?.find((m) => m.id === sheet.via)
+    if (from) {
+      const missed = from.items.filter((i) => !i.ok && standing(book, i.ref) !== 'finished' && !alike(i.ref, sheet.ref))
+      if (missed[0]) return { label: 'Next one you missed', text: build(missed[0].ref).prompt, count: `${missed.length} still to work through`, go: () => take(missed[0].ref, false, from.id) }
+      return { label: 'Back to your practice test', text: '', count: 'That was the last one you missed. Take a new test when you’re ready.', go: () => { go('exam'); setMock(from.id) } }
+    }
+    if (sheet.via === 'plan' && book.exam) {
+      const todo = plan(book)[0].tasks.filter((t) => !t.done && t.loan?.sheet !== sheet.id && t.topic?.key !== topicOf(sheet.ref))
+      if (todo[0]) return { label: 'Next in your plan', text: todo[0].text, count: `${todo.length} left for today`, go: () => doTask(todo[0]) }
+      return { label: 'Back to your plan', text: '', count: 'That’s everything for today.', go: () => go('exam') }
+    }
+    if (asked.length > 1 && left[0]) return { label: 'Next on your worksheet', text: left[0].text, count: `${asked.length - left.length} of ${asked.length} opened`, go: () => take(left[0].ref!) }
+  }
+  const after = shared || demo ? undefined : onward()
   const closeList = useCallback(() => setList(false), [])
   const remove = (id: string) => {
     const out = drop(book, id, () => newSheet(starters[0]))
@@ -108,21 +155,25 @@ function App() {
     addEventListener('drop', drop)
     return () => { clearTimeout(leave); removeEventListener('dragover', move); removeEventListener('drop', drop) }
   }, [alonePage])
-  // The Back button closes whatever is open on top of the page, instead of leaving the app.
-  const away = !!loan || view !== 'thread' || !!demo
+  const here = address({ view, thread: sheet.id, test: mock || undefined, loan: test ?? undefined, example: !!demo })
   useEffect(() => {
-    if (away && !history.state?.in) history.pushState({ in: true }, '')
-    else if (!away && history.state?.in) history.back()
-  }, [away])
+    const now = address(placeOf(location.hash))
+    if (shared || here === now) return
+    history[onTop(now) && !onTop(here) ? 'replaceState' : 'pushState'](null, '', here === '#/' ? location.pathname + location.search : here)
+  }, [here])
   useEffect(() => {
-    const back = () => {
-      if (history.state?.in) return
-      setTest(null)
-      setDemo(null)
-      setView('thread')
+    if (shared) return
+    const move = () => {
+      const to = placeOf(location.hash)
+      setDemo((d) => (to.example ? (d ?? exampleBook()) : null))
+      setTest(to.loan ?? null)
+      setMock(to.test ?? '')
+      setList(false)
+      if (to.thread) setBook((b) => (b.sheets.some((s) => s.id === to.thread) ? { ...b, open: to.thread! } : b))
+      setView(to.view)
     }
-    addEventListener('popstate', back)
-    return () => removeEventListener('popstate', back)
+    addEventListener('popstate', move)
+    return () => removeEventListener('popstate', move)
   }, [])
   return (
     <div className={alonePage ? 'shell focus' : 'shell'}>
@@ -131,7 +182,7 @@ function App() {
           book={book}
           view={view}
           waiting={open}
-          go={setView}
+          go={go}
           open={show}
           edit={setBook}
           remove={remove}
@@ -142,12 +193,12 @@ function App() {
       <div className="stage">
       <header className="top">
         {!alonePage && <button className="menu" onClick={() => setList(true)}>Threads{open > 0 && <b>{open}</b>}</button>}
-        <button className="brand" onClick={() => { setTest(null); setDemo(null); setView('thread') }} aria-label="Borrowed Ink, back to my work">
+        <button className="brand" onClick={() => { setTest(null); setDemo(null); go('new') }} aria-label="Borrowed Ink, start page">
           <span className="b-lent">Borrowed</span> <span className="b-you">Ink</span>
         </button>
         {shared ? <p className="shared">A page shared with you</p> : (
           <nav>
-            {loan ? <button onClick={() => leave(loan.sheet)}>Leave the exam book</button> : demo ? null : <button onClick={() => setView('new')}>New problem</button>}
+            {loan ? <button onClick={() => leave(loan.sheet)}>Leave the exam book</button> : demo ? null : <button onClick={() => go('new')}>New problem</button>}
           </nav>
         )}
       </header>
@@ -183,13 +234,13 @@ function App() {
           <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={alone} newPage={() => {}} readOnly />
         </main>
       ) : view === 'new' ? (
-        <NewProblem book={book} edit={setBook} take={take} dropped={file} taken={() => setFile(null)} example={() => setDemo(exampleBook())} />
+        <NewProblem book={book} edit={setBook} take={take} next={nextUp(book)} follow={(n) => (n.loan ? alone(n.loan) : n.thread ? show(n.thread) : go('exam'))} dropped={file} taken={() => setFile(null)} example={() => setDemo(exampleBook())} />
       ) : view === 'exam' ? (
-        <ExamPrep book={book} edit={setBook} take={take} alone={alone} add={() => setView('new')} />
+        <ExamPrep book={book} edit={setBook} take={take} doTask={doTask} open={mock} setOpen={(id) => { setMock(id); scrollTo(0, 0) }} />
       ) : view === 'card' ? (
-        <LoanCard book={book} alone={alone} open={show} close={() => setView('thread')} />
+        <LoanCard book={book} alone={alone} open={show} close={work} />
       ) : (
-        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => setView('new')} after={after} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
+        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => go('new')} after={after} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
       )}
       </div>
       {over && <div className="drop-here"><p>Drop it here and I’ll read it</p></div>}

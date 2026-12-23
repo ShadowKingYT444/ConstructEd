@@ -8,6 +8,7 @@ import { standing, uid } from './book.ts'
 import type { Book, Guide } from './book.ts'
 import { written } from './Bits.tsx'
 import { readFile } from './files.ts'
+import type { Next } from './next.ts'
 
 /** Where a built-in problem stands in the list. */
 const shelf = (r: Ref) => { const s = build(r).subject; return s === 'Trigonometry' ? 'Geometry' : /Word|Fractions/.test(s) ? 'Numbers' : s }
@@ -64,9 +65,9 @@ function Idea({ example }: { example: () => void }) {
   )
 }
 
-type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean) => void; dropped: File | null; taken: () => void; example: () => void }
+type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean) => void; dropped: File | null; taken: () => void; example: () => void; next: Next[]; follow: (n: Next) => void }
 
-export function NewProblem({ book, edit, take, dropped, taken, example }: Props) {
+export function NewProblem({ book, edit, take, dropped, taken, example, next, follow }: Props) {
   const [text, setText] = useState('')
   const [from, setFrom] = useState<{ name: string; photo?: string } | null>(null)
   const [share, setShare] = useState<number | null>(null)
@@ -147,6 +148,12 @@ export function NewProblem({ book, edit, take, dropped, taken, example }: Props)
       {tried && only && !only.ref && <p className="note bad" role="alert">I can’t check this one yet. {only.why}</p>}
       {tried && text.trim() && !found.length && <p className="note bad" role="alert">I can’t see a problem in there that I know how to check. Try an equation, a shape with its measurements, or one of the problems below.</p>}
       {found.length > 1 && <section><h2>{good.length === 0 ? 'I read these, but can’t check them yet' : good.length === 1 ? 'I found one problem I can check' : `I found ${good.length} problems. Pick one to start`}</h2><Problems book={book} list={found} take={(ref) => { shelve(text, from?.name ?? `${good.length} problems you typed`); take(ref) }} /></section>}
+      {next.length > 0 && !text && (
+        <section className="today">
+          <h2>Pick up where you left off</h2>
+          <ul>{next.map((n, i) => <li key={n.id}><span><b>{n.text}</b><small>{n.why}</small></span><button className={i ? 'quiet' : 'solid'} onClick={() => follow(n)}>{n.act}</button></li>)}</ul>
+        </section>
+      )}
       {guides.length > 0 && !text && (
         <section>
           <h2>Your worksheets</h2>

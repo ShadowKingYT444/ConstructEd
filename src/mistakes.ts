@@ -238,9 +238,9 @@ export function systemSlip(l: Line, eqs: number[][]): string | undefined {
   if (said) return said
   // One of the plain numbers was not multiplied along with its line.
   for (let m = 1; m < 7; m++) for (const n of [1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6]) {
-    if ((m === 1 && Math.abs(n) === 1) || !same(m * at[2] + n * at[3], 0)) continue
+    // Nobody doubles both lines when they could be added as they are, so 2 and 2 is no slip to name.
+    if ((m === 1 && Math.abs(n) === 1) || [2, 3, 5].some((k) => m % k === 0 && n % k === 0) || !same(m * at[2] + n * at[3], 0)) continue
     const K = m * at[0] + n * at[1]
     for (const [u, v] of [[1, Math.sign(n)], [1, n], [m, Math.sign(n)]]) if ((u !== m || v !== n) && same(got, (u * c1 + v * c2) / K)) return 'Multiply the whole line, the plain number too. One of them was left as it was.'
   }
-  return put()
 }

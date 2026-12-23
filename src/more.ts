@@ -295,7 +295,14 @@ export function derive(p: Ref['p']): Page {
         const line = at(f, 1)
         if (line && !at(q, 0) && same(at(q, 1), 2 * at(f, 2) + line)) return `The graph of ${pretty(`${line}x`)} is a straight line, so its slope is one number. No x is left in that term.`
         if (off.length && off.every((t) => same(at(q, t[1] - 1), -t[0] * t[1]))) return 'Each term keeps its own sign when you take the derivative.'
-        if (off.length && off.every((t) => !at(q, t[1] - 1))) return `The ${part(off[0][1])} leaves something behind too. What is it?`
+        // What did they write in place of the term that went wrong?
+        const extra = q.filter(([v, k]) => !same(at(d, k), v))
+        if (off.length === 1 && extra.length === 1) {
+          const [[v, k], [w, j]] = [off[0], extra[0]]
+          if (same(w, v * k) && j !== k - 1) return `The ${pretty(String(w))} in front is right, but the power on that term isn’t. It goes down by exactly one.`
+          if (j === k - 1 && k > 1) return `The power on the ${part(k)} is right now. The number in front of it isn’t: multiply the old number by the old power.`
+        }
+        if (off.length && !extra.length) return `The ${part(off[0][1])} leaves something behind too. What is it?`
         if (off.length) return `Look again at what the ${part(off[0][1])} turns into.`
       },
     }),

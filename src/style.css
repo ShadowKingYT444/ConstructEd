@@ -605,7 +605,7 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 .test li { padding: 16px 0; border-bottom: 1.5px solid var(--rule); font-size: 19px; }
 .test li:last-child { border-bottom: 0; }
 .test label { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 16px; }
-.test input { flex: 1; max-width: 380px; height: 48px; padding: 0 12px; border: 0; border-bottom: 1.5px solid var(--print); background: none; font: 400 26px/1 var(--hand-you); color: var(--you); }
+.test input { flex: 1; min-width: 0; width: 100%; max-width: 380px; height: 48px; padding: 0 12px; border: 0; border-bottom: 1.5px solid var(--print); background: none; font: 400 26px/1 var(--hand-you); color: var(--you); }
 .verdict { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; font-size: 16px; }
 .verdict .ink { font: 400 24px/1.2 var(--hand-you); color: var(--you); margin-left: 6px; }
 @media (max-width: 820px) { .today li { flex-wrap: wrap; } .today li button { flex: 1; } .ahead li { grid-template-columns: 1fr; gap: 2px; } .exam-prep th, .exam-prep td { padding: 8px 8px; font-size: 15px; } .paper.test { padding: 8px 16px 14px 38px; } .fields input { min-width: 0; width: 100%; } .fields label { width: 100%; } }
@@ -647,3 +647,7 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 .idea.lifted .you:last-child { transform: translateY(24px) rotate(-6deg); }
 .mini { padding-bottom: 30px; }
 @media (max-width: 820px) { .new .kinds > div { grid-template-columns: 1fr; gap: 4px; } .new .kinds h3 { line-height: 1.4; } }
+
+.verdict { flex-wrap: wrap; }
+.verdict .fine { flex-basis: 100%; margin: 0; max-width: 60ch; }
+@media (max-width: 820px) { .paper.test { padding: 8px 16px 16px 38px; } }

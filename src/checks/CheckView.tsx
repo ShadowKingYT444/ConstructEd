@@ -1,5 +1,5 @@
 // One check, in three moves: say what you expect, make it happen, then see how the two compare.
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { build } from '../pages.ts'
 import { rules, solve } from '../formula.ts'
 import type { Ref } from '../pages.ts'
@@ -16,6 +16,13 @@ export function CheckView({ of, at, save, next }: { of: Ref; at: Checked; save: 
   const [note, setNote] = useState('')
   const set = (more: Partial<State>) => { setNote(''); setS((o) => ({ ...o, ...more }) as State) }
   const guessed = at.guess !== undefined
+  const play = useRef<HTMLDivElement>(null)
+  const before = useRef(guessed)
+  // The figure opens under the guess, which is often below the edge of the screen.
+  useEffect(() => {
+    if (guessed && !before.current) setTimeout(() => play.current?.closest('.check')?.querySelector('.guess [role=status]')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 80)
+    before.current = guessed
+  }, [guessed])
   const right = guessed && at.guess === check.guess.options[check.guess.right]
   const mark = () => {
     const ok = check.ok(s)
@@ -45,7 +52,7 @@ export function CheckView({ of, at, save, next }: { of: Ref; at: Checked; save: 
         {guessed ? <p role="status"><b>{right ? 'Yes.' : 'Not quite.'}</b> {check.guess.why}</p> : <p className="fine">Go with your gut. This isn’t graded.</p>}
       </div>
       {guessed && (
-        <div className="play">
+        <div className="play" ref={play}>
           <p className="task">{check.task}</p>
           {at.kind === 'scale' ? pull() : Figure ? <Figure s={s} set={set} /> : <Suspense fallback={<p className="fine">Loading the 3D view…</p>}><Solid kind={at.kind} s={s} /></Suspense>}
           {!at.ok && (

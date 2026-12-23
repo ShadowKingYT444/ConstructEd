@@ -92,7 +92,16 @@ function beside(page: Page, raw: string): Mark | undefined {
   }
 }
 
-export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
+const doing = '(?:(?:i|we|so|then|and|you)\\s+)*(?:subtract|add|divid|multipl|times|took|take|taking|minus|plus|mov|factor|expand|distribut|simplif|cancel|squar|becaus|since|by|using|from|combin|collect|gather|substitut|plug|put|check|answer|final|step|both sides|same as|open|swap|root|undo)'
+/** The maths of a line without what the student wrote next to it, such as "(divide by 3)", ", because I took 5 away" or "so". */
+const unremarked = (raw: string) =>
+  raw
+    .replace(new RegExp(`\\s*[([]\\s*${doing}[^()[\\]]*(?:\\([^()]*\\)[^()]*)*[)\\]]\\s*$`, 'i'), '')
+    .replace(new RegExp(`\\s*(?:[,;:|]|--?|–|—|<-+|←)?\\s+${doing}.*$`, 'i'), '')
+    .replace(new RegExp(`^\\s*${doing}[^:=]*:\\s*`, 'i'), '')
+    .replace(/^\s*(?:(?:so|then|therefore|thus|hence|now|next|which means|that means|this means|this gives|gives|we get|i get|i got)\b[\s,:]*|[∴⇒→]\s*|[=-]+>\s*|(?:step\s*)?\d+\s*[.):]\s+)+/i, '')
+
+export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = [], prose = false): Mark {
   if (raw.length > 400) return { status: 'huh', note: 'That’s too long for one line. Write one step on each line.' }
   // "m = 3, b = −1" is two lines in one.
   const two = page.ref.family === 'slope' ? raw.match(/^\s*([mb])\s*=\s*([-−\d./]+)\s*(?:,|;|\band\b|\s)\s*(?!\1)([mb])\s*=\s*([-−\d./]+)\s*$/i) : null
@@ -113,6 +122,12 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
   const aside = beside(page, raw)
   if (aside) return aside
   let mark = judge(page, plainly(page, raw), done, seen)
+  // "3x = 15 (subtract 5)" is a line with a remark beside it.
+  if (!prose && mark.status === 'huh' && /[a-z]{3}/i.test(raw)) {
+    const line = unremarked(raw)
+    const again = line !== raw && /[=<>≤≥]/.test(line) ? judgeLine(page, line, done, seen) : mark
+    if (again.status !== 'huh') return again
+  }
   // "4.5 m" on its own answers the question when that is what the page asks for.
   if ((mark.status === 'huh' || (mark.status === 'no' && page.ref.family === 'derive')) && /^\s*[=≈~]?\s*\d+(?:\.\d+)?\s*[a-z²³/]*\s*$/i.test(raw)) {
     const letter = page.moves[page.moves.length - 1].ink.match(/^([a-z]\w*) ?=/i)?.[1]
@@ -212,7 +227,7 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   // h = h is true, and so is 3(x − 4) = 3x − 12, but neither says anything about this problem.
   const hollow = claims.some((c) => page.names.some(([, n]) => mentions(c, n) || mentions(c, 'x')) && [0.37, 1.91, 2.83].every((k) => holds(c, anywhere(page, k))))
   const text = raw.replace(/\s/g, '').toLowerCase().split('=')
-  if (hollow && text.every((t) => t === text[0])) return { status: 'huh', note: 'That’s always true, so it says nothing about this problem.' }
+  if (text.length > 1 && text.every((t) => t === text[0])) return { status: 'huh', note: 'That’s always true, so it says nothing about this problem.' }
   if (hollow) return { status: 'work', line, note: 'True whatever the numbers are, so it says nothing about this problem yet.' }
   if (!claims.length && !move) {
     const v = value(line.parts[0][0], {})

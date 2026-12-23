@@ -23,7 +23,7 @@ export type Entry = {
 export type Level = 'idea' | 'ink'
 export type Try = { t: number; ref: Ref; ok: boolean; text: string; pts?: Pt[]; note: string }
 export type Loan = { id: string; sheet: string; ref: Ref; move: string; level: Level; from: From; t: number; tries: Try[]; kept: number; due: number; whole?: boolean }
-export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean; /** Steps the student has seen in an answer that was pasted and then closed. */ shown?: string[]; name?: string; pin?: boolean; talk?: Said[]; checks?: Checked[] }
+export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean; /** Steps the student has seen in an answer that was pasted and then closed. */ shown?: string[]; name?: string; /** Opened from the exam plan, or from the practice test with this id. */ via?: string; pin?: boolean; talk?: Said[]; checks?: Checked[] }
 /** One message in the thread's talk with the tutor. */
 export type Said = { t: number; by: 'you' | 'tutor'; text: string }
 /** One interactive check: which one, what the student expected first, and how many tries it took. */

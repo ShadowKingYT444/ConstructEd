@@ -1046,7 +1046,16 @@ function system(p: Ref['p']): Page {
       },
     ],
     partly: (l) => (mentions(l.parts[0], 'x') && mentions(l.parts[0], 'y') ? (l.parts[0].some((n) => isName(n, 'x') || isName(n, 'y')) ? 'True. Now put that into the other line, so only one letter is left.' : 'True. There are still two letters in it.') : undefined),
-    wrong: (l) => {
+    wrong: (l, _done, seen) => {
+      // One letter is right already, so the other is tried together with it.
+      const [, n, v] = l.raw.match(/^\s*([xy])\s*=\s*([-−]?\d+(?:\.\d+)?)\s*$/) ?? []
+      const has = n === 'x' ? 'y' : 'x'
+      if (n && (seen ?? []).some((t) => new RegExp(`(?:^|[^\\w])${has}\\s*=\\s*${show(at[has]).replace('−', '[-−]').replace('.', '\\.')}(?![\\d.])`).test(t))) {
+        const put = { [n]: Number(v.replace('−', '-')), [has]: at[has] } as { x: number; y: number }
+        const off = [[a1, b1, c1], [a2, b2, c2]].findIndex(([a, b, c]) => !same(a * put.x + b * put.y, c))
+        const [a, b, c] = [[a1, b1, c1], [a2, b2, c2]][off]
+        return `You have ${has} = ${show(at[has])}. Put ${n} = ${show(put[n as 'x'])} next to it, and the ${off ? 'second' : 'first'} equation says ${show(a * put.x + b * put.y)} = ${show(c)}.`
+      }
       const early = ['x', 'y'].some((n) => (l.raw.match(new RegExp(n, 'g')) ?? []).length > 1) ? systemSlip(l, [[a1, b1, c1], [a2, b2, c2]]) : undefined
       if (early) return early
       if (twist(k1 * g1 + s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Do the same thing on both sides: if you ${add ? 'add' : 'subtract'} the left sides, ${add ? 'add' : 'subtract'} the right sides too.`
@@ -1292,7 +1301,7 @@ function slope(p: Ref['p']): Page {
     moves,
     skips: ['place'],
     way: (l) => (/\(\s*x|x\s*[-+−]\s*\d+\s*\)/.test(l.raw) && mentions(l.parts[0], 'y') && !has(l, 'b', 'm') ? 'This form uses the slope and one point, so it needs no b.' : undefined),
-    partly: (l) => (has(l, 'x', 'y') && !has(l, 'b', 'm') ? 'True for this line. The problem asks for it as y = mx + b, so get y on its own and tidy up the other side.' : has(l, 'b') && has(l, 'x', 'y') ? 'True. Now put one of the two points in for x and y.' : has(l, 'b') && has(l, 'm') ? 'True. One point gives one equation. The slope, or the other point, gives you the next one.' : relates(l, 'm') || relates(l, 'b') ? unused : undefined),
+    partly: (l) => (!all && has(l, 'x', 'y') && !has(l, 'b') ? 'True, that’s the whole line, and its slope is in there. Write the slope on its own, as m = a number.' : has(l, 'x', 'y') && !has(l, 'b', 'm') ? 'True for this line. The problem asks for it as y = mx + b, so get y on its own and tidy up the other side.' : has(l, 'b') && has(l, 'x', 'y') ? 'True. Now put one of the two points in for x and y.' : has(l, 'b') && has(l, 'm') ? 'True. One point gives one equation. The slope, or the other point, gives you the next one.' : relates(l, 'm') || relates(l, 'b') ? unused : undefined),
   }
 }
 
