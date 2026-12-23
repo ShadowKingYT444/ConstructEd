@@ -13,6 +13,9 @@ test('finds terms, questions and lists in notes from different subjects', () => 
   assert.deepEqual(war.map((p) => p.cue), ['Militarism', 'Alliances', 'Treaty of Versailles, part 1 of 2', 'Treaty of Versailles, part 2 of 2'])
   assert.deepEqual(pointsIn('el perro - the dog\nla casa - the house').map((p) => [p.cue, p.text]), [['el perro', 'the dog'], ['la casa', 'the house']])
   assert.deepEqual(pointsIn('Q: Where does aerobic respiration happen?\nA: In the mitochondria.').map((p) => [p.cue, p.text]), [['Where does aerobic respiration happen?', 'In the mitochondria.']])
+  assert.deepEqual(pointsIn('Term\tDefinition\nIonic bond\ttransfer of electrons between atoms\nCovalent bond   two atoms share electrons').map((p) => [p.cue, p.text]), [['Ionic bond', 'transfer of electrons between atoms'], ['Covalent bond', 'two atoms share electrons']])
+  assert.deepEqual(pointsIn('Coefficient: the number in front of a variable\nConstant - a number that does not change\nVertex: the highest or lowest point of a parabola').map((p) => p.cue), ['Coefficient', 'Constant', 'Vertex'])
+  assert.deepEqual(pointsIn('Photosynthesis\n- Plants use it to make glucose\n- Equation: carbon dioxide and water make glucose and oxygen\n- Takes place in chloroplasts').map((p) => p.cue).sort(), ['Photosynthesis', 'Photosynthesis: equation'])
   assert.deepEqual(pointsIn('Name: ______\nPage 2\nhttps://example.com'), [])
 })
 

@@ -1,11 +1,11 @@
 # Demo script
 
-About two and a half minutes. Everything on screen is live, so nothing needs to be faked or edited in. `scripts/screens.mjs` plays these scenes in this order in one window.
+Just under three minutes. If your limit is shorter, leave out scenes 5 and 7. Everything on screen is live, so nothing needs to be faked or edited in. `scripts/screens.mjs` plays these scenes in this order in one window.
 
 **Before you record**
 
 - Open the app in a new private window at 1440 × 900, so there are no threads yet.
-- Have a photo of a worksheet ready. `e2e/files/photo.png` works.
+- Have a photo of a worksheet and some notes from another subject ready. `e2e/files/photo.png` and `e2e/files/biology.txt` work.
 - Have this text on your clipboard for scene 6:
 
 ```
@@ -23,8 +23,9 @@ x = 6
 | **5. 1:08** | Press **New problem**, type `A ball is kicked at 18 m/s at 50°. How long is it in the air?`, Enter. Press **Check I get it**, pick an answer, move **Upward speed** and turn the picture. | "Getting it right isn't the same as getting it. So it asks what I expect first, then lets me try it. The code measures what I built." |
 | **6. 1:28** | Press **New problem**, type `4(x + 3) = 2x + 20`, Enter. Press **Paste an answer from a chatbot**, paste, then **Leave out 1 wrong line and put the rest in red**. | "This came from a chatbot, and one line is wrong. It finds that line, and the rest goes on my page in red, because I didn't write it." |
 | **7. 1:46** | Press **New problem** and drop in the photo. Press **Use these 5 problems**. | "I can start from a photo of my homework. It's read right here in the browser, and nothing gets uploaded." |
-| **8. 2:00** | Press **Exam prep**, pick a date five days away and press **Make my plan**. Press **6 questions** to show the practice test. | "I tell it when my test is. Borrowed steps come first, topics come back after a gap, and practice tests use new numbers with no help." |
-| **9. 2:18** | Press **Loan card**. | "In one school study, students who practised with plain ChatGPT-style help scored 17 percent lower once it was gone. Help is fine. You just have to pay it back. This is Borrowed Ink." |
+| **8. 2:00** | Press **New problem** and drop in the biology notes. Press **Learn these notes**. Type `water moves through a membrane from low to high concentration`, Enter. Then press **Lift the red ink**. | "It isn't only maths. I write what I remember, and the words I missed show up in red. It even noticed I had high and low the wrong way round. Then the red goes, and I put those words back myself." |
+| **9. 2:24** | Press **Exam prep**, pick a date five days away and press **Make my plan**. Press **6 questions** to show the practice test. | "I tell it when my test is. Borrowed steps come first, topics come back after a gap, and practice tests use new numbers with no help." |
+| **10. 2:42** | Press **Loan card**. | "In one school study, students who practised with plain ChatGPT-style help scored 17 percent lower once it was gone. Help is fine. You just have to pay it back. This is Borrowed Ink." |
 
 **30 second version:** scenes 1, 3 and 4. After scene 1 press **See the full example**, then **Lift the borrowed ink**, then **Do line 1 alone**. Type the line and press **Tape it into my page**.
 
@@ -33,6 +34,7 @@ x = 6
 - *Does AI grade this?* No. The code puts the real numbers into your line and sees if it's true. There's no language model in the app.
 - *What does it say when I'm wrong?* Type `x = 5` for `3(x - 4) = x + 6`. It answers "with x = 5 the problem says 3 = 11". That's free, because it doesn't give the step away.
 - *What if I do it a different way?* Any true line counts. Try `A = sqrt(18*5*5*8) = 60` on the first triangle.
+- *How does it mark biology?* It doesn't decide what's true. It compares my words with my own notes, and it says so on the page. Order and "not" are checked too, and I can tap a word if I said it another way.
 - *Does it improve grades?* We haven't tested that with students yet. The write-up has the plan.
 
-The study in scene 9 is [this field experiment](https://pmc.ncbi.nlm.nih.gov/articles/PMC12232635/).
+The study in scene 10 is [this field experiment](https://pmc.ncbi.nlm.nih.gov/articles/PMC12232635/).

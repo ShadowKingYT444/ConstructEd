@@ -76,6 +76,8 @@ export function words(p: Pick<Point, 'cue' | 'text'>, said = '', own: string[] =
 export const keysIn = (p: Pick<Point, 'cue' | 'text'>) => words(p).filter((w) => w.key).length
 
 const bullet = /^\s*(?:[-•*–▪◦‣·●○]|\(?\d{1,2}[.)]|\(?[a-z][.)])\s+/i
+/** Words that only mean something together with the heading they stand under. */
+const vague = /^(?:equation|definition|examples?|function|structure|location|purpose|causes?|effects?|results?|dates?|where|when|why|who|what|how|formula|symptoms?|treatment|(?:key )?features?|process|products?|reactants?|uses?|setting|themes?|author|advantages?|disadvantages?|pros|cons)$/i
 const junk = /^(?:page\s*)?\d+$|^(?:name|date|class|period|teacher)\b.*(?:_{2,}|:\s*$)|https?:|www\.|@\w+\.|^©|all rights reserved/i
 const verb = '(?:is|are|was|were|means|refers to|consists? of|occurs?|happens?|describes?|states?|includes?|contains?|produces?|causes?|stands for)'
 
@@ -83,14 +85,19 @@ const verb = '(?:is|are|was|were|means|refers to|consists? of|occurs?|happens?|d
 export function pointsIn(text: string, skip: string[] = []): Point[] {
   const lines: { text: string; item: boolean; head: boolean; gap: boolean }[] = []
   let open = false
-  for (const raw of text.replace(/\r/g, '').replace(/\*\*|__/g, '').split('\n')) {
+  for (const row of text.replace(/\r/g, '').replace(/\*\*|__(?!_)/g, '').split('\n')) {
+    // Two columns of a table are a term and what it means.
+    const cells = row.replace(bullet, '').trim().split(/\t+| {2,}/).filter(Boolean)
+    if (cells.length === 2 && /^(?:key )?(?:term|word|concept|vocab\w*|name|event)s?$/i.test(cells[0])) continue
+    const raw = cells.length === 2 && cells[0].split(' ').length <= 6 && !/[.:;?!=–-]$/.test(cells[0]) && /^[\p{L}\d“"(]/u.test(cells[1]) ? `${cells[0]}: ${cells[1]}` : row
     const t = raw.replace(bullet, '').replace(/^\s*#+\s*/, '').replace(/\s+/g, ' ').trim()
     if (!t) { open = false; continue }
     if (junk.test(t) || skip.some((s) => s && (t.includes(s) || s.includes(t)))) { open = false; continue }
     const item = bullet.test(raw)
     const last = lines.at(-1)
     // A sentence that runs on over the edge of the page.
-    if (open && last && !item && !/[.:;?!]$/.test(last.text) && last.text.length > 45 && !/^#/.test(raw)) last.text += ` ${t}`
+    const starts = /^[^:.;!?=]{2,60}?(?::|\s[-–—=])\s+\S/.test(t)
+    if (open && last && !item && !starts && !/[.:;?!]$/.test(last.text) && last.text.length > 45 && (/^[\p{Ll}(]/u.test(t) || last.text.length > 72) && !/^#/.test(raw)) last.text += ` ${t}`
     // An answer on the line under its question.
     else if (open && last && !item && /\?$/.test(last.text)) { last.text += ` ${t}`; last.head = false }
     else lines.push({ gap: !open, text: t, item, head: /^\s*#/.test(raw) || (!item && t.split(' ').length <= 8 && !/[.;,!]$/.test(t) && !/\s[-–—=]\s|:\s*\S/.test(t)) })
@@ -118,8 +125,8 @@ export function pointsIn(text: string, skip: string[] = []): Point[] {
     const [, term, def] = l.text.match(/^([^:.;!?=]{2,60}?)\s*(?::|\s[-–—=]|\s=)\s+(\S.*)$/) ?? []
     const [, name] = l.text.match(new RegExp(`^(?:the |an? )?((?:[^\\s.,:;]+ ){0,4}[^\\s.,:;]+) ${verb} `, 'i')) ?? []
     if (q) { flush(); out.push({ cue: q, text: a.replace(/^a(?:nswer)?\s*[:.]\s*/i, '') }) }
-    else if (term && term.split(' ').length <= 7 && !/^(?:e\.?g|i\.?e|note|example|remember|and|or)$/i.test(term)) { flush(); out.push({ cue: term.replace(/^(?:q|a)$/i, head), text: def }) }
-    else if (name && !/^(?:it|this|these|those|they|there|he|she|we|you|that|which|what|who|both|each|some|many|most|all)\b/i.test(name)) { flush(); out.push({ cue: name, text: l.text }) }
+    else if (term && term.split(' ').length <= (/^[“"'‘]/.test(term) ? 16 : 7) && !/^(?:e\.?g|i\.?e|note|example|remember|and|or)$/i.test(term)) { if (!l.item) flush(); out.push({ cue: head && vague.test(term) ? `${head}: ${term.toLowerCase()}` : term.replace(/^(?:q|a)$/i, head), text: def }) }
+    else if (name && !/^[“"'‘(]/.test(name) && !/^(?:it|this|these|those|they|there|he|she|we|you|that|which|what|who|both|each|some|many|most|all)\b/i.test(name)) { flush(); out.push({ cue: name, text: l.text }) }
     else if (head) under.push(/[.;:?!]$/.test(l.text) ? l.text : `${l.text}${l.item ? ';' : '.'}`)
     else if (keysIn({ cue: '', text: l.text }) >= 4) { const cut = l.text.split(' ').slice(0, 4).join(' '); out.push({ cue: `${cut} …`, text: l.text }) }
   })
