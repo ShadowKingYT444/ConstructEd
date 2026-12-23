@@ -46,7 +46,8 @@ export function groups(b: Book, look = '', now = Date.now()): { name: string; th
     const text = [titleOf(s), page.title, page.subject, page.prompt, ...s.entries.map((e) => e.text), ...(s.talk ?? []).map((m) => m.text)].join(' ').toLowerCase()
     return words.every((w) => text.includes(w))
   }
-  const list = b.sheets.filter(hit).sort((x, y) => touched(y) - touched(x))
+  // A clean page nobody has written on is not a thread yet, unless it is the one on the desk.
+  const list = b.sheets.filter((s) => !untouched(b, s) || (s.id === b.open && b.sheets.length > 1)).filter(hit).sort((x, y) => touched(y) - touched(x))
   const age = (s: Sheet) => Math.round((dawn(now) - dawn(touched(s))) / 86_400_000)
   const names: [string, (s: Sheet) => boolean][] = [
     ['Pinned', (s) => !!s.pin],

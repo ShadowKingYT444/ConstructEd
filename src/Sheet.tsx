@@ -3,7 +3,7 @@ import { readLine } from './math.ts'
 import { build } from './pages.ts'
 import type { Pt } from './pages.ts'
 import { answer, bareAnswer, judgeLine, judgeStroke } from './check.ts'
-import type { Mark as Verdict, Reply } from './check.ts'
+import type { Mark as Verdict, } from './check.ts'
 import { readAnswer } from './bring.ts'
 import { borrow, date, doneMoves, inHead, lineOf, loansOn, nextMove, paid, shaky, steps, uid, support, holdsUp } from './book.ts'
 import type { Book, Entry, From, Loan, Sheet } from './book.ts'
@@ -37,7 +37,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   const [note, setNote] = useState<{ bad?: boolean; text: string } | null>(null)
   const [slips, setSlips] = useState(0)
   const [miss, setMiss] = useState<Pt[] | null>(null)
-  const [reply, setReply] = useState<Reply | null>(null)
+  const [older, setOlder] = useState(false)
+  const talk = sheet.talk ?? []
   const [question, setQuestion] = useState('')
   const [helper, setHelper] = useState(false)
   const [paste, setPaste] = useState(false)
@@ -146,7 +147,6 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     edit((b) => after({ ...b, sheets: b.sheets.map((s) => (s.id === sheet.id ? change(s) : s)) }))
   const add = (entries: Entry[], level: (b: Book) => Book = (b) => b) => {
     update((s) => ({ ...s, entries: support([...s.entries, ...entries]), lifted: false }), level)
-    setReply(null)
     setMiss(null)
   }
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
@@ -215,7 +215,6 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   }
   const help = (level: 'nudge' | 'idea' | 'ink') => {
     if (!next) return
-    setReply(null)
     setNote(null)
     if (level === 'nudge') return update((s) => ({ ...s, nudges: [...s.nudges, { t: Date.now(), move: next.id }] }))
     if (level === 'idea') return edit((b) => borrow(b, sheet, next.id, 'idea', 'tutor'))
@@ -281,7 +280,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                     {isPaid && e.by !== 'you' && e.kind === 'line' ? <><Ink text={e.text} page={page} /><Slip loan={loan} /></> : e.kind === 'stroke' ? <span className="ink">{e.text.split(' ').map((w, i) => <span key={i} className="tk" style={{ '--i': i } as React.CSSProperties}>{w}&nbsp;</span>)}</span> : <Ink text={e.text} page={page} />}
                     {e.by !== 'you' && !lifted && !isPaid && e.note && <p className="why">{e.note}</p>}
                   </div>
-                  <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : <small>true</small>}</span>
+                  <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : <small>✓ working</small>}</span>
                 </li>
               )
             })}
@@ -329,19 +328,26 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                   <button onClick={() => help('idea')} disabled={!!idea}><b>Tell me the idea</b><small className="lent-text">borrowed</small></button>
                   <button onClick={() => help('ink')}><b>{next.ink === 'draw' ? 'Draw it for me' : 'Write it for me'}</b><small className="lent-text">borrowed</small></button>
                 </div>
+                {talk.length > 0 && (
+                  <ol className="talk" aria-label="What you asked">
+                    {!older && talk.length > 4 && <li><button type="button" className="link" onClick={() => setOlder(true)}>Show {talk.length - 4} earlier</button></li>}
+                    {(older ? talk : talk.slice(-4)).map((m, n, all) => <li key={m.t + m.by + n} className={m.by}>{m.by === 'tutor' && n === all.length - 1 ? <p className="reply" role="status">{m.text}</p> : <p>{m.text}</p>}</li>)}
+                  </ol>
+                )}
                 <form
                   className="ask"
                   onSubmit={(e) => {
                     e.preventDefault()
                     if (!question.trim()) return
-                    setReply(answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move, next, note?.bad && draft.trim() ? { line: draft.trim(), note: note.text } : undefined))
+                    const back = answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move, next, note?.bad && draft.trim() ? { line: draft.trim(), note: note.text } : undefined)
+                    const t = Date.now()
+                    update((s) => ({ ...s, talk: [...(s.talk ?? []), { t, by: 'you' as const, text: question.trim().slice(0, 400) }, { t, by: 'tutor' as const, text: back.say }].slice(-60) }))
                     setQuestion('')
                   }}
                 >
                   <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Or type a question" aria-label="Ask about this page" />
                   <button>Ask</button>
                 </form>
-                {reply && <p className="reply" role="status">{reply.say}</p>}
                 <div className="others">
                   <div>
                     <h3>Help from somewhere else</h3>
@@ -381,7 +387,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           </p>
         )}
         {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on the borrowed one. Your sums were right, but they were resting on something you didn’t work out.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}
-        {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key"><b>✓</b> finishes a step. <b>true</b> is right, but it does not finish a step yet.</p>}
+        {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key">Lines marked <b>working</b> are right too. They just don’t finish a step on their own.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (
           <ul className="owed">

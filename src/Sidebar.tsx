@@ -88,7 +88,7 @@ export function Sidebar({ book, view, waiting, go, open, edit, remove, out, clos
               <ul>{g.threads.map(row)}</ul>
             </section>
           ))}
-          {!list.length && <p className="nothing">Nothing matches “{look}”.</p>}
+          {!list.length && <p className="nothing">{look ? `Nothing matches “${look}”.` : 'Your problems will show up here once you start one.'}</p>}
         </div>
         <nav aria-label="Review">
           <button aria-pressed={view === 'exam'} onClick={() => { go('exam'); close() }}>Exam prep</button>

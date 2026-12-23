@@ -64,7 +64,7 @@ export function plan(b: Book, now = Date.now()): Day[] {
     for (let j = 0; j < n; j++) {
       const topic = list[(i * 2 + j) % list.length]
       if (tasks.some((x) => x.topic === topic) || tasks.some((x) => x.loan && topicOf(x.loan.ref) === topic.key)) continue
-      tasks.push({ id: topic.key, kind: 'topic', topic, text: `Solve one more “${topic.title}”`, why: topic.wrong > topic.right ? 'You missed this on a practice test' : topic.tried ? 'To keep it fresh' : 'You haven’t tried this one yet', done: !i && b.sheets.some((s) => topicOf(s.ref) === topic.key && today(touched(s)) && s.t >= dawn(now) && doneMoves(s).includes(build(s.ref).moves.at(-1)!.id)) })
+      tasks.push({ id: topic.key, kind: 'topic', topic, text: topic.tried + topic.right + topic.wrong ? `Do another “${topic.title}” problem` : `Try “${topic.title}”`, why: topic.wrong > topic.right ? 'You missed this on a practice test' : topic.tried ? 'To keep it fresh' : 'You haven’t tried this one yet', done: !i && b.sheets.some((s) => topicOf(s.ref) === topic.key && today(touched(s)) && s.t >= dawn(now) && doneMoves(s).includes(build(s.ref).moves.at(-1)!.id)) })
     }
     return { t, tasks }
   })

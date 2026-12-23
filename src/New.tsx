@@ -44,9 +44,29 @@ function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref:
   )
 }
 
-type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean) => void; dropped: File | null; taken: () => void }
+/** The whole idea in one click, for someone who has never been here. */
+function Idea({ example }: { example: () => void }) {
+  const [up, setUp] = useState(false)
+  return (
+    <section className={up ? 'idea lifted' : 'idea'}>
+      <div className="mini" aria-hidden="true">
+        <p className="q">Solve 3(x − 4) = x + 6</p>
+        <p className="lent"><small>borrowed</small><span>3x − 12 = x + 6</span></p>
+        <p className="you"><small>you</small><span>2x = 18</span></p>
+        <p className="you"><small>you</small><span>x = 9</span></p>
+      </div>
+      <div>
+        <h2>{up ? 'That’s what happens on the test' : 'Get help, but find out what you really know'}</h2>
+        <p>{up ? 'Take the help away and the lines built on it fall. So you do that one step yourself, on new numbers, and it goes back in your own ink.' : 'Blue is what you wrote. Red is a step someone gave you. See what’s left of the page without it.'}</p>
+        <p className="tools"><button className="quiet" onClick={() => setUp(!up)}>{up ? 'Put it back' : 'Take the red line away'}</button>{up && <button className="quiet" onClick={example}>See the full example</button>}</p>
+      </div>
+    </section>
+  )
+}
 
-export function NewProblem({ book, edit, take, dropped, taken }: Props) {
+type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean) => void; dropped: File | null; taken: () => void; example: () => void }
+
+export function NewProblem({ book, edit, take, dropped, taken, example }: Props) {
   const [text, setText] = useState('')
   const [from, setFrom] = useState<{ name: string; photo?: string } | null>(null)
   const [share, setShare] = useState<number | null>(null)
@@ -144,6 +164,7 @@ export function NewProblem({ book, edit, take, dropped, taken }: Props) {
           })}
         </section>
       )}
+      {!text && !guides.length && !book.loans.length && <Idea example={example} />}
       <section>
         <h2>No homework on you? Try one of these</h2>
         <div className="found kinds">

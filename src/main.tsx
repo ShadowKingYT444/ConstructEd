@@ -17,14 +17,15 @@ import { NewProblem } from './New.tsx'
 import { ExamPrep } from './Exam.tsx'
 import { Sidebar, Toast } from './Sidebar.tsx'
 import type { View } from './Sidebar.tsx'
-import { drop, titleOf, undo } from './threads.ts'
+import { drop, titleOf, undo, untouched } from './threads.ts'
 import type { Gone } from './threads.ts'
 
 const shared = location.hash.startsWith('#page=') ? unpack(location.hash.slice(6)) : null
 
 function App() {
   const [book, setBook] = useState<Book>(() => shared ?? load(starters[0]))
-  const [view, setView] = useState<View>('thread')
+  // Someone new lands where they can type, with the idea shown underneath. After that, the last thread opens.
+  const [view, setView] = useState<View>(() => (!shared && book.sheets.every((s) => untouched(book, s)) && !book.guides?.length ? 'new' : 'thread'))
   const [test, setTest] = useState<string | null>(null)
   const [list, setList] = useState(false)
   const [file, setFile] = useState<File | null>(null)
@@ -182,7 +183,7 @@ function App() {
           <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={alone} newPage={() => {}} readOnly />
         </main>
       ) : view === 'new' ? (
-        <NewProblem book={book} edit={setBook} take={take} dropped={file} taken={() => setFile(null)} />
+        <NewProblem book={book} edit={setBook} take={take} dropped={file} taken={() => setFile(null)} example={() => setDemo(exampleBook())} />
       ) : view === 'exam' ? (
         <ExamPrep book={book} edit={setBook} take={take} alone={alone} add={() => setView('new')} />
       ) : view === 'card' ? (
