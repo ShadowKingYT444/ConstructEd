@@ -77,6 +77,8 @@ export type Page = {
   asks?: string
   /** Says if a number works as the shared bottom of two fractions. */
   common?: (n: number) => string
+  /** Names an answer that a true line has thrown away. */
+  loses?: (line: Line) => string | undefined
   /** Adds what a unit was turned into to the reason a line is wrong. */
   turned?: (raw: string, note: string) => string
   /** Rewrites a shorthand this kind of page allows, such as "80% = 48". */
@@ -190,7 +192,7 @@ function triangle(p: Ref['p']): Page {
     },
     way: (l) => {
       const area = !mentions(l.parts[0], 'h') && l.parts[0].some((n) => same(value(n, {}), (b * h) / 2, 0.01))
-      return area && /sqrt|√/i.test(l.raw) ? 'Heron’s formula needs no height, so nothing is missing.' : area && /sin/i.test(l.raw) ? 'Two sides and the angle between them are enough, so nothing is missing.' : undefined
+      return area && /sqrt|√/i.test(l.raw) && (new RegExp(`(^|[^\\d.])${Number(p.s) + Number(p.b) / 2}([^\\d.]|$)`).test(l.raw) || /s/.test(l.raw.replace(/sqrt|sin/gi, ''))) ? 'Heron’s formula needs no height, so nothing is missing.' : area && /sin/i.test(l.raw) ? 'Two sides and the angle between them are enough, so nothing is missing.' : undefined
     },
     terms: [[/\bh\b|height|altitude/, 'h is the height: the line from a corner to the opposite side that meets it at 90°.'], [/area|(is|does) a( mean)?\??$/, 'A is the area: how much flat space the triangle covers.'], [/\bb\b|base/, `The base is the side the height stands on. Here that is the ${b} cm side.`]],
     trap: (l) => {
@@ -624,6 +626,7 @@ function linear(p: Ref['p']): Page {
     answer: `x = ${whole.replace('-', '−')}`,
     moves,
     wrong: (q, done = []) => {
+      const solved = q.parts[0].some((n) => isName(n, 'x')) && q.parts[0].some(isPlain)
       const sides = q.parts[0].map((n) => value(n, { x }))
       if (sides.length > 1 && sides.every(Number.isFinite)) {
         const [u, w] = q.parts[0].map((n) => poly(n))
@@ -647,6 +650,8 @@ function linear(p: Ref['p']): Page {
             const plain = value(k, {})
             const joined = m.op === '+' ? plain + times : first ? plain - times : times - plain
             const wrong = poly(inside)!.map((v) => v * joined)
+            // "x = 7" is a finished answer, and not two terms joined into one x.
+            if (solved) continue
             if (is(q, wrong) && !is(q, poly(n)!)) return inside.k === 'par' ? `Multiplying comes before ${m.op === '+' ? 'adding' : 'subtracting'}. The ${show(times)} belongs to the bracket, so it cannot be joined with the ${show(plain)} first.` : `${show(plain)} and ${sum(times, 0).replace('-', '−')} are not alike. One has an x and the other has none, so they cannot be joined.`
           }
         }
@@ -661,12 +666,13 @@ function linear(p: Ref['p']): Page {
         const xRight = (same(u[1], a1) && same(w[1], a2)) || same(Math.abs(xs), Math.abs(a1 - a2))
         if (xRight && bracket && !done.includes('open') && b1 && same(u[1], a1) && same(w[1], a2) && same(u[2], -b1)) return 'The x terms are right. Look at the sign inside the bracket. It gets multiplied too.'
         const [gap, slip] = [Math.abs(u[2] - w[2]), Math.abs(b1 + b2)]
-        if (xRight && b1 && b2 && same(gap, slip) && !same(slip, Math.abs(b1 - b2))) return 'The x terms are right. A plain number changed sides and kept its sign.'
+        const still = bracket && !done.includes('open') && same(u[1], a1) && same(w[1], a2) && (same(u[2], b1) || same(w[2], b2))
+        if (xRight && !still && b1 && b2 && same(gap, slip) && !same(slip, Math.abs(b1 - b2))) return 'The x terms are right. A plain number changed sides and kept its sign.'
         if (xRight && bracket && !done.includes('open') && same(u[1], a1) && same(w[1], a2)) {
           // Twice a product away from the right total means that its sign was lost, not the product itself.
-          let lost = false
-          for (const n of [l, r]) walk(n, (m) => { if (m.k === 'bin' && m.op === '*') { const [k, inside] = mentions([m.b], 'x') ? [m.a, m.b] : [m.b, m.a]; const q = bare(inside).k === 'var' ? null : poly(inside); const kd = q ? Math.abs(value(k, {}) * q[2]) : 0; lost ||= kd > 0 && [Math.abs(u[2] - b1), Math.abs(w[2] - b2)].some((e) => same(e, 2 * kd)) } })
-          return lost ? 'The x terms are right. Look at the signs, both in front of the bracket and inside it. A minus times a minus is a plus.' : 'The x terms are right. The number in front of a bracket has to reach every term inside it, including the plain one.'
+          let lost = ''
+          for (const n of [l, r]) walk(n, (m) => { if (m.k === 'bin' && m.op === '*') { const [k, inside] = mentions([m.b], 'x') ? [m.a, m.b] : [m.b, m.a]; const q = bare(inside).k === 'var' ? null : poly(inside); const kd = q ? Math.abs(value(k, {}) * q[2]) : 0; const off = [u[2] - b1, w[2] - b2].find((e) => kd > 0 && same(Math.abs(e), 2 * kd)); if (off) lost ||= off < 0 ? 'A minus times a minus is a plus.' : q![2] > 0 ? 'The bracket is taken away, so both terms in it are taken away.' : 'A positive number times a negative one is negative.' } })
+          return lost ? `The x terms are right. Look at the signs, both in front of the bracket and inside it. ${lost}` : 'The x terms are right. The number in front of a bracket has to reach every term inside it, including the plain one.'
         }
         if (xRight) return 'The x terms are right. Check what happened to the plain numbers on each side.'
         if (same(Math.abs(u[2] - w[2]), Math.abs(b2 - b1))) return 'The plain numbers are right. Check what happened to the x terms on each side.'
@@ -727,8 +733,14 @@ function quadratic(p: Ref['p']): Page {
     why: 'A quadratic can cross zero twice, so check for a second answer every time.',
     needs: factored ? [] : ['split'],
     match: (q, seen = []) => {
-      // ±√3 and 1 ± √2 are finished answers. (2 ± √8)/2 is still the formula.
-      const exact = (n: Node) => !neat && !mentions([n], 'x') && bare(n).k !== 'num' && !(bare(n).k === 'bin' && (bare(n) as { op: string }).op === '/')
+      // ±√3 and 1 ± √2 are finished answers, and so are (−3 + √65)/4 and (−3 − √65)/4. (2 ± √8)/2 is still the formula.
+      const least = (n: Node) => {
+        const roots: Node[] = []
+        let times = false
+        walk(n, (m) => { if (m.k === 'fn') roots.push(m.a); times ||= m.k === 'bin' && m.op === '*' })
+        return !times && roots.length === 1 && isPlain(roots[0]) && [4, 9, 25, 49, 121, 169].every((k) => value(roots[0], {}) % k)
+      }
+      const exact = (n: Node) => !neat && !mentions([n], 'x') && bare(n).k !== 'num' && !((q.both || !least(n)) && bare(n).k === 'bin' && (bare(n) as { op: string }).op === '/')
       // x = 4 on one line and x = −4 on the next say the same as both on one line.
       const before = seen.flatMap((t) => { try { return readLine(t, xNames).parts } catch { return [] } }).filter((x) => x.some((n) => isName(n, 'x')))
       const got = [...q.parts, ...before].flatMap((x) => x.filter((n) => isPlain(n) || exact(n)).map((n) => value(n, {})))
@@ -758,6 +770,12 @@ function quadratic(p: Ref['p']): Page {
     terms: [[/\bx\b/, 'x is the number you are looking for. A quadratic can have two.'], [/factor/, 'Factors are things that multiply together. 3 and 4 are factors of 12, and a whole bracket can be a factor too.'], [/root|solution/, 'A root is a value of x that makes the equation true.']],
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),
     moves,
+    loses: (q) => {
+      const [sides, other] = [q.parts[0], roots.find((x) => x)]
+      const done = sides.some((n) => isName(n, 'x')) && sides.some(isPlain)
+      if (!other || !roots.includes(0) || q.parts.length > 1 || done || !mentions(sides, 'x') || sides.some((n) => isPlain(n) && !value(n, {})) || holds(sides, { x: 0 }) || !holds(sides, { x: other })) return
+      return 'x = 0 solves the problem too, and this line has lost it. That happens when both sides are divided by x. Bring everything to one side instead.'
+    },
     partly: (q) => q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? 'True, but this equation has another answer too. Write that one as well.' : undefined),
     wrong: (q, done = []) => {
       if (q.parts.length === 1 && roots.some((x) => holds(q.parts[0], { x: -x }))) return 'The sign is the wrong way round. Put your value back into the bracket and see if it makes zero.'

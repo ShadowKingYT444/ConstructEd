@@ -123,7 +123,7 @@ function App() {
       {bring && (
         <Bring
           close={() => setBring(false)}
-          take={(ref) => {
+          take={(ref, built) => {
             setBring(false)
             // The same problem on a clean page would let borrowed ink be copied in blue.
             const owed = book.sheets.find((x) => alike(x.ref, ref) && loansOn(book, x).some((l) => !paid(l)))
@@ -133,7 +133,7 @@ function App() {
             }
             // One of the built-in problems comes with new numbers the second time.
             const had = book.sheets.some((x) => alike(x.ref, ref) && (x.entries.length || loansOn(book, x).length))
-            const s = newSheet(had && starters.some((x) => alike(x, ref)) ? fresh(ref, Date.now() % 9973) : ref)
+            const s = newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref)
             // An untouched page is replaced, so the list only holds pages with work on them.
             setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
             setView('page')

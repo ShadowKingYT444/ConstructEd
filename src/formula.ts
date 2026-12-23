@@ -140,6 +140,8 @@ export function formula(p: Ref['p']): Page {
       const out = side.replace(found, (all_: string, num: string | undefined, pie: string | undefined, end: string | undefined, u: string, start: number) => {
         // In 20 = 4a the a is the letter of this page, not amps.
         if (all.some((l) => l.toLowerCase() === u.toLowerCase()) && !(k === 'ohm' && /^v$/i.test(u))) return all_
+        // 150 = 2.5s is about the speed s. Seconds only make sense in a line about a time.
+        if (k === 'speed' && /^s$/i.test(u) && !lone && !many) return all_
         const got = unitOf(u)
         if (!got) return all_
         const l = all.find((q) => at[q]?.kind === got.kind)

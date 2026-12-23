@@ -93,13 +93,16 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     if (!Number.isFinite(v)) return { status: 'huh', note: page.half?.(line) ?? 'This is half a line. Add an equals sign and the other side, so there is something to check.' }
     return { status: 'huh', note: `${isPlain(line.parts[0][0]) ? 'A number on its own cannot be checked.' : `That comes to ${show(v)}.`} Say what it stands for, with a letter and an equals sign.` }
   }
+  const lost = page.loses?.(line)
+  if (lost) return { status: 'no', line, note: lost }
   if (!move) {
     // Sums that are right but answer a different question, such as adding the discount back on.
     const why = page.names.some(([, n]) => mentions(line.parts[0], n)) ? undefined : page.trap?.(line)
     return why ? { status: 'no', line, note: why } : { status: 'work', line, note: page.partly?.(line) ?? 'True. Kept as working.' }
   }
   if (done.includes(move.id)) {
-    const sum = line.parts.some((p) => p.some((n) => page.names.some(([, x]) => isName(n, x))) && p.some((n) => Number.isFinite(value(n, {})) && !isPlain(n)))
+    // (−3 ± √65)/4 is exact, so there is no number left to work out.
+    const sum = !(page.ref.family === 'quadratic' && page.loose) && line.parts.some((p) => p.some((n) => page.names.some(([, x]) => isName(n, x))) && p.some((n) => Number.isFinite(value(n, {})) && !isPlain(n)))
     return { status: 'work', line, note: sum ? 'True. Now work it out to one number.' : 'True, and that step is already on the page.' }
   }
   return { status: 'ok', line, move: move.id, note: '' }
@@ -250,7 +253,8 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
     if (yes && !why) return { say: `Yes, ${claim.name ? said : `${claim.number} fits`}. Write it as a line to put it on the page.` }
     if (yes) return { say: page.moves.find((m) => m.id === mark.move)?.why ?? 'Because it makes the line you started from true.' }
     if (mark.status !== 'huh') {
-      const because = fact ?? (mark.note && !/^(Not true|Put your value|Comes to|The two sides)/.test(mark.note) ? mark.note : 'With this problem’s numbers it does not come out true.')
+      const told = mark.note && !/^(Not true|Put your value|Comes to|The two sides)/.test(mark.note) ? mark.note : undefined
+      const because = (why ? (fact ?? told) : (told ?? fact)) ?? 'With this problem’s numbers it does not come out true.'
       return { say: why ? because : `No. ${because}` }
     }
   }

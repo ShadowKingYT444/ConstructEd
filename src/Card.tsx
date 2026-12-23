@@ -89,7 +89,7 @@ async function fileText(file: File) {
 /** Where a built-in problem stands in the list. */
 const shelf = (r: Ref) => { const s = build(r).subject; return s === 'Trigonometry' ? 'Geometry' : /Word|Fractions/.test(s) ? 'Numbers' : s }
 
-export function Bring({ close, take }: { close: () => void; take: (ref: Ref) => void }) {
+export function Bring({ close, take }: { close: () => void; take: (ref: Ref, built?: boolean) => void }) {
   const [text, setText] = useState('')
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -127,7 +127,7 @@ export function Bring({ close, take }: { close: () => void; take: (ref: Ref) => 
             {[...new Set(starters.map(shelf))].map((name) => (
               <div key={name}>
                 <h4>{name}</h4>
-                <p>{starters.filter((r) => shelf(r) === name).map((r) => <button key={build(r).title} onClick={() => take(r)}>{build(r).title}</button>)}</p>
+                <p>{starters.filter((r) => shelf(r) === name).map((r) => <button key={build(r).title} onClick={() => take(r, true)}>{build(r).title}</button>)}</p>
               </div>
             ))}
           </div>

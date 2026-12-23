@@ -106,6 +106,7 @@ test('small talk borrows nothing, and the Moon question gets the Moon', async ({
 test('a wrong line in a pasted answer is caught, the rest is borrowed, and a tutor link opens the same page', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
+  await page.getByText('Help from somewhere else').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.getByLabel('The answer you were given').fill('Draw the altitude.\nh^2 + 5^2 = 13^2\nh = 12\nA = 1/2 * 13 * 12 = 78')
   await expect(page.locator('.pasted .wrong')).toHaveCount(1)

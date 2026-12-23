@@ -130,7 +130,9 @@ class Reader {
   power(): Node {
     const a = this.atom()
     const out: Node = this.eat('^') ? { k: 'bin', op: '^', a, b: this.exponent(), s: '^' } : a
-    const unit = a.k === 'num' || a.k === 'par' || a.k === 'fn' ? (this.take(unitPattern) ?? (this.units && this.take(this.units))) : null
+    const run = this.rest.trimStart().match(/^[a-zΩ]+/i)?.[0]
+    const letter = run && !/^\s*[a-z]+\s*\//i.test(this.rest) && this.names.some(([p]) => run.match(p)?.[0] === run)
+    const unit = letter ? null : a.k === 'num' || a.k === 'par' || a.k === 'fn' ? (this.take(unitPattern) ?? (this.units && this.take(this.units))) : null
     if (unit) return { k: 'unit', a: out, s: unit.replace('^2', '²').replace(/2$/, '²') }
     if (a.k === 'num' && this.eat('%')) return { k: 'bin', op: '/', a: out, b: num(100), s: '%' }
     return out

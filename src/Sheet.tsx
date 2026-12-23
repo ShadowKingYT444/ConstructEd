@@ -77,14 +77,23 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   useLayoutEffect(() => {
     const box = lines.current
     if (!box || !lifted) return
+    const heap = [...box.querySelectorAll<HTMLElement>('.line.falls .ink')].map((el) => {
+      const { width, height } = el.getBoundingClientRect()
+      const lean = Math.sin((parseFloat(getComputedStyle(el).getPropertyValue('--tilt')) * Math.PI) / 180) * width
+      return { el, height, up: Math.max(0, -lean), down: Math.max(0, lean) }
+    })
+    // A leaning line needs more room than a level one. The page grows when the heap would not fit.
+    const need = heap.reduce((sum, h) => sum + h.height + h.up + h.down, 0)
+    const room = heap.length ? box.getBoundingClientRect().bottom - heap[0].el.getBoundingClientRect().top - 20 : 0
+    if (need > room) box.style.paddingBottom = `${need - room}px`
     let floor = box.getBoundingClientRect().bottom - 8
-    for (const el of [...box.querySelectorAll<HTMLElement>('.line.falls .ink')].reverse()) {
-      const r = el.getBoundingClientRect()
-      el.style.setProperty('--fall', `${Math.max(12, floor - r.bottom)}px`)
-      floor -= r.height * 0.98
+    for (const h of heap.reverse()) {
+      h.el.style.setProperty('--fall', `${Math.max(12, floor - h.down - h.el.getBoundingClientRect().bottom)}px`)
+      floor -= h.height + h.up + h.down
     }
     // On a phone the figure and the lines do not fit together, so bring the lines into view.
     if (innerWidth <= 820) scrollTo({ top: box.getBoundingClientRect().top + scrollY - 190, behavior: 'smooth' })
+    return () => { box.style.paddingBottom = '' }
   }, [lifted, sheet.id])
   // Working that was written after a borrowed line leans on it too.
   const leaning = new Set<string>()
@@ -152,8 +161,9 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   }
 
   const marks: Mark[] = shown
-    .filter((e) => e.kind === 'stroke' && !(e.by !== 'you' && loanFor(e.move)?.kept))
-    .map((e) => ({ id: e.id, by: e.by === 'you' ? 'you' : 'lent', pts: e.pts!, snap: e.snap, state: lifted && e.by !== 'you' ? 'gone' : e.move ? undefined : 'sketch' }))
+    .filter((e) => e.kind === 'stroke')
+    // A line that was paid back is the student's own, so it stays on the figure in blue.
+    .map((e) => ({ id: e.id, by: e.by === 'you' || loanFor(e.move)?.kept ? 'you' : 'lent', pts: e.pts!, snap: e.snap, state: lifted && e.by !== 'you' && !loanFor(e.move)?.kept ? 'gone' : e.move ? undefined : 'sketch' }))
   const drawn = shown.filter((e) => e.kind === 'line').map((e) => ({ e, pts: plot(page, e.text) })).filter((d) => d.pts)
   for (const { e, pts } of drawn.slice(-1)) marks.push({ id: `line-${e.id}`, by: e.by === 'you' || loanFor(e.move)?.kept ? 'you' : 'lent', pts: pts!, snap: pts!, state: lifted && e.by !== 'you' ? 'gone' : lifted && e.move && falls.has(e.move) ? 'sketch' : undefined })
   if (miss) marks.push({ id: 'miss', by: 'you', pts: miss, state: 'miss' })
@@ -260,11 +270,14 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
                   <button>Ask</button>
                 </form>
                 {reply && <p className="reply" role="status">{reply.say}</p>}
-                <button className="quiet chatbot" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
-                <p className="others">
-                  <button className="link" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone is helping me: pass the pen'}</button>
+                <div className="others">
+                  <details open={helper || undefined}>
+                    <summary>Help from somewhere else</summary>
+                    <button className="quiet chatbot" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
+                    <button className="quiet" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone is helping me: pass the pen'}</button>
+                  </details>
                   {sheet.entries.some((e) => e.by === 'you') && <button className="link" onClick={undo}>Undo my last line</button>}
-                </p>
+                </div>
               </section>
             </>
           )}

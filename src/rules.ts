@@ -153,7 +153,7 @@ export function formulaRef(text: string): Read {
       // "base 10 cm" and "10 cm base" are both common, and one text sticks to one of them.
       const named = Object.values(words).join('|')
       const after = t.search(new RegExp(`\\b(?:${named}|diameter)\\b`, 'i')) < t.search(/\d/)
-      const grab = (w: string) => read(t.match(new RegExp(after ? `\\b(?:${w})\\b[^\\d.?]{0,16}${num}` : `${num} ?(?:cm|mm|km|m|ft|feet|foot|in|inch|inches)?(?:\\^[23])?[- ]?(?:${w})\\b`, 'i'))?.[1])
+      const grab = (w: string) => read(t.match(new RegExp(after ? `\\b(?:${w})\\b[^\\d.?]{0,26}${num}` : `${num} ?(?:cm|mm|km|m|ft|feet|foot|in|inch|inches)?(?:\\^[23])?[- ]?(?:${w})\\b`, 'i'))?.[1])
       // "The area of the triangle is 30 cm²" gives the result and asks for a side.
       const whole = read(t.match(new RegExp(`\\b(?:${words[all[0]]})\\b(?: of (?:a|an|the|this) [a-z]+)? ?(?:is|=|:|of) ?${num}`, 'i'))?.[1])
       if (whole !== undefined) p[all[0]] = whole

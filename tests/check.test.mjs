@@ -346,3 +346,18 @@ test('what the seventh judge typed gets the right reply', () => {
   assert.match(m(page('launch'), 'v = 20 sin 35').note, /Call the part that points up vy/)
   assert.match(readGuide('Two sides of a triangle are 5 cm and the third is 12 cm. Find its area.')[0].why, /cannot meet/)
 })
+
+test('what the tenth judge typed gets the right reply', () => {
+  const [lin, quad] = ['linear', 'quadratic'].map((family) => (eq) => build({ family, p: { eq } }))
+  const note = (p, line) => judgeLine(p, line).note
+  assert.match(note(lin('5 - 4(x + 3) = 1'), '5 - 4x + 12 = 1'), /both terms in it are taken away/)
+  assert.match(note(lin('5 - 4(x - 3) = 1'), '5 - 4x - 12 = 1'), /minus times a minus/)
+  assert.match(note(lin('5(x + 2) = 3x - 4'), '5x + 2 = 3x - 4'), /every term inside/)
+  assert.equal(judgeLine(quad('2x^2 = 8x'), '2x = 8').status, 'no')
+  assert.match(note(quad('2x^2 = 8x'), '2x = 8'), /lost it/)
+  assert.equal(judgeLine(quad('2x^2 = 8x'), 'x - 4 = 0').status, 'work')
+  assert.equal(judgeLine(quad('2x^2 + 3x - 7 = 0'), 'x = (-3 + √65)/4 or x = (-3 - √65)/4', ['split']).move, 'roots')
+  assert.notEqual(judgeLine(quad('x^2 - 2x - 1 = 0'), 'x = (2 ± √8)/2').move, 'roots')
+  assert.equal(judgeLine(build({ family: 'formula', p: { k: 'speed', d: 150, t: 2.5 } }), '150 = 2.5s').move, 'put')
+  assert.match(answer(lin('6x - 5 = 2x + 11'), 'is the answer 7?').say, /With x = 7|with x = 7/)
+})
