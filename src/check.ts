@@ -1,7 +1,7 @@
 // The marker. It reads a line or a stroke, decides if it is true on this page, and finds which step it takes.
 import { meaning } from './glossary.ts'
 import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
-import type { Env, Line, Node } from './math.ts'
+import type { Env, Line, Names, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
 import { evidence, lastSlip } from './prove.ts'
 import { judgeWhole } from './whole.ts'
@@ -19,6 +19,7 @@ function plainly(page: Page, raw: string) {
   let text = raw
     .replace(/[₁₂]/g, (d) => (d === '₁' ? '1' : '2'))
     .replace(/={2,}/g, '=')
+    .replace(/^\s*the\s+(?=[a-z])/i, '')
     // "x: 3, y: 2"
     .replace(/(^|[,;]\s*|\band\s+)([a-z])\s*:\s*(?=[-−+.\d])/gi, '$1$2 = ')
     // An x between two brackets with space around it is a times sign.
@@ -36,8 +37,10 @@ function plainly(page: Page, raw: string) {
     if (left.length === 1) text = `x = ${left[0]}`
   }
   if (/^(derive|tangent)$/.test(family)) text = text.replace(/^\s*d\s*\/\s*dx\s*=/i, "y' =").replace(/\b([yf]) prime\b/gi, "$1'")
+  // "The slope at x = 3 is 2"
+  if (/^(derive|tangent)$/.test(family) && p.x !== undefined) text = text.replace(/^\s*(?:slope|gradient|steepness)\s+(?:at|when|where)\s+x\s*=\s*([-−]?[\d.]+)\s*(?:is|=|:)\s*/i, (all, x) => (Number(x.replace('−', '-')) === Number(p.x) ? 'm = ' : all))
   if (family === 'formula') {
-    text = text.replace(/^\s*the\s+/i, '').replace(/^\s*[≈~]\s*(?=[\d$.])/, '')
+    text = text.replace(/^\s*[≈~]\s*(?=[\d$.])/, '')
     if (/^(part|off|up|grow|drop)$/.test(String(p.k))) text = text.replace(/\s*percent\b/gi, '%').replace(/%\s*(?:increase|decrease|rise|drop|more|less|up|down)\s*$/i, '%')
   }
   return own ? text.replace(/(\d+(?:\.\d+)?) ?(mm|cm|km|m)(?![a-z²³^\d])/g, (all, n, u) => (u === own ? all : `${Number(((Number(n) * lengths[u]) / lengths[own]).toFixed(6))} ${own}`)) : text
@@ -48,10 +51,29 @@ export const bareAnswer = (line?: Line) => !!line && line.parts.every((q) => q.e
 
 /** Side notes students write that are not lines about x: "D = 64" and "LCD = 12". */
 function beside(page: Page, raw: string): Mark | undefined {
-  const bottom = raw.match(/^\s*(?:the\s+)?(?:lcd|lcm|(?:(?:lowest|least)\s+)?common\s+(?:bottom|denominator|multiple))\s*(?:=|:|is)?\s*(\d+)\s*$/i)
+  const bottom = raw.match(/^\s*(?:the\s+)?(?:lcd|lcm|(?:(?:lowest|least)\s+)?common\s+(?:bottom|denominator|multiple))(?:\s+(?:of|for)\s+\d+\s*(?:and|,|&)\s*\d+)?\s*(?:=|:|is)?\s*(\d+)\s*$/i)
   if (bottom && page.common) {
     const says = page.common(Number(bottom[1]))
     return says.startsWith('Yes') ? { status: 'work', note: `True. ${says.replace(/^Yes, (.)/, (_, c: string) => c.toUpperCase())}` } : { status: 'no', note: says }
+  }
+  if (page.ref.family === 'launch' && /^\s*t\s*=\s*0(?:\.0+)?\s*(?:s|sec|seconds)?\s*$/i.test(raw)) return { status: 'work', note: 'True, the ball is on the ground then. That is the moment it leaves. The question asks when it comes back down.' }
+  // "d/dx(2x³) = 6x²" is about one term, not about the whole curve.
+  const slope = /^(?:derive|tangent)$/.test(page.ref.family) && raw.match(/^\s*(?:d\s*\/\s*dx\s*(?:\((.+?)\)|\[(.+?)\]|([^=(\[]+?))|\((.+?)\)\s*['’′])\s*=\s*(.+)$/i)
+  if (slope) {
+    try {
+      const piece = slope.slice(1, 5).find(Boolean)!
+      const only: Names = [[/^x/i, 'x']]
+      const f = readLine(`0 = ${piece}`, only).parts[0][1]
+      const says = slope[5].split('=').map((t) => readLine(`0 = ${t}`, only).parts[0][1])
+      const spots = [-2.3, -0.7, 0.9, 1.6, 3.1]
+      const rate = (x: number) => (value(f, { x: x + 1e-4 }) - value(f, { x: x - 1e-4 })) / 2e-4
+      const { e, a, b, c } = page.ref.p
+      const curve = readLine(`0 = ${e ?? `(${a})*x^2 + (${b})*x + (${c})`}`, only).parts[0][1]
+      const whole = spots.every((x) => same(value(curve, { x }), value(f, { x }), 1e-6))
+      if (!whole) return says.every((n) => spots.every((x) => Math.abs(value(n, { x }) - rate(x)) < 1e-4 * (1 + Math.abs(rate(x))))) ? { status: 'work', note: 'True for that piece. The whole derivative needs every term.' } : { status: 'no', note: `Look again at what ${piece.trim()} turns into.` }
+    } catch {
+      return
+    }
   }
   const root = raw.match(/^\s*(?:D|Δ|delta|disc(?:riminant)?\.?|b\s*(?:\^\s*2|²)\s*[-−]\s*4\s*[*·]?\s*a\s*[*·]?\s*c)\s*=\s*(.+)$/i)
   if (!root || page.ref.family !== 'quadratic') return
@@ -110,8 +132,8 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
     const also = [first.move, ...(first.also ?? [])].filter((id): id is string => !!id && order.indexOf(id) < order.indexOf(mark.move!))
     if (first.status === 'ok' && also.length) mark = { ...mark, also }
   }
-  if (mark.status === 'no' && page.turned) mark = { ...mark, note: page.turned(raw, mark.note) }
-  return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
+  if (page.say && mark.note) mark = { ...mark, note: page.say(mark.note) }
+  return mark.status === 'no' && page.turned ? { ...mark, note: page.turned(raw, mark.note) } : mark
 }
 
 /** Made-up values for every letter on the page. Only an empty statement stays true with all of them. */
@@ -148,7 +170,9 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   const unknown: Node | undefined = lead ?? (line.parts.length > 1 && new Set(page.names.map(([, n]) => n)).size === 1 ? { k: 'var', n: page.names[0][1], s: '' } : undefined)
   if (line.parts.length > 1 && unknown) line = { ...line, parts: line.parts.map((p) => (p.length === 1 && Number.isFinite(value(p[0], {})) ? [unknown, p[0]] : p)) }
   // Angles and sines are nearly always rounded, so 13 sin 67.4 has to count as 12.
-  const loose = /sin|cos|tan/i.test(raw) ? Math.max(page.loose, 0.003) : page.loose
+  // A long decimal that is worked with further, such as 1.3333 × 60 = 80, was rounded on the way.
+  const cut = /\.\d{3,}\s*[*×·/÷]|[*×·/÷]\s*\d*\.\d{3,}/.test(raw) && !/[a-z]/i.test(raw)
+  const loose = /sin|cos|tan/i.test(raw) ? Math.max(page.loose, 0.003) : cut ? Math.max(page.loose, 0.0005) : page.loose
   const truth = (sides: Line['parts'][0]) => {
     // (y − 2)/(x − 1) = 3 has no value at the point (1, 2) itself, and is right everywhere else on the line.
     const met = page.cases.filter((all) => {

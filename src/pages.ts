@@ -1,6 +1,6 @@
 // Every page is a real problem with its own numbers. The same numbers feed the figure, the tutor's
 // ink and the checks, so none of the three can disagree.
-import { bare, holds, isName, isPlain, mentions, poly, readLine, same, show, value, walk } from './math.ts'
+import { bare, holds, isName, isPlain, mentions, poly, putInto, readLine, same, show, value, walk } from './math.ts'
 import type { Env, Line, Names, Node } from './math.ts'
 import { derive, expand, factor, fraction } from './more.ts'
 import { formula, rules, solve } from './formula.ts'
@@ -244,10 +244,10 @@ function launch(p: Ref['p']): Page {
     subject: 'Physics',
     prompt: `A ball leaves level ground at ${v} m/s, ${angle}° above the horizontal. How long is it in the air? Use g = ${g} m/s² and ignore drag.`,
     names: [
-      [/^(v_?0|v₀|v_?i|u)(?![a-z\d])/i, 'v'],
-      [/^(v_?y0?|vertical velocity|vertical speed)(?![a-z])/i, 'y'],
-      [/^(v_?x)(?![a-z])/i, 'vx'],
-      [/^(total time|time|t_?total|t_?up|t)(?![a-z])/i, 't'],
+      [/^(v_?[0oi]|v₀|u)(?![a-z\d])/i, 'v'],
+      [/^(v_?[0oi₀]?_?,?y_?[0oi₀]?|vertical velocity|vertical speed)(?![a-z])/i, 'y'],
+      [/^(v_?[0oi₀]?_?,?x_?[0oi₀]?)(?![a-z])/i, 'vx'],
+      [/^(total time|total|time|t_?total|t_?up|t)(?![a-z])/i, 't'],
       letter('v'),
       letter('g'),
       [/^(θ|theta)/i, 'q'],
@@ -257,7 +257,20 @@ function launch(p: Ref['p']): Page {
     loose: 0.011,
     keys: ['vy', 't', 'sin', '°'],
     // T is the whole flight and t the way up: "T = 2t" is twice the time to the top.
-    read: (raw) => raw.replace(/^(\s*(?:T|t_?total|total time)\s*=\s*2\s*[*·×]?\s*)t(?:_?up)?(?![a-z_])/, '$1vy/g').replace(/\bt ?= ?0 ?(or|and|,) ?/i, '').replace(/ ?(or|and|,) ?t ?= ?0$/i, ''),
+    read: (typed) => {
+      // "2 × 1.17 = 2.34" is about the time, although it names no letter.
+      const plain = typed.replace(/\b(?:sin|s|sec|seconds?)\b|°/gi, '')
+      let raw = typed
+      if (!/[a-zθ]/i.test(plain) && /=/.test(typed)) {
+        try {
+          const first = value(readLine(typed, []).parts[0][0], {})
+          if (same(first, up, 0.011) || same(first, 2 * up, 0.011)) raw = `t = ${typed}`
+        } catch {
+          // It stays as it was typed.
+        }
+      }
+      return raw.replace(/^(\s*(?:T|t_?total|total(?: time)?)\s*=\s*2\s*[*·×]?\s*)t(?:_?up)?(?![a-z_])/, '$1vy/g').replace(/\bt ?= ?0 ?(or|and|,) ?/i, '').replace(/ ?(or|and|,) ?t ?= ?0$/i, '')
+    },
     partly: (l) => (mentions(l.parts[0], 't') && !holds(l.parts[0], env(2 * up), 0.011) ? 'True for the way up. The question asks for the whole flight.' : relates(l, 't') ? unused : undefined),
     facts: [
       [digit(v), `${v} m/s is the speed along the slanted arrow. Only part of it points up.`],
@@ -363,6 +376,7 @@ function tangent(p: Ref['p']): Page {
     loose: 0,
     keys: ["f'(x)", 'm', 'x', 'y'],
     read: (raw) => {
+      if (putInto(raw, [2 * a * x0, b], x0)) return `m = ${raw}`
       const t = raw.replace(/\by['’] ?\((?=\s*-?\d)/gi, "f'(").replace(/\bdy ?\/ ?dx\b|\by'(?!\()/gi, "f'(x)").replace(/(\d) x (?=\d)/gi, '$1 · ')
       // "y = 3² − 4·3 + 3" and "dy/dx = 2" have no x left in them, so they speak about the touching point.
       if (/x/i.test(t.replace(/f'? ?\(x\)/gi, ''))) return t
@@ -1056,7 +1070,7 @@ function right(p: Ref['p']): Page {
     title: 'Side of a right triangle',
     subject: 'Geometry',
     prompt: leg ? `The longest side of a right triangle is ${k} cm and a short side is ${a} cm. How long is the other short side? Call it x.` : `The two short sides of a right triangle are ${a} cm and ${k} cm. How long is the longest side? Call it x.`,
-    names: [leg ? letter('x', 'b') : letter('x', 'hypotenuse|c')],
+    names: [leg ? letter('x', 'b|(?:other |missing |short |unknown |third )?(?:leg|side)') : letter('x', 'hypotenuse|c|(?:missing |long |longest |third )?side')],
     units: [],
     cases: [[{ x }]],
     loose: Number.isInteger(x) ? 0 : 0.0015,

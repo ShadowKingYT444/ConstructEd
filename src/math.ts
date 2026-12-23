@@ -186,13 +186,15 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = [], t
   const times = names.some(([p]) => p.test('x')) ? '$&' : '·'
   for (const piece of tidy(raw)
     .replace(/(?<=[\d)]) ?x ?(?=[\d(a-wyz])/gi, times)
+    // "x = (5 ± 1)/2 = 3 or 2" names both answers at its end.
+    .replace(/^([a-z]) ?=([^=]*±.*)= ?(-?[\d./]+) ?(?:or|and|,) ?(-?[\d./]+)$/i, typed ? '$&' : '$1 =$2; $1 = $3; $1 = $4')
     // "x = 4 y = 3" is two statements with the comma left out.
     .replace(/(=[^=]*?[\d)]) (?=[a-z] ?=)/gi, '$1; ')
     .split(/\s*(?:\bor\b|\band\b|,?\s*\bso\b|;|,(?=\s*[a-z]_?\d?\s*=)|,(?=\s*-?\d{1,2}(?!\d)))\s*/i)) {
     if (!piece) continue
     // "x = (5 ± 1)/2" is two statements written as one.
     if (piece.includes('±') && !typed) {
-      for (const sign of ['+', '-']) parts.push(readLine(piece.replace(/= ?±/, sign === '+' ? '= ' : '= -').replace('±', sign), names, shortUnits).parts[0])
+      for (const sign of ['+', '-']) parts.push(readLine(piece.replace(/= ?±/g, sign === '+' ? '= ' : '= -').replace(/±/g, sign), names, shortUnits).parts[0])
       rel.push('=', '=')
       continue
     }
@@ -210,6 +212,23 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = [], t
   }
   if (!parts.length) throw new Unreadable('Write a line first.')
   return { raw: raw.replace(aside, ''), parts, rel, both: tidy(raw).includes('±') }
+}
+
+/** The parts of a sum with their signs, worked out: 6(2)² − 10(2) + 4 has 24, −20 and 4. */
+export function pieces(n: Node, sign = 1): number[] {
+  if (n.k === 'bin' && (n.op === '+' || n.op === '-')) return [...pieces(n.a, sign), ...pieces(n.b, n.op === '-' ? -sign : sign)]
+  return n.k === 'neg' ? pieces(n.a, -sign) : [sign * value(n, {})]
+}
+/** "6(2)² − 10(2) + 4 = 8" has no letter in it, but its parts show that x was put into this very rule. */
+export function putInto(raw: string, rule: number[], x: number) {
+  if (/[a-z]/i.test(raw) || !/[*·×(²^+\/]|\d\s*[-−]/.test(raw)) return false
+  try {
+    const got = pieces(readLine(raw, []).parts[0][0]).sort((a, b) => a - b)
+    const want = rule.filter(Boolean).sort((a, b) => a - b)
+    return got.length === want.length && got.every((v, i) => same(v, want[i], 1e-6)) && (want.length > 1 || new RegExp(`(?<![\\d.])${Math.abs(x)}(?![\\d.])`).test(raw))
+  } catch {
+    return false
+  }
 }
 
 const rad = Math.PI / 180

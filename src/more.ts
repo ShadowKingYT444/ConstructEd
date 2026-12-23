@@ -1,5 +1,5 @@
 // Pages about an expression: expand or simplify it, factor it, differentiate it, or add up fractions.
-import { bare, isName, isPlain, mentions, readLine, same, value, walk } from './math.ts'
+import { bare, isName, isPlain, mentions, putInto, readLine, same, value, walk } from './math.ts'
 import type { Line, Names, Node } from './math.ts'
 import { fixed, gcd, lcm, letter, ratio, spell, xNames } from './pages.ts'
 import type { Move, Page, Ref } from './pages.ts'
@@ -307,6 +307,7 @@ export function derive(p: Ref['p']): Page {
     prompt: x0 === null ? `Differentiate y = ${pretty(given)}.` : `Find the slope of y = ${pretty(given)} at x = ${pretty(String(x0))}.`,
     answer: x0 === null ? `y′ = ${pretty(write(d))}` : pretty(fixed(of(d, x0))),
     read: (raw) => {
+      if (x0 !== null && putInto(raw, d.map(([k, n]) => k * x0 ** n), x0)) return `m = ${raw}`
       const t = raw.replace(/[’′]/g, "'").replace(/\bd ?\/ ?dx ?[([].*?[)\]] ?=/i, "y' =").replace(/\bdy ?\/ ?dx\b|\by'(?!\()/gi, "f'(x)").replace(/\by' ?\(/gi, "f'(")
       return x0 !== null && !/x/i.test(t.replace(/f'? ?\(x\)/gi, '')) ? t.replace(/f' ?\(x\)/gi, 'm') : t
     },

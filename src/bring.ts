@@ -1,6 +1,6 @@
 // Turns other people's text into pages: a study guide becomes problems, a pasted answer becomes borrowed lines.
 import { mark as bullet, over, questions } from './rows.ts'
-import { isName, isPlain, mentions, poly, readLine } from './math.ts'
+import { isName, isPlain, mentions, poly, readLine, same, value } from './math.ts'
 import { judgeLine } from './check.ts'
 import type { Mark } from './check.ts'
 import type { Node } from './math.ts'
@@ -298,23 +298,62 @@ function impossible(ref: Ref, text: string): string | undefined {
 
 export type Pasted = { text: string; mark: Mark }
 /** Pulls the maths out of a pasted answer and marks every line of it. */
+/** Plain numbers can be checked without knowing what they stand for: "√3600 = 66" is false in any sentence. */
+export function falseSum(text: string): string | undefined {
+  const unit = /(?<=[\dπ])\s*(?:[kcm]?m|k?g|N|V|A|Ω|h|hrs?|hours?|s|secs?|seconds?|min(?:ute)?s?|mph|units?|(?:sq(?:uare)?|cubic) \w+)(?:\s*\/\s*(?:h|s|hour|second)|[²³]|\^[23])*(?![a-z\d])/gi
+  const sides = text.replace(/[$£€]/g, '').replace(unit, '').replace(/π/g, '(3.14159265)').split(/[=≈]/).map((t) => t.trim().replace(/[.,;:]+$/, ''))
+  const worth = sides.map((t) => {
+    if (!/\d/.test(t) || /[a-z]/i.test(t.replace(/\b(?:sin|cos|tan|sqrt)/gi, ''))) return
+    try {
+      const v = [t.replace(/%/g, ''), t.replace(/(\d+(?:\.\d+)?)\s*%/g, '($1/100)')].map((s) => value(readLine(`0 = ${s}`, []).parts[0][1], {}))
+      return v.every(Number.isFinite) ? v : undefined
+    } catch {
+      return
+    }
+  })
+  const whole = !/[.√/÷πa-z%]/i.test(sides.filter((_, i) => worth[i]).join(' '))
+  const close = (a: number, b: number, typed: string) => (whole ? same(a, b, 1e-9) : same(a, b, 0.005) || Math.abs(a - b) <= 1.01 * 10 ** -(typed.match(/\.(\d+)$/)?.[1].length ?? 9))
+  for (let i = 1; i < sides.length; i++) {
+    const [a, b] = [worth[i - 1], worth[i]]
+    if (a && b && !a.some((x) => b.some((y) => close(x, y, sides[i])))) return `${sides[i - 1]} is not ${sides[i]}.`.replace(/\(3\.14159265\)/g, 'π')
+  }
+}
+
 export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: boolean } {
   const lines: Pasted[] = []
   const done: string[] = []
-  const signs = page.ref.family === 'inequality' ? /[=<>≤≥]/ : /=/
+  const signs = page.ref.family === 'inequality' ? /[=≈<>≤≥]/ : /[=≈]/
   const judged = (bit: string) => judgeLine(page, bit, done, lines.map((l) => l.text))
+  // A sum that does not add up is wrong wherever it stands, even in a sentence that is not about this problem.
+  const sum = (bit: string) => {
+    const text = bit.replace(/^[=≈\s]+|[\s.,;:(]+$/g, '')
+    const note = falseSum(text)
+    if (note) lines.push({ text, mark: { status: 'no', note } })
+    return !!note
+  }
   const pull = (words: string[]) => {
     if (!signs.test(words.join(' '))) return
+    // "The slope at x = 3 is f'(3) = 6" is two statements.
+    const is = words.findIndex((w, i) => /^is$/i.test(w) && signs.test(words.slice(0, i).join(' ')) && signs.test(words.slice(i + 1).join(' ')))
+    if (is > 0) {
+      pull(words.slice(0, is))
+      return pull(words.slice(is + 1))
+    }
     let best: { text: string; from: number; to: number } | null = null
     // The longest run of words that reads as maths wins, so sentences around an equation fall away.
     for (let i = 0; i < words.length; i++)
       for (let j = Math.min(words.length, i + 40); j > i; j--) {
         const bit = words.slice(i, j).join(' ').replace(/(?:[\s.,;:]|\s(?:or|and|so|which)(?=[\s.,;:]*$))+$/i, '')
         // "At x = 2" must not turn into "= 2".
-        if (!signs.test(bit) || (i && /^[=<>≤≥]/.test(bit)) || (best && bit.length <= best.text.length)) continue
+        if (!signs.test(bit) || (i && /^[=≈<>≤≥]/.test(bit)) || (best && bit.length <= best.text.length)) continue
         if (judged(bit).status !== 'huh') best = { text: bit, from: i, to: j }
       }
-    if (!best) return
+    if (!best) {
+      // The longest run of numbers and signs, without the words on both sides of it.
+      const run = words.join(' ').match(/[-−(√\d$][-−+*/×·÷()\d.,^²³√$%°\s]*(?:(?:sin|cos|tan|sqrt|k?m|cm|k?g|s|h)\b[-−+*/×·÷()\d.,^²³√$%°\s/]*)*[=≈][^a-z]*(?:(?:sin|cos|tan|sqrt|k?m|cm|k?g|s|h)\b[^a-z]*)*/i)
+      if (run) sum(run[0])
+      return
+    }
     // "x + 2 = 0 or x + 3 = 0, which gives x = −2 or x = −3" holds two lines.
     pull(words.slice(0, best.from))
     // "The area is A = πr²" is kept as "A = πr²".
@@ -327,15 +366,44 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
     // A line cut out of the middle of something longer is not the writer's mistake, so it is never called wrong.
     const near = words.slice(Math.max(0, best.from - 3), best.from)
     const prior = near[near.length - 1] ?? ''
-    const torn = !/[.,:;]$/.test(prior) && (/^(?:sin|cos|tan|[a-zθ])$/i.test(prior) || /[\d=+*/^√₀-₉]/.test(prior))
-    const turned = near.some((w) => /^(?:half|thirds?|quarters?|twice|double|triple|times|minus|plus|not|never|avoid|if|suppose|unless|instead|mistake|old|other|per|without)$/i.test(w))
-    if (mark.status === 'no' && (torn || turned)) lines.push({ text: words.slice(best.from - (torn ? 1 : near.length), best.to).join(' '), mark: { status: 'huh', note: '' } })
-    else if (mark.status !== 'huh') {
+    const torn = !/[.,:;]$/.test(prior) && (/^(?:sin|cos|tan|[a-zθ]|of|between|from|by|per)$/i.test(prior) || /[\d=+*/^√₀-₉×·÷(−-]/.test(prior))
+    // The first side of a line that was cut on its left is only a piece, unless the cut was at an equals sign.
+    const rest = torn && !/[=≈]$/.test(prior) ? text.split(/(?<=[=≈])/).slice(1).join('').trim() : text
+    const sound = () => {
+      const again = rest !== text && rest ? judged(rest) : undefined
+      if (!again || !/ok|work/.test(again.status)) return sum(rest)
+      lines.push({ text: rest, mark: again })
+      if (again.move) done.push(again.move)
+      return true
+    }
+    const turned = near.some((w) => /^(?:half|thirds?|quarters?|twice|double|triple|times|minus|plus|not|never|avoid|if|suppose|unless|instead|mistake|old|other|per|without|example|let|for|take|using|say|put|plug|pick|choose|substitut\w+|try|trying|test|testing|check|checking|verify|when|would)$/i.test(w))
+    // "80% of the original", "t = 0 (launch)" and "x = 2 works because" go on after the part that was read.
+    const ends = !/[.,:;]$/.test(words[best.to - 1]) && /^(?:of|[(+*/×·÷^−-]|or$|works?\b|fails?\b|does|won|would|is(?:n|$)(?:.t)?)/i.test(words[best.to] ?? '') && !/^is$/i.test(words[best.to] ?? '')
+    if (mark.status === 'no' && (torn || turned || ends) && !sound()) lines.push({ text: words.slice(best.from - (torn ? 1 : turned ? near.length : 0), best.to + (ends ? 1 : 0)).join(' '), mark: { status: 'huh', note: '' } })
+    else if (mark.status !== 'huh' && !(mark.status === 'no' && (torn || turned || ends))) {
       lines.push({ text, mark })
       if (mark.move) done.push(mark.move)
     }
-    if (!/^[=<>≤≥]/.test(words[best.to] ?? '')) pull(words.slice(best.to))
+    if (!/^[=≈<>≤≥]/.test(words[best.to] ?? '')) pull(words.slice(best.to))
+    // "speed = distance ÷ time = 150 ÷ 2.5 = 375": the part after the rule is still a sum.
+    else sum(`${text.split(/[=≈]/).pop()} ${words.slice(best.to).join(' ')}`)
   }
-  for (const row of plain(text).split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)|,?\s+(?:so|then|therefore|thus|hence|which gives|giving)\s+/i)) pull(row.replace(bullet, '').trim().split(/\s+/))
+  let above = ''
+  // "So the missing leg is 24 cm" is a line as well. It is only used when it is true.
+  const told = (row: string) => {
+    const said = row.match(/([a-z]+)\s+(?:is|equals)\s+(?:about\s+|approximately\s+|roughly\s+|just\s+)?([-−$]?\d[\d.,/]*(?:\s*(?:[kcm]?m|ft|in|k?g|s|N|V|%|km\/h|m\/s|seconds|degrees)(?:²|³|\^[23])?)?)[\s.!]*$/i)
+    const mark = said && judged(`${said[1]} = ${said[2]}`)
+    if (!mark || (mark.status !== 'ok' && !/already/.test(mark.note))) return
+    if (mark.status === 'ok') {
+      lines.push({ text: `${said[1]} = ${said[2].replace(/[.,]$/, '')}`, mark })
+      if (mark.move) done.push(mark.move)
+    }
+  }
+  for (const row of plain(text).replace(/\be\.\s?g\.,?/gi, 'example').replace(/\bi\.\s?e\.,?/gi, 'so').split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)|,?\s+(?:so|then|therefore|thus|hence|which gives|giving)\s+/i)) {
+    // A row that starts with "=" goes on from the row above it.
+    if (!(/^\s*[=≈]/.test(row) && sum(`${above.split(/[=≈]/).pop()} ${row.trim()}`))) pull(row.replace(bullet, '').trim().split(/\s+/))
+    if (!/[=≈]/.test(row)) told(row)
+    if (row.trim()) above = row
+  }
   return { lines: lines.slice(0, 14), idea: /altitude|height from|perpendicular|bisect|component|split|sketch|half the base/i.test(text) }
 }

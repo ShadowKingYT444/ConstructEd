@@ -176,7 +176,9 @@ export function formula(p: Ref['p']): Page {
   last.match = (l, seen) => fits(l, seen) && !decimal(l) && !luck(l, seen)
   const clash = (l: string) => all.some((o) => o !== l && o.toLowerCase() === l.toLowerCase())
   const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...(also[k] ? [[also[k], out] as Names[0]] : []), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l)))), ...(all.includes('x') ? [] : [[/^x/i, want] as Names[0]])]
-  const at = Object.fromEntries(all.map((l) => [l, unitOf(unit(l))]))
+  // A page about metres counts in metres, so 8 m stays 8.
+  const inUse = (l: string) => (p.u && p.u !== 'units' ? unit(l).replace(/\bcm/g, String(p.u)) : unit(l))
+  const at = Object.fromEntries(all.map((l) => [l, unitOf(inUse(l))]))
   /** The line with every number turned into the units of this page. 150 min is 2.5 h. */
   // Sums that are right and still mix up percent and money. The amount that comes off is a fair thing to work out.
   const wrongSum = (w: number) => r.slips.find(([f]) => same(w, f(v)) && !same(w, (v.W * v.p) / 100))?.[1]
@@ -211,7 +213,7 @@ export function formula(p: Ref['p']): Page {
         }
         const n = Number(num.replace(/,/g, ''))
         const to = pie ? n * times : (all.filter((q) => at[q]?.kind === got.kind).map((q) => v[q]).find((w) => same(n * times, w, 0.002) || rounds(num, w / times)) ?? n * times)
-        turned.push({ from: `${num}${pie ?? ''} ${u}`, to: `${show(to, 4)}${pie ?? ''} ${unit(l)}`, n, l })
+        turned.push({ from: `${num}${pie ?? ''} ${u}`, to: `${show(to, 4)}${pie ?? ''} ${inUse(l)}`, n, l })
         return `${plain(to)}${pie ?? ''}`
       })
       return scale === 1 ? out : `(${out})*${plain(scale)}`
@@ -244,7 +246,25 @@ export function formula(p: Ref['p']): Page {
       const near = raw.match(/^\s*(?:([a-zρ]+)\s*[=≈]\s*)?(\d{2,})(?![\d.,]*[\d=+*/^(-])/i)
       if (near && !/^(off|up|part)$/.test(k) && Math.abs(v[want] * 100 - Math.round(v[want] * 100)) > 1e-6 && Math.round(v[want]) === Number(near[2]) && (!near[1] || names.some(([q, l]) => l === want && near[1].match(q)?.[0] === near[1]))) raw = raw.replace(near[2], v[want].toFixed(2))
       // "15%" answers "what percent", and "10% = 8" is short for "10% of the whole is 8".
-      if (/^(part|grow|drop)$/.test(k) && want === 'p') raw = raw.replace(/^\s*(?:p\s*=\s*)?([\d.]+)\s*%\s*$/, 'p = $1')
+      if (/^(part|grow|drop)$/.test(k) && want === 'p') {
+        // "10/50 = 0.2 = 20%" and "10/50 × 100% = 20%" both end in the percent itself.
+        const end = raw.match(/^\s*(?:p\s*=\s*)?([^=]*\d[^=]*)(?:=[^=]*)?=\s*([\d.]+)\s*%\s*$/i)
+        // "100% − 75% = 25%" is in percent from start to end.
+        if (end && !/\d(?![\d.]*\s*%)(?!\d|\.)/.test(raw)) raw = raw.replace(/\s*%/g, '')
+        else if (end && /%/.test(end[1])) raw = raw.replace(/100\s*%/g, '100').replace(/\s*%\s*$/, '')
+        else if (end) {
+          try {
+            const part = value(readLine(`0 = ${end[1]}`, []).parts[0][1], {})
+            const fits = (n: number) => rounds(end[2], n) || same(Number(end[2]), n, 1e-6)
+            // "20/80 × 100 = 25%" already counts in percent.
+            if (fits(part)) raw = raw.replace(/\s*%\s*$/, '')
+            else if (fits(part * 100)) raw = /[/*·×÷]/.test(end[1]) ? `(${end[1].trim()}) * 100 = ${end[2]}` : `p = ${end[2]}`
+          } catch {
+            // It stays as it was typed.
+          }
+        }
+        raw = raw.replace(/^\s*(?:p\s*=\s*)?([\d.]+)\s*%\s*$/, 'p = $1')
+      }
       if (k === 'part') raw = raw.replace(/^\s*([\d.]+)\s*%\s*=\s*(?=[\d.]+\s*$)/, '$1/100 * W = ')
       if (/[=<>≤≥≈]/.test(raw)) return raw
       try {
