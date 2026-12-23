@@ -62,7 +62,7 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
     if (!l || !r) return { why: 'I can check linear and quadratic equations so far.' }
     const [a, b, c] = l.map((v, i) => v - r[i])
     if (parts[0].some((n) => isName(n, 'x')) && parts[0].some(isPlain)) return { why: 'This one is already solved.' }
-    if (a === 0) return b === 0 ? { why: 'x cancels out of this one.' } : { ref: { family: 'linear', p: { eq, ...v } } }
+    if (a === 0) return b === 0 ? { why: c === 0 ? 'Both sides are always the same, so every number works. There is no single x to find.' : 'x cancels out and leaves two different numbers, so no number works. “No solution” is the whole answer.' } : { ref: { family: 'linear', p: { eq, ...v } } }
     return b * b - 4 * a * c < 0 ? { why: 'This one has no real answer.' } : { ref: { family: 'quadratic', p: { eq, ...v } } }
   } catch (error) {
     return { why: error instanceof Error ? error.message : 'I cannot read this.' }
@@ -135,6 +135,7 @@ function cannot(text: string, { family, p }: Ref): string | undefined {
   if (family === 'tangent') return
   const used = [...Object.values(p).filter((v) => typeof v === 'number').map(Math.abs), ...(family === 'launch' ? [9.8, 9.81] : family === 'right' ? [90] : [])]
   const left = (bare.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((v) => Number(v.replace(/,/g, ''))).find((v) => !used.includes(v))
+  if (left === 0 && p.k === 'accel') return
   return left === undefined ? undefined : `I would not know what to do with the ${left} in this one, so I will not guess.`
 }
 function storyRef(text: string): { ref?: Ref; why?: string } | null {
@@ -323,7 +324,13 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
       const again = judged(rest)
       if (again.status === mark.status && again.move === mark.move) [text, mark] = [rest, again]
     }
-    if (mark.status !== 'huh') {
+    // A line cut out of the middle of something longer is not the writer's mistake, so it is never called wrong.
+    const near = words.slice(Math.max(0, best.from - 3), best.from)
+    const prior = near[near.length - 1] ?? ''
+    const torn = !/[.,:;]$/.test(prior) && (/^(?:sin|cos|tan|[a-zθ])$/i.test(prior) || /[\d=+*/^√₀-₉]/.test(prior))
+    const turned = near.some((w) => /^(?:half|thirds?|quarters?|twice|double|triple|times|minus|plus|not|never|avoid|if|suppose|unless|instead|mistake|old|other|per|without)$/i.test(w))
+    if (mark.status === 'no' && (torn || turned)) lines.push({ text: words.slice(best.from - (torn ? 1 : near.length), best.to).join(' '), mark: { status: 'huh', note: '' } })
+    else if (mark.status !== 'huh') {
       lines.push({ text, mark })
       if (mark.move) done.push(mark.move)
     }

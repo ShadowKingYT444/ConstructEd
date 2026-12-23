@@ -165,8 +165,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   }
   const leans = (n: number, wrong = false) => (n ? { text: `${wrong ? 'A wrong line was left out.' : `That skips ${n === 1 ? 'a step' : `${n} steps`}.`} ${wrong ? (n === 1 ? 'The right one is' : 'The right ones are') : n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
 
-  const write = (text: string, by: 'you' | From = helper ? 'helper' : 'you') => {
+  const write = (text: string, who: 'you' | From = helper ? 'helper' : 'you') => {
     const mark = judgeLine(page, text, doneMoves(sheet), sheet.entries.map((e) => e.text))
+    // Reading a pasted answer, closing it and typing the line again is still borrowing.
+    const told = who === 'you' && mark.status === 'ok' && !!mark.move && !!sheet.shown?.includes(mark.move)
+    const by = told ? 'paste' : who
     if (mark.status === 'huh' || mark.status === 'no') {
       // A wrong equation is drawn too, so the point it misses can be seen.
       setMiss(mark.status === 'no' ? plot(page, text) : null)
@@ -185,7 +188,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     add([...extra, entry({ text, by, status: mark.status, move: mark.move, also: by === 'you' ? mark.also : undefined, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by, undefined, full([mark])), b) : b))
     setPasted(false)
     setDraft('')
-    setNote(mark.note ? { text: mark.note } : leans(extra.length))
+    setNote(told ? { text: 'The answer you pasted showed this step, so it goes in red.' } : mark.note ? { text: mark.note } : leans(extra.length))
   }
   const stroke = (pts: Pt[]) => {
     const mark = judgeStroke(page, pts)
@@ -363,7 +366,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
           </p>
         )}
-        {lifted && <p className="tally">{whose(falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.')}</p>}
+        {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so none of your own had to fall.' : falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.')}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key"><b>✓</b> finishes a step. <b>true</b> is right, but it does not finish a step yet.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (
@@ -387,7 +390,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
       </aside>
       {paste && (
         <PasteBox
-          close={() => setPaste(false)}
+          close={(lines) => {
+            setPaste(false)
+            const seen = lines.flatMap((l) => (l.mark.status === 'ok' && l.mark.move ? [l.mark.move, ...(l.mark.also ?? [])] : []))
+            if (seen.length) update((s) => ({ ...s, shown: [...new Set([...(s.shown ?? []), ...seen])] }))
+          }}
           read={(text) => readAnswer(page, text)}
           show={(text) => <Ink text={text} page={page} />}
           keep={(lines, told) => {
@@ -417,12 +424,14 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   )
 }
 
-function PasteBox({ close, read, show, keep }: { close: () => void; read: (t: string) => ReturnType<typeof readAnswer>; show: (t: string) => React.ReactNode; keep: (l: ReturnType<typeof readAnswer>['lines'], told: boolean) => void }) {
+function PasteBox({ close, read, show, keep }: { close: (lines: ReturnType<typeof readAnswer>['lines']) => void; read: (t: string) => ReturnType<typeof readAnswer>; show: (t: string) => React.ReactNode; keep: (l: ReturnType<typeof readAnswer>['lines'], told: boolean) => void }) {
   const [text, setText] = useState('')
   const got = useMemo(() => read(text), [text]) // eslint-disable-line
   const wrong = got.lines.filter((l) => l.mark.status === 'no').length
+  // Some lines are cut out of a longer sentence. Those are shown, but not judged and not kept.
+  const checked = got.lines.filter((l) => l.mark.status !== 'huh')
   return (
-    <Dialog title="Paste an answer you were given" close={close}>
+    <Dialog title="Paste an answer you were given" close={() => close(got.lines)}>
       <p>From a chatbot, a friend or an answer key. Every line is checked, then goes on your page in red, because you did not write it.</p>
       <textarea autoFocus rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-label="The answer you were given" placeholder={'h^2 + 5^2 = 13^2\nh = 12\nA = 60'} />
       {text.trim() && !got.lines.length && <p className="note bad">I found no line of maths I can check in this. Lines need an equals sign.</p>}
@@ -430,12 +439,12 @@ function PasteBox({ close, read, show, keep }: { close: () => void; read: (t: st
         {got.lines.map((l, i) => (
           <li key={i} className={l.mark.status === 'no' ? 'wrong' : ''}>
             <span className="lent">{show(l.text)}</span>
-            <small>{l.mark.status === 'no' ? `Wrong. ${l.mark.note}` : 'True'}</small>
+            <small>{l.mark.status === 'no' ? `Wrong. ${l.mark.note}` : l.mark.status === 'huh' ? 'Not checked. I cannot read the words around it.' : 'True'}</small>
           </li>
         ))}
       </ol>
-      {got.lines.length > 0 && wrong === got.lines.length && <p className="note bad">Every line here is wrong, so there is nothing to put on your page.</p>}
-      {got.lines.length > wrong && <button className="solid big" onClick={() => keep(got.lines, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
+      {checked.length > 0 && wrong === checked.length && <p className="note bad">Every line here is wrong, so there is nothing to put on your page.</p>}
+      {checked.length > wrong && <button className="solid big" onClick={() => keep(checked, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
     </Dialog>
   )
 }

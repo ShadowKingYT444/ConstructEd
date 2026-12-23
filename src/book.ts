@@ -23,7 +23,7 @@ export type Entry = {
 export type Level = 'idea' | 'ink'
 export type Try = { t: number; ref: Ref; ok: boolean; text: string; pts?: Pt[]; note: string }
 export type Loan = { id: string; sheet: string; ref: Ref; move: string; level: Level; from: From; t: number; tries: Try[]; kept: number; due: number; whole?: boolean }
-export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean }
+export type Sheet = { id: string; ref: Ref; t: number; entries: Entry[]; nudges: { t: number; move: string }[]; lifted: boolean; /** Steps the student has seen in an answer that was pasted and then closed. */ shown?: string[] }
 /** The worksheet the student pasted or opened. It stays, so the next question is one press away. */
 export type Guide = { name: string; text: string }
 export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guide?: Guide }

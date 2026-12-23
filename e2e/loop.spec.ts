@@ -348,3 +348,31 @@ test('a worksheet stays, so the next question is one press away', async ({ page 
   await page.getByRole('button', { name: /3x \+ 5 = 20/ }).click()
   await expect(page.locator('.line .ink').first()).toContainText(/3x\s*=\s*15/)
 })
+
+test('an answer that was read and closed is still borrowed', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.getByLabel('Type or paste problems').fill('4(x + 3) = 2x + 20')
+  await page.locator('.found button').first().click()
+  await page.getByRole('button', { name: /Paste an answer/ }).click()
+  await page.getByLabel('The answer you were given').fill('2x = 8\nx = 4')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await page.getByLabel('Write a line of working').fill('2x = 8')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('The answer you pasted showed this step, so it goes in red.')).toBeVisible()
+  await expect(page.locator('.line.lent, .line .lent').first()).toBeVisible()
+})
+
+test('an answer typed twice does not hold itself up', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.getByLabel('Type or paste problems').fill('4(x + 3) = 2x + 20')
+  await page.locator('.found button').first().click()
+  const line = page.getByLabel('Write a line of working')
+  for (const says of ['Now show one line it comes from', 'That answer is on the page already']) {
+    await line.fill('x = 4')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText(says)).toBeVisible()
+  }
+  await expect(page.getByText('Finished', { exact: false })).toHaveCount(0)
+})

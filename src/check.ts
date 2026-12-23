@@ -273,7 +273,7 @@ export function judgeStroke(page: Page, pts: Pt[]): Stroke {
   const m = 2 * f.a * f.x + f.b
   const at: Pt = [f.x, f.a * f.x * f.x + f.b * f.x + f.c]
   if (offLine(at, start, end) > 0.45) return no('The line has to pass through the marked point.')
-  if (between(dir, [1, m]) > 9) return no('That line cuts through the curve at the point. Lean it until it only touches.')
+  if (between(dir, [1, m]) > 5) return no('That line cuts through the curve at the point. Lean it until it only touches.')
   const reach = 2.6 / Math.hypot(1, m)
   return { status: 'ok', move: 'draw', note: '', snap: [[at[0] - reach, at[1] - m * reach], [at[0] + reach, at[1] + m * reach]] }
 }

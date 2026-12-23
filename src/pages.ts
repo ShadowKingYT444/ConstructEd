@@ -244,6 +244,7 @@ function launch(p: Ref['p']): Page {
     subject: 'Physics',
     prompt: `A ball leaves level ground at ${v} m/s, ${angle}° above the horizontal. How long is it in the air? Use g = ${g} m/s² and ignore drag.`,
     names: [
+      [/^(v_?0|v₀|v_?i|u)(?![a-z\d])/i, 'v'],
       [/^(v_?y0?|vertical velocity|vertical speed)(?![a-z])/i, 'y'],
       [/^(v_?x)(?![a-z])/i, 'vx'],
       [/^(total time|time|t_?total|t_?up|t)(?![a-z])/i, 't'],
@@ -255,7 +256,8 @@ function launch(p: Ref['p']): Page {
     cases: [[{ ...env(2 * up), vx: v * tip[0] }], [{ ...env(up), vx: v * tip[0] }]],
     loose: 0.011,
     keys: ['vy', 't', 'sin', '°'],
-    read: (raw) => raw.replace(/\bt ?= ?0 ?(or|and|,) ?/i, '').replace(/ ?(or|and|,) ?t ?= ?0$/i, ''),
+    // T is the whole flight and t the way up: "T = 2t" is twice the time to the top.
+    read: (raw) => raw.replace(/^(\s*(?:T|t_?total|total time)\s*=\s*2\s*[*·×]?\s*)t(?:_?up)?(?![a-z_])/, '$1vy/g').replace(/\bt ?= ?0 ?(or|and|,) ?/i, '').replace(/ ?(or|and|,) ?t ?= ?0$/i, ''),
     partly: (l) => (mentions(l.parts[0], 't') && !holds(l.parts[0], env(2 * up), 0.011) ? 'True for the way up. The question asks for the whole flight.' : relates(l, 't') ? unused : undefined),
     facts: [
       [digit(v), `${v} m/s is the speed along the slanted arrow. Only part of it points up.`],

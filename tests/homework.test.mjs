@@ -319,3 +319,24 @@ test('a numbered question that cannot be read is never dropped in silence', () =
   assert.equal(found.length, 2)
   assert.ok(found.every((f) => !f.ref && f.why))
 })
+
+// Judge 15: pieces of a sentence, two letters that differ only in size, and problems it declined.
+test('a piece cut out of a longer sentence is never called wrong', () => {
+  const page = build(starters[0])
+  const { lines } = readAnswer(page, 'Half the base is 10/2 = 5 cm. Then h^2 = 13^2 - 5^2 = 144, so h = 12.')
+  assert.deepEqual(lines.map((l) => l.mark.status), ['huh', 'ok', 'ok'])
+  const sum = build(readGuide('Solve 4(x+3) = 2x+20')[0].ref)
+  assert.deepEqual(readAnswer(sum, 'Then take away 2x and 12: 2x = 6.').lines.map((l) => l.mark.status), ['no'])
+})
+test('on a launch, T is the whole flight and t the way up', () => {
+  const page = build(readGuide('A ball leaves the ground at 20 m/s at 35°. How long is it in the air?')[0].ref)
+  // 20 sin 35° = 11.47, 11.47 / 9.8 = 1.17, twice that is 2.34
+  assert.equal(judgeLine(page, 'v_y = v₀ sin θ = 20 sin 35° = 11.47').status, 'ok')
+  assert.equal(judgeLine(page, 'T = 2t = 2.34', [], ['t = vy/g = 1.17']).status, 'ok')
+  assert.equal(judgeLine(page, 'T = 2t = 1.17', [], ['t = vy/g = 1.17']).status, 'no')
+})
+test('acceleration from rest is read, and an equation without one answer gets a reason', () => {
+  for (const from of ['rest', '0', '0 m/s']) assert.equal(build(readGuide(`A car accelerates from ${from} to 20 m/s in 5 s. Find its acceleration.`)[0].ref).answer, '4 m/s²')
+  assert.match(readGuide('Solve 2x + 3 = 2x + 5')[0].why, /no number works/)
+  assert.match(readGuide('Solve 2(x+1) = 2x + 2')[0].why, /every number works/)
+})

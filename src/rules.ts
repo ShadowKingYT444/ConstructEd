@@ -95,6 +95,7 @@ const read = (t?: string) => (t === undefined ? undefined : Number(t.replace(/,/
 const units: Record<string, Record<string, string>> = {
   speed: { v: '(?:km ?\\/ ?h|kph|mph|mi ?\\/ ?h|c?m ?\\/ ?s|ft ?\\/ ?s|(?:km|kilomet\\w+|miles?|met\\w+|centimet\\w+|feet) (?:per|an|a|each) (?:hour|minute|second))', d: '(?:km|kilomet\\w+|miles?|mi|cm|centimet\\w+|ft|feet|m|met(?:re|er)s?)(?! ?(?:\\/|per|an|a|each)\\b)(?! ?\\/)', t: '(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)' },
   density: { D: '(?:k?g ?\\/ ?c?m(?:³|\\^?3))', m: 'k?g(?! ?\\/)', V: '(?:cubic \\w+|c?m(?:³|\\^?3))' },
+  accel: { a: 'm ?\\/ ?s(?:²|\\^?2)', v: 'm ?\\/ ?s(?!²|\\^?2|\\d)', t: '(?:seconds?|secs?|s)\\b' },
   force: { F: '(?:N|newtons?)', m: 'kg', a: 'm ?\\/ ?s(?:²|\\^?2)' },
   ohm: { V: '(?:V|volts?)', I: '(?:A|amps?|amperes?)', R: '(?:Ω|ohms?)' },
 }
@@ -110,6 +111,7 @@ export const clock = (text: string) => {
 /** The short school forms, in the words the rules below know. */
 const short = (text: string) =>
   text
+    .replace(/\bfrom (?:rest|0(?: ?m ?\/ ?s)?) to (\d+(?:\.\d+)?) ?(m ?\/ ?s)/i, 'by $1 $2')
     .replace(/^\s*increase\s+[$£€]?\s?(\d+(?:\.\d+)?)\s+by\s+(\d+(?:\.\d+)?) ?(?:%|percent)\.?\s*$/i, 'Something costs $$$1 and goes up by $2%. What does it cost now?')
     .replace(/^\s*(?:decrease|reduce)\s+[$£€]?\s?(\d+(?:\.\d+)?)\s+by\s+(\d+(?:\.\d+)?) ?(?:%|percent)\.?\s*$/i, 'Something costs $$$1 and is $2% off. What does it cost now?')
     .replace(/^\s*(?:write|express|give)\s+(\d+(?:\.\d+)?)\s+(?:out of|as a percent(?:age)? of)\s+(\d+(?:\.\d+)?)(?:\s+as a percent(?:age)?)?\.?\s*$/i, 'What percent of $2 is $1?')
@@ -138,7 +140,9 @@ export function formulaRef(text: string): Read {
   // The amount that comes off or goes on is a part of the first price, not the new price.
   const change = off && is(/how much (?:money )?(?:(?:do|did|does|would|will|can) \w+(?: \w+)? sav|(?:is|was) (?:the |an? )?(?:\d+(?:\.\d+)? ?(?:%|percent) )?(?:discount|tip|tax|sav))|\b(?:find|what is|what's|calculate) the (?:discount|tip|tax|saving|amount (?:saved|off|of (?:the )?(?:discount|tip|tax)))/i)
   if (change && is(/\bpaid\b|\bpays?\b|after|now cost/i)) return { why: 'That takes two steps: first the price before, then the difference. Ask for the price before, or type an equation such as 0.9p = 90.' }
-  const k = newton ? 'force' : change ? 'part' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
+  const faster = is(/accelerat|speeds? up/i) && is(/\d ?m ?\/ ?s/i) && is(/\d ?s(?:ec(?:ond)?s?)?\b/i) && !is(/\d ?kg/i)
+  if (faster && /\bfrom [1-9]/i.test(t)) return { why: 'I can check an acceleration from rest so far.' }
+  const k = newton ? 'force' : faster ? 'accel' : change ? 'part' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
   if (!k) return null
   const rule = rules[k]
   const all = Object.keys(rule.letters)
