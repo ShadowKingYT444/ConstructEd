@@ -226,3 +226,20 @@ test('Back closes the loan card, the new page window and the example, and stays 
     await expect(page.getByRole('heading', { name: 'Area of a triangle' })).toBeVisible()
   }
 })
+
+for (const [name, viewport] of Object.entries({ desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }))
+  test(`fallen lines lie on top of each other and stay readable on a ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await page.getByRole('button', { name: /Draw it for me/ }).click()
+    const line = page.getByLabel('Write a line of working')
+    for (const text of ['h^2 + 5^2 = 13^2', 'h = 12', 'A = 1/2 * 10 * 12 = 60']) {
+      await line.fill(text)
+      await line.press('Enter')
+    }
+    await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+    await page.waitForTimeout(2300)
+    const boxes = await page.locator('.line.falls .ink').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.bottom]))
+    expect(boxes).toHaveLength(3)
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1] - 2)
+  })

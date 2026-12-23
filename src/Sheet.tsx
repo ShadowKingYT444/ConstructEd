@@ -77,20 +77,26 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   useLayoutEffect(() => {
     const box = lines.current
     if (!box || !lifted) return
+    // Measured the way each line will lie in the end, because some turn on their left corner and some on their right.
     const heap = [...box.querySelectorAll<HTMLElement>('.line.falls .ink')].map((el) => {
-      const { width, height } = el.getBoundingClientRect()
-      const lean = Math.sin((parseFloat(getComputedStyle(el).getPropertyValue('--tilt')) * Math.PI) / 180) * width
-      return { el, height, up: Math.max(0, -lean), down: Math.max(0, lean) }
+      el.style.animation = 'none'
+      const flat = el.getBoundingClientRect()
+      el.style.transform = 'rotate(var(--tilt))'
+      const lies = el.getBoundingClientRect()
+      el.style.transform = el.style.animation = ''
+      return { el, top: flat.top, height: lies.height, below: lies.bottom }
     })
-    // A leaning line needs more room than a level one. The page grows when the heap would not fit.
-    const need = heap.reduce((sum, h) => sum + h.height + h.up + h.down, 0)
-    const room = heap.length ? box.getBoundingClientRect().bottom - heap[0].el.getBoundingClientRect().top - 20 : 0
+    // The page grows when the heap would not fit.
+    const need = heap.reduce((sum, h) => sum + h.height, 0)
+    const room = heap.length ? box.getBoundingClientRect().bottom - heap[0].top - 20 : 0
     if (need > room) box.style.paddingBottom = `${need - room}px`
     let floor = box.getBoundingClientRect().bottom - 8
-    for (const h of heap.reverse()) {
-      h.el.style.setProperty('--fall', `${Math.max(12, floor - h.down - h.el.getBoundingClientRect().bottom)}px`)
-      floor -= h.height + h.up + h.down
-    }
+    heap.reverse().forEach((h, i) => {
+      h.el.style.setProperty('--fall', `${Math.max(12, floor - h.below)}px`)
+      // The lowest line goes first, so that no line falls through the one under it.
+      h.el.style.setProperty('--n', String(i))
+      floor -= h.height
+    })
     // On a phone the figure and the lines do not fit together, so bring the lines into view.
     if (innerWidth <= 820) scrollTo({ top: box.getBoundingClientRect().top + scrollY - 190, behavior: 'smooth' })
     return () => { box.style.paddingBottom = '' }
