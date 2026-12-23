@@ -29,6 +29,9 @@ function Slip({ loan }: { loan: Loan }) {
   )
 }
 
+/** Two ways to write the same question, give or take signs, spaces and a "Solve" in front. */
+const plainWords = (t: string) => t.toLowerCase().replace(/^\s*\(?\d{0,2}[a-z]?[.)]\s+/, '').replace(/^\s*(?:solve|factor|factori[sz]e|expand|simplify)(?: for [a-z])?:?/, '').replace(/[−–]/g, '-').replace(/²/g, '^2').replace(/³/g, '^3').replace(/[^\da-z+\-^/=<>≤≥]/g, '')
+
 export function SheetView({ book, sheet, edit, alone, newPage, after, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone?: (loan: Loan) => void; newPage: () => void; after?: { label: string; text: string; count: string; go: () => void }; example?: () => void; readOnly?: boolean }) {
   const page = useMemo(() => build(sheet.ref), [sheet.ref])
   const [draft, setDraft] = useState('')
@@ -146,7 +149,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   const update = (change: (s: Sheet) => Sheet, after: (b: Book) => Book = (b) => b) =>
     edit((b) => after({ ...b, sheets: b.sheets.map((s) => (s.id === sheet.id ? change(s) : s)) }))
   const add = (entries: Entry[], level: (b: Book) => Book = (b) => b) => {
-    update((s) => ({ ...s, entries: support([...s.entries, ...entries]), lifted: false }), level)
+    update((s) => ({ ...s, entries: support([...s.entries, ...entries], page.prompt), lifted: false }), level)
     setMiss(null)
   }
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
@@ -257,6 +260,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           <p className="kicker">{page.subject}</p>
           <h1>{page.title}</h1>
           <p className="prompt">{page.prompt}</p>
+          {sheet.words && plainWords(sheet.words) !== plainWords(page.prompt) && <p className="fine words">You wrote: “{sheet.words}”</p>}
         </header>
         {page.figure && (
           <div className="fig-wrap">
@@ -349,11 +353,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                   <button>Ask</button>
                 </form>
                 <div className="others">
-                  <div>
-                    <h3>Help from somewhere else</h3>
+                  <details open={helper || undefined}>
+                    <summary>Got help somewhere else?</summary>
                     <button className="quiet chatbot" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
                     <button className="quiet" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Hand someone else the pen'}</button>
-                  </div>
+                  </details>
                   {sheet.entries.some((e) => e.by === 'you') && <button className="link" onClick={undo}>Undo my last line</button>}
                 </div>
               </section>
@@ -386,7 +390,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
           </p>
         )}
-        {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on the borrowed one. Your sums were right, but they were resting on something you didn’t work out.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}
+        {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on the borrowed one. Your arithmetic was fine, but it started from a step you didn’t do yourself.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key">Lines marked <b>working</b> are right too. They just don’t finish a step on their own.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (

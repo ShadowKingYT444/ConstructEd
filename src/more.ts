@@ -189,7 +189,7 @@ export function factor(p: Ref['p']): Page {
         if (!got) return { status: 'work', note: 'Kept as a note. Say what the number is for.' }
         const [add, times] = [got[0] + got[1], got[0] * got[1]]
         const [good, right] = [same(add, B), same(times, A * C)]
-        if (good && right) return done.includes('pair') ? { status: 'work', note: 'That’s true, and you’ve already got that step.' } : { status: 'ok', move: 'pair', note: '' }
+        if (good && right) return done.includes('pair') ? { status: 'work', note: 'That’s true. You’ve done this step already, so it counts as working.' } : { status: 'ok', move: 'pair', note: '' }
         const say = (v: number) => fixed(v).replace('-', '−')
         return { status: 'work', note: right ? `True. Those two multiply to ${say(times)}, but they add to ${say(add)}. This problem needs ${say(B)}.` : good ? `True. Those two add to ${say(add)}, but they multiply to ${say(times)}. This problem needs ${say(A * C)}.` : 'True, but those two numbers don’t fit this problem.' }
       },

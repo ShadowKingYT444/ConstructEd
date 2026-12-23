@@ -80,7 +80,7 @@ function App() {
   const [spot, setSpot] = useState('')
   const learn = (id: string, point = '') => { setSet(id); setSpot(point); go('notes') }
   const work = () => go(untouched(book, sheet) ? 'new' : 'thread')
-  const take = (ref: Ref, built?: boolean, via?: string) => {
+  const take = (ref: Ref, built?: boolean, via?: string, words?: string) => {
     const from = (id: string) => via && setBook((b) => ({ ...b, sheets: b.sheets.map((x) => (x.id === id ? { ...x, via } : x)) }))
     // The same problem on a clean page would let borrowed ink be copied in blue.
     const owed = book.sheets.find((x) => alike(x.ref, ref) && loansOn(book, x).some((l) => !paid(l)))
@@ -97,7 +97,7 @@ function App() {
     }
     // One of the built-in problems comes with new numbers the second time.
     const had = book.sheets.some((x) => alike(x.ref, ref) && (x.entries.length || loansOn(book, x).length))
-    const s = { ...newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref), via }
+    const s = { ...newSheet(had && built ? fresh(ref, Date.now() % 9973) : ref), via, words: words?.trim().slice(0, 400) }
     // An untouched page is replaced, so the list only holds pages with work on them.
     setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
     setView('thread')
@@ -129,7 +129,7 @@ function App() {
       if (todo[0]) return { label: 'Next in your plan', text: todo[0].text, count: `${todo.length} left for today`, go: () => doTask(todo[0]) }
       return { label: 'Back to your plan', text: '', count: 'That’s everything for today.', go: () => go('exam') }
     }
-    if (asked.length > 1 && left[0]) return { label: 'Next on your worksheet', text: left[0].text, count: `${asked.length - left.length} of ${asked.length} opened`, go: () => take(left[0].ref!) }
+    if (asked.length > 1 && left[0]) return { label: 'Next on your worksheet', text: left[0].text, count: `${asked.length - left.length} of ${asked.length} opened`, go: () => take(left[0].ref!, false, undefined, left[0].text) }
   }
   const after = shared || demo ? undefined : onward()
   const closeList = useCallback(() => setList(false), [])

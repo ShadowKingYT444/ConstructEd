@@ -178,7 +178,7 @@ export function formula(p: Ref['p']): Page {
   const built = (l: Line, seen: string[] = []) =>
     want === out && /^(part|off|up)$/.test(k) &&
     l.parts.some((q) => q.length > 1 && !isPlain(q[0]) && isPlain(q[q.length - 1]) && same(value(q[q.length - 1], {}), v[want], 0.004)) &&
-    (l.raw.match(/\d*\.?\d+/g) ?? []).slice(0, -1).every((m) => Number(m) === v.W || seen.some((t) => new RegExp(`=\\s*\\$?\\s*${m.replace('.', '\\.')}(?![\\d.])`).test(t)))
+    (l.raw.match(/\d*\.?\d+/g) ?? []).slice(0, -1).every((m) => Number(m) === v.W || seen.some((t) => new RegExp(`(?:=|is|makes)\\s*\\$?\\s*${m.replace('.', '\\.')}(?![\\d.])`).test(t)))
   last.match = (l, seen) => (fits(l, seen) && !decimal(l) && !luck(l, seen)) || built(l, seen)
   const clash = (l: string) => all.some((o) => o !== l && o.toLowerCase() === l.toLowerCase())
   const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...(also[k] ? [[also[k], out] as Names[0]] : []), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l)))), ...(all.includes('x') ? [] : [[/^x/i, want] as Names[0]])]
@@ -244,6 +244,9 @@ export function formula(p: Ref['p']): Page {
     },
     // "25π" on its own is the answer to the only question here.
     read: (typed) => {
+      // "10% is 24" is about the whole on this page, and the page's own percent of it is the answer.
+      const share = want === out && /^(part|off|up)$/.test(k) && typed.match(/^\s*(\d+(?:\.\d+)?) ?%(?: of (?:it|that|\$? ?(\d[\d,]*(?:\.\d+)?)))? ?(?:=|is|makes|comes to) ?\$? ?(\d[\d,]*(?:\.\d+)?)\s*$/i)
+      if (share && (!share[2] || Number(share[2].replace(/,/g, '')) === v.W)) typed = Number(share[1]) === (k === 'part' ? v.p : k === 'off' ? 100 - v.p : 100 + v.p) ? `${out} = ${share[3]}` : `${share[1]}/100*${v.W} = ${share[3]}`
       // In "v = 60/90 = 0.667 mi/min" the unit at the end belongs to the whole line.
       const tail = typed.match(/^([^=]*=)\s*([\d.\s/*·()]+?)\s*=\s*(\d*\.?\d+)\s*([a-z][a-z/²³ ]*)\s*$/i)
       const sum = tail ? tail[2].replace(/·/g, '*').split(/([*/])/).map((x) => x.trim()) : []

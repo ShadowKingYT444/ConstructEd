@@ -46,7 +46,7 @@ export function judgeWhole(page: Page, line: Line, done: string[], seen: string[
     return { status: 'no', line, note: w.slip(bad) ?? `Try a number. With x = ${x}, ${w.noun} comes to ${show(w.at(x))} and this comes to ${show(value(bad, w.env(x)))}.` }
   }
   const move = [...page.moves].reverse().find((m) => m.match?.(line, seen))
-  if (move) return done.includes(move.id) ? { status: 'work', line, note: 'That’s true, and you’ve already got that step.' } : { status: 'ok', line, move: move.id, note: '' }
+  if (move) return done.includes(move.id) ? { status: 'work', line, note: 'That’s true. You’ve done this step already, so it counts as working.' } : { status: 'ok', line, move: move.id, note: '' }
   const text = (t: string) => t.replace(/\s|\*|·/g, '').replace(/²/g, '^2').replace(/−/g, '-')
   if (line.parts.some((p) => p.some((n) => isWhole(n, page))) && text(line.raw) === text(w.given)) return { status: 'work', line, note: 'That’s the problem as it was given. Now change its form.' }
   return { status: 'work', line, note: page.partly?.(line) ?? 'That’s true. I’ll keep it as working.' }

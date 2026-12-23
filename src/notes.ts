@@ -7,7 +7,7 @@ export type Notes = { id: string; name: string; t: number; points: Point[] }
 export type Word = { text: string; key: boolean; had: boolean }
 
 const small = new Set(
-  'a an the and or but so if then than that this these those it its is are was were be been being am do does did done has have had having of to in on at by for from with as into onto over under about between among during through per via also very just can could may might will would shall should must which who whom whose what when where why how there here they them their he him his she her hers you your we our us i me my one ones such some any each another own etc eg ie called known used use uses using make makes made making get gets got become becomes because however while until both other others like s t'.split(' '),
+  'a an the and or but so if then than that this these those it its is are was were be been being am do does did done has have had having of to in on at by for from with as into onto over under about between among during through per via also very just can could may might will would shall should must which who whom whose what when where why how there here they them their he him his she her hers you your we our us i me my one ones such some any each another own etc eg ie called known used use uses using make makes made making get gets got become becomes because however while until both other others like s t happen happens happened happening occur occurs occurred place places thing things way ways take takes taking took taken someone something somewhere example examples along'.split(' '),
 )
 const counts = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const token = /[\p{L}\p{N}]+(?:[’'.,\-/][\p{L}\p{N}]+)*[%°]?/gu
@@ -37,6 +37,12 @@ export const near = (a: string, b: string) => {
   return x !== y && x.length === y.length && x.length > 4 && !/\d/.test(x + y) && [...x].filter((c, i) => c !== y[i]).length === 1
 }
 const tokens = (t: string) => t.match(token) ?? []
+/** Two ways to write the same thing. The short capitals only count as capitals, because "us" is also a word. */
+const twins: [RegExp, string][] = ([['co2', 'carbon dioxide'], ['h2o', 'water'], ['o2', 'oxygen'], ['h2', 'hydrogen'], ['n2', 'nitrogen'], ['nacl', 'sodium chloride'], ['c6h12o6', 'glucose'], ['dna', 'deoxyribonucleic acid'], ['atp', 'adenosine triphosphate'], ['gdp', 'gross domestic product'], ['US', 'United States'], ['USA', 'United States'], ['UK', 'United Kingdom'], ['EU', 'European Union'], ['UN', 'United Nations'], ['WWI', 'First World War'], ['WW1', 'First World War'], ['WWI', 'World War One'], ['WWII', 'Second World War'], ['WW2', 'Second World War'], ['WWII', 'World War Two'], ['temp', 'temperature'], ['govt', 'government'], ['approx', 'approximately'], ['percent', '%']] as const)
+  .flatMap(([a, b]): [RegExp, string][] => [[new RegExp(`(?<![\\p{L}\\p{N}])${a}(?![\\p{L}\\p{N}])`, /^[A-Z]/.test(a) ? 'u' : 'iu'), b], [new RegExp(b === '%' ? '%' : `(?<!\\p{L})${b}(?!\\p{L})`, 'iu'), a]])
+const digits = (t: string) => t.replace(/[₀-₉]/g, (d) => String(d.charCodeAt(0) - 0x2080))
+/** What the student wrote, with the other name for each thing beside it, so CO2 counts as carbon dioxide. */
+const both = (said: string) => { const t = digits(said); return `${said} ${twins.flatMap(([a, b]) => (a.test(t) ? [b] : [])).join(' ')}` }
 
 const opposites = ['high low', 'higher lower', 'more less', 'increase decrease', 'large small', 'big small', 'hot cold', 'warm cool', 'before after', 'positive negative', 'left right', 'inside outside', 'in out', 'up down', 'first last', 'strong weak', 'fast slow', 'gain lose', 'north south', 'east west', 'acid alkali', 'rich poor', 'old new', 'over under', 'light dark'].map((t) => t.split(' '))
 /** Two opposites that swapped places, such as "from low to high" for "from high to low". Every word is there and the fact is wrong. */
@@ -57,7 +63,7 @@ export const denied = (text: string, said: string) => tokens(said).some((w) => s
 /** The text in pieces. A key word is one that carries the fact, so not "the", and not a word the question already gives. */
 export function words(p: Pick<Point, 'cue' | 'text'>, said = '', own: string[] = []): Word[] {
   const given = tokens(p.cue)
-  const mine = tokens(said)
+  const mine = tokens(both(said))
   const out: Word[] = []
   const seen: string[] = []
   const wrong = swapped(p.text, said) ?? []
@@ -79,12 +85,19 @@ const bullet = /^\s*(?:[-•*–▪◦‣·●○]|\(?\d{1,2}[.)]|\(?[a-z][.)])\
 /** Words that only mean something together with the heading they stand under. */
 const vague = /^(?:equation|definition|examples?|function|structure|location|purpose|causes?|effects?|results?|dates?|where|when|why|who|what|how|formula|symptoms?|treatment|(?:key )?features?|process|products?|reactants?|uses?|setting|themes?|author|advantages?|disadvantages?|pros|cons)$/i
 const junk = /^(?:page\s*)?\d+$|^(?:name|date|class|period|teacher)\b.*(?:_{2,}|:\s*$)|https?:|www\.|@\w+\.|^©|all rights reserved/i
+/** The words of a title that say what the page is for and not what it is about. */
+const title = /(?<![\p{L}\p{N}])(?:my|our|class|lecture|revision|study|review|notes?|guide|summary|cheat ?sheet|sheet|for|the|final|finals|mid-?terms?|test|exam|quiz|on|unit|chapter|topic|week|lesson|module|section|key (?:facts|points|terms|ideas)|to (?:know|learn|remember)|things|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:[’']s)?|tomorrow(?:[’']s)?|\d+)(?![\p{L}\p{N}])/giu
+const heading = /\b(?:notes|study guide|revision|review|cheat ?sheet|(?:for|the|my|our|[’']s) (?:\w+ )?(?:test|exam|quiz|final|mid-?term))\b/i
+/** A question with no answer beside it, or an order to do something. It asks for a fact and doesn't give one. */
+const order = /^(?:please )?(?:find|calculate|work out|solve|simplify|factori[sz]e|factor|expand|evaluate|determine|prove|show that|sketch|draw|explain|describe|compare|contrast|discuss|define|convert|estimate|round|complete|fill in|answer|write|give|name|list|state|identify|choose|circle|label|match)\b/i
+const asks = (t: string) => /\?$/.test(t) || (order.test(t) && !/^[^.?!]{2,60}?(?::|\s[-–—=])\s+\S/.test(t)) || /(?:[.,;]) (?:then )?(?:find|calculate|work out|determine|solve|estimate|explain|describe)\b[^.?!]*[.?]?$/i.test(t)
 const verb = '(?:is|are|was|were|means|refers to|consists? of|occurs?|happens?|describes?|states?|includes?|contains?|produces?|causes?|stands for)'
 
 /** Finds the things worth remembering in a page of notes: terms, questions with an answer, and what stands under a heading. */
 export function pointsIn(text: string, skip: string[] = []): Point[] {
   const lines: { text: string; item: boolean; head: boolean; gap: boolean }[] = []
   let open = false
+  let topic = ''
   for (const row of text.replace(/\r/g, '').replace(/\*\*|__(?!_)/g, '').split('\n')) {
     // Two columns of a table are a term and what it means.
     const cells = row.replace(bullet, '').trim().split(/\t+| {2,}/).filter(Boolean)
@@ -92,6 +105,13 @@ export function pointsIn(text: string, skip: string[] = []): Point[] {
     const raw = cells.length === 2 && cells[0].split(' ').length <= 6 && !/[.:;?!=–-]$/.test(cells[0]) && /^[\p{L}\d“"(]/u.test(cells[1]) ? `${cells[0]}: ${cells[1]}` : row
     const t = raw.replace(bullet, '').replace(/^\s*#+\s*/, '').replace(/\s+/g, ' ').trim()
     if (!t) { open = false; continue }
+    // "Cell energy, my notes for Friday's test" is a title. What is left of it names the first part.
+    if (!lines.length && !topic && heading.test(t) && t.split(' ').length <= 16 && !/[.;]$/.test(t)) {
+      topic = t.replace(title, ' ').replace(/[’']s\b/g, ' ').replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim()
+      if (/^(?:and|of|in|about) /i.test(topic)) topic = topic.replace(/^\S+ /, '')
+      open = false
+      continue
+    }
     if (junk.test(t) || skip.some((s) => s && (t.includes(s) || s.includes(t)))) { open = false; continue }
     const item = bullet.test(raw)
     const last = lines.at(-1)
@@ -99,12 +119,12 @@ export function pointsIn(text: string, skip: string[] = []): Point[] {
     const starts = /^[^:.;!?=]{2,60}?(?::|\s[-–—=])\s+\S/.test(t)
     if (open && last && !item && !starts && !/[.:;?!]$/.test(last.text) && last.text.length > 45 && (/^[\p{Ll}(]/u.test(t) || last.text.length > 72) && !/^#/.test(raw)) last.text += ` ${t}`
     // An answer on the line under its question.
-    else if (open && last && !item && /\?$/.test(last.text)) { last.text += ` ${t}`; last.head = false }
+    else if (open && last && !item && /\?$/.test(last.text) && !/\?$/.test(t) && !order.test(t)) { last.text += ` ${t}`; last.head = false }
     else lines.push({ gap: !open, text: t, item, head: /^\s*#/.test(raw) || (!item && t.split(' ').length <= 8 && !/[.;,!]$/.test(t) && !/\s[-–—=]\s|:\s*\S/.test(t)) })
     open = true
   }
   const out: { cue: string; text: string }[] = []
-  let head = ''
+  let head = topic
   const under: string[] = []
   const flush = () => {
     if (under.length) out.push({ cue: head, text: under.join(' ') })
@@ -116,6 +136,7 @@ export function pointsIn(text: string, skip: string[] = []): Point[] {
     if (l.gap && !l.item && under.length) { flush(); head = '' }
     const [, title] = l.text.match(/^(?:.*\b)?(?:unit|chapter|topic|lesson|module|week|section)\s*[\d.]+\s*[:–—-]\s*(.{2,60})$/i) ?? []
     if (title) { flush(); head = title; return }
+    if (asks(l.text)) return
     if (l.head && next && (!next.head || /\?$/.test(l.text) || /:$/.test(l.text))) {
       flush()
       head = l.text.replace(/:$/, '')

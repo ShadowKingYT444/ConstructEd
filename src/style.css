@@ -690,3 +690,10 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .has-figure .line.now .tag { display: none; }
   .has-figure .keys, .has-figure .stuck, .has-figure .help { padding-left: 0; margin-left: 0; }
 }
+
+/* The badge sits beside the word, also on a narrow phone. */
+.top .menu { align-items: center; white-space: nowrap; }
+@media (max-width: 960px) { .top .menu { display: inline-flex; } }
+.words { margin-top: 6px; }
+.others details summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 10px 0; list-style-position: inside; }
+.others details .quiet { display: block; margin: 4px 0 8px; }

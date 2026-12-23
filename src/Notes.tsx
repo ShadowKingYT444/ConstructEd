@@ -46,12 +46,16 @@ export function NotesView({ notes, start, put, done, home }: Props) {
         }}
         last={n === round.length - 1}
         next={() => { setN(n + 1); scrollTo(0, 0) }}
+        leave={() => {
+          put({ ...notes, points: notes.points.filter((p) => p.id !== point.id) })
+          setRound(round.filter((id) => id !== point.id))
+        }}
       />
     </main>
   )
 }
 
-function One({ point, save, next, last }: { point: Point; save: (had: number, of: number) => void; next: () => void; last: boolean }) {
+function One({ point, save, next, leave, last }: { point: Point; save: (had: number, of: number) => void; next: () => void; leave: () => void; last: boolean }) {
   const [stage, setStage] = useState<Stage>('write')
   const [said, setSaid] = useState('')
   const [own, setOwn] = useState<string[]>([])
@@ -84,7 +88,7 @@ function One({ point, save, next, last }: { point: Point; save: (had: number, of
         <form onSubmit={(e) => { e.preventDefault(); setStage('compare') }}>
           <p>Write what you remember about this. Full sentences or just key words both work, and nobody’s grading it.</p>
           <textarea ref={area} rows={3} value={said} aria-label="What you remember" onChange={(e) => setSaid(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && said.trim()) { e.preventDefault(); setStage('compare') } }} />
-          <p className="tools"><button className="solid" disabled={!said.trim()}>Compare with my notes</button><button type="button" className="quiet" onClick={() => setStage('compare')}>I can’t remember any of it</button></p>
+          <p className="tools"><button className="solid" disabled={!said.trim()}>Compare with my notes</button><button type="button" className="quiet" onClick={() => setStage('compare')}>I can’t remember any of it</button><button type="button" className="link" onClick={leave}>Leave this one out</button></p>
         </form>
       ) : (
         <>

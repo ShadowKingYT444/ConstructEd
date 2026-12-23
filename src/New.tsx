@@ -22,7 +22,7 @@ export const problemsIn = (text: string): Found[] => {
   return one?.ref ? [{ text: text.trim(), ref: one.ref }] : readGuide(text)
 }
 
-function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref: Ref) => void }) {
+function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref: Ref, built?: boolean, via?: string, words?: string) => void }) {
   const good = list.filter((f) => f.ref)
   const bad = list.filter((f) => !f.ref)
   return (
@@ -30,7 +30,7 @@ function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref:
       <ul className="found">
         {good.map((f) => (
           <li key={f.text}>
-            <button onClick={() => take(f.ref!)}>
+            <button onClick={() => take(f.ref!, false, undefined, f.text)}>
               <span>{written(f.text)}{/^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span>
               <small className={standing(book, f.ref!) === 'on loan' ? 'owing' : undefined}>{stands[standing(book, f.ref!)] || build(f.ref!).subject}</small>
             </button>
@@ -67,7 +67,7 @@ function Idea({ example }: { example: () => void }) {
   )
 }
 
-type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean) => void; dropped: File | null; taken: () => void; example: () => void; next: Next[]; follow: (n: Next) => void; learn: (name: string, points: Point[]) => void }
+type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean, via?: string, words?: string) => void; dropped: File | null; taken: () => void; example: () => void; next: Next[]; follow: (n: Next) => void; learn: (name: string, points: Point[]) => void }
 
 export function NewProblem({ book, edit, take, dropped, taken, example, next, follow, learn }: Props) {
   const [text, setText] = useState('')
@@ -122,7 +122,7 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
   }
   const go = () => {
     setTried(true)
-    if (only?.ref) return take(only.ref)
+    if (only?.ref) return take(only.ref, false, undefined, only.text)
     if (!good.length && notes) return study()
     if (good.length) shelve(text, from?.name ?? `${good.length} problems you typed`)
   }

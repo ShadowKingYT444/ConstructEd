@@ -256,7 +256,8 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (done.includes(move.id)) {
     // (−3 ± √65)/4 is exact, so there is no number left to work out.
     const sum = !(page.ref.family === 'quadratic' && page.loose) && line.parts.some((p) => p.some((n) => page.names.some(([, x]) => isName(n, x))) && p.some((n) => Number.isFinite(value(n, {})) && !isPlain(n)))
-    return { status: 'work', line, note: sum ? 'True. Now work it out to one number.' : 'That’s true, and you’ve already got that step.' }
+    const left = page.ref.family === 'system' && ['x', 'y'].filter((l) => mentions(line.parts[0], l))
+    return { status: 'work', line, note: sum ? 'True. Now work it out to one number.' : left && left.length === 1 && !line.parts[0].some((n) => isName(n, left[0])) ? `True. Only ${left[0]} is left in this line, so you can find it from here.` : 'That’s true. You’ve done this step already, so it counts as working.' }
   }
   return { status: 'ok', line, move: move.id, note: '' }
 }

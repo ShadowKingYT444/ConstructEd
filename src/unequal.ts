@@ -70,7 +70,7 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
   const plain: Line = { ...line, parts: [sides], rel: [rel] }
   const move = [...page.moves].reverse().find((m) => m.match?.(plain))
   if (!move) return { status: 'work', line, note: sides.some((n) => !mentions([n], 'x') && !isPlain(n)) ? 'True. Now work it out to one number.' : 'That’s true. I’ll keep it as working.' }
-  return done.includes(move.id) ? { status: 'work', line, note: 'That’s true, and you’ve already got that step.' } : { status: 'ok', line, move: move.id, note: '' }
+  return done.includes(move.id) ? { status: 'work', line, note: 'That’s true. You’ve done this step already, so it counts as working.' } : { status: 'ok', line, move: move.id, note: '' }
 }
 
 /** "Can x be 2?" is answered by trying it, which is what a student should do too. */
