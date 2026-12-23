@@ -86,6 +86,7 @@ async function tour(size, viewport) {
   await page.getByLabel('Ask about this page').fill('why do both terms get multiplied?')
   await page.keyboard.press('Enter')
   await shot('a-mistake-and-a-question')
+  await page.getByText('Got help somewhere else?').click()
   await press(/Paste an answer/)
   await page.getByLabel('The answer you were given').fill('4x + 12 = 2x + 20\n2x = 8\nx = 6')
   await shot('chatbot-answer-checked')

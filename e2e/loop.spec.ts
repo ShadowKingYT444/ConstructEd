@@ -118,7 +118,7 @@ test('small talk borrows nothing, and the Moon question gets the Moon', async ({
 test('a wrong line in a pasted answer is caught, the rest is borrowed, and a tutor link opens the same page', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await first(page)
-  await page.getByText('Help from somewhere else').click()
+  await page.getByText('Got help somewhere else?').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.getByLabel('The answer you were given').fill('Draw the altitude.\nh^2 + 5^2 = 13^2\nh = 12\nA = 1/2 * 13 * 12 = 78')
   await expect(page.locator('.pasted .wrong')).toHaveCount(1)
@@ -269,7 +269,7 @@ test('a pasted answer is charged for the steps it skips', async ({ page }) => {
   await page.getByRole('button', { name: 'New problem', exact: true }).click()
   await page.locator('textarea').first().fill('Solve 3(x - 5) + 3x = 39')
   await page.getByRole('button', { name: 'Start', exact: true }).click()
-  await page.getByText('Help from somewhere else').click()
+  await page.getByText('Got help somewhere else?').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.locator('textarea').first().fill('The answer is x = 9')
   await page.getByRole('button', { name: /in red/ }).click()
@@ -283,7 +283,7 @@ test('a wrong line in a pasted answer is left out, and the right one lands in it
   await page.getByRole('button', { name: 'New problem', exact: true }).click()
   await page.locator('textarea').first().fill('Solve 4(x + 3) = 2x + 20')
   await page.getByRole('button', { name: 'Start', exact: true }).click()
-  await page.getByText('Help from somewhere else').click()
+  await page.getByText('Got help somewhere else?').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.locator('textarea').first().fill('First expand: 4x + 12 = 2x + 20. Then 2x = 6. So x = 4.')
   await page.getByRole('button', { name: /Leave out 1 wrong line/ }).click()
@@ -303,7 +303,7 @@ test('lines that do not use the borrowed step stay on the page', async ({ page }
 
 test('a full method that was pasted is paid back with a whole new problem', async ({ page }) => {
   await first(page)
-  await page.getByText('Help from somewhere else').click()
+  await page.getByText('Got help somewhere else?').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.locator('textarea').first().fill('s = (13 + 13 + 10)/2 = 18\nA = √(18 × 5 × 5 × 8) = √3600 = 60 cm²')
   await page.getByRole('button', { name: /in red/ }).click()
@@ -367,6 +367,7 @@ test('an answer that was read and closed is still borrowed', async ({ page }) =>
   await page.getByRole('button', { name: 'New problem', exact: true }).click()
   await page.getByLabel('Type or paste a problem').fill('4(x + 3) = 2x + 20')
   await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByText('Got help somewhere else?').click()
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.getByLabel('The answer you were given').fill('2x = 8\nx = 4')
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
