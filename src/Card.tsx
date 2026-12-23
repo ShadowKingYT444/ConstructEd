@@ -8,6 +8,9 @@ import type { Book, Loan } from './book.ts'
 import { Dialog } from './Bits.tsx'
 
 /** Everything borrowed, on one library card. Only things that happened are on it. */
+/** x^2 as it looks on paper. Only a minus that stands in a sum is changed, so words such as x-axis stay. */
+const written = (t: string) => t.replace(/\^(\d)(?!\d)/g, (_, d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).replace(/(^|[\s(=])-(?=[\s\d(x])/g, '$1−')
+
 export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: Loan) => void; open: (id: string) => void; close: () => void }) {
   const [copied, setCopied] = useState(false)
   const own = book.sheets.reduce((n, s) => n + doneMoves(s).filter((m) => !book.loans.some((l) => l.sheet === s.id && l.move === m)).length, 0)
@@ -118,8 +121,8 @@ export function Bring({ close, take }: { close: () => void; take: (ref: Ref, bui
           {error && <p className="note bad">{error}</p>}
           {text.trim() && !found.length && <p className="note bad">I found no problem in this that I can check. Try one equation with an x in it.</p>}
           {good.length > 0 && <h4>{good.length} {good.length === 1 ? 'problem' : 'problems'} I can check</h4>}
-          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{f.text}{/^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
-          {bad.length > 0 && <details open><summary>{bad.length} I cannot check</summary><ul className="refused">{bad.map((f) => <li key={f.text}><span>{f.text}</span><small>{f.why}</small></li>)}</ul></details>}
+          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{written(f.text)}{/^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
+          {bad.length > 0 && <details open><summary>{bad.length} I cannot check</summary><ul className="refused">{bad.map((f) => <li key={f.text}><span>{written(f.text)}</span><small>{f.why}</small></li>)}</ul></details>}
         </section>
         <section>
           <h3>Or take one of these</h3>
