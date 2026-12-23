@@ -42,6 +42,7 @@ function App() {
   const loan = (demo ?? book).loans.find((l) => l.id === test)
   const back = demo && paid(demo.loans[0])
   const open = book.loans.filter((l) => !paid(l) || isDue(l)).length
+  const due = book.loans.filter((l) => isDue(l)).length
   const alone = (l: Loan) => {
     setTest(l.id)
     history.pushState({ exam: true }, '')
@@ -71,6 +72,9 @@ function App() {
           </nav>
         )}
       </header>
+      {due > 0 && !loan && !demo && !shared && view === 'page' && (
+        <div className="example came-back"><p><b>{due === 1 ? 'A step you paid back is up for a check.' : `${due} steps you paid back are up for a check.`}</b> Can you still do {due === 1 ? 'it' : 'them'} alone?</p><button className="solid" onClick={() => setView('card')}>Open the loan card</button></div>
+      )}
       {!kept && <p className="warn">This browser is not saving your pages. They will be gone when you close it.</p>}
       {loan ? (
         <Alone

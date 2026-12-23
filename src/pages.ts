@@ -79,9 +79,12 @@ const pick = <T>(list: T[], seed: number) => list[Math.abs(Math.floor(seed)) % l
 /** The line works from something the problem gives, and not only from its answer: h + 0 = 12 decides nothing. */
 const uses = (line: Line, ...given: number[]) => {
   let hit = false
-  for (const p of line.parts) for (const n of p) walk(n, (m) => (hit ||= m.k === 'fn' || (m.k === 'num' && given.some((g) => same(m.v, g, 0.006)))))
+  for (const p of line.parts) for (const n of p) walk(n, (m) => (hit ||= m.k === 'fn' || (m.k === 'bin' && m.op === '/' && given.some((g) => same(value(m, {}), g, 0.006))) || (m.k === 'num' && given.some((g) => same(m.v, g, 0.006)))))
   return hit
 }
+/** At least one of the statements on the line ends with the finished value. */
+const reaches = (line: Line, name: string) => line.parts.some((p) => either(p, (n) => isName(n, name)) && either(p, isPlain))
+const squared = (line: Line) => /\^|²/.test(line.raw)
 const unused = 'True, but it does not use the numbers in the problem, so it does not show where the answer comes from.'
 /** This number on its own, so 13 is not found inside 130 or 1.13. */
 const digit = (v: number) => new RegExp(`(?<![\\d.])${String(v).replace('.', '\\.')}(?!\\.?\\d)`)
@@ -127,7 +130,7 @@ function triangle(p: Ref['p']): Page {
         ink: `h^2 + ${show(b / 2)}^2 = ${s}^2`,
         why: `The height cuts the base into two equal parts of ${show(b / 2)}. Each half is a right triangle with ${s} as its longest side.`,
         needs: ['draw'],
-        match: (l) => relates(l, 'h') && !mentions(l.parts[0], 'A') && uses(l, s, b, b / 2, s * s, (b * b) / 4, h * h),
+        match: (l) => relates(l, 'h') && !mentions(l.parts[0], 'A') && (squared(l) || uses(l, s * s, (b * b) / 4, h * h)),
       },
       {
         id: 'solve',
@@ -138,7 +141,7 @@ function triangle(p: Ref['p']): Page {
         ink: `h = ${show(h)}`,
         why: `${s}² − ${show(b / 2)}² = ${show(h * h)}, and the square root of ${show(h * h)} is ${show(h)}.`,
         needs: ['setup'],
-        match: (l) => settles(l, 'h') || only(l, h),
+        match: (l) => (reaches(l, 'h') && !mentions(l.parts[0], 'A')) || only(l, h),
       },
       {
         id: 'area',
@@ -422,7 +425,7 @@ function ladder(p: Ref['p']): Page {
         ink: `${fn}(${angle}) = h / ${length}`,
         why: `${foot ? 'Cosine' : 'Sine'} compares the side ${foot ? 'next to' : 'across from'} the angle with the longest side.`,
         needs: [],
-        match: (l) => relates(l, 'h') && uses(l, length, length * length),
+        match: (l) => relates(l, 'h') && (squared(l) || uses(l, h / length, Math.sqrt(1 - (h / length) ** 2))),
       },
       {
         id: 'value',
@@ -433,7 +436,7 @@ function ladder(p: Ref['p']): Page {
         ink: `h = ${show(h)}`,
         why: `Multiplying by ${length} leaves h alone.`,
         needs: ['ratio'],
-        match: (l) => settles(l, 'h') || (!mentions(l.parts[0], 'h') && either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), h, 0.0015))),
+        match: (l) => reaches(l, 'h') || (!mentions(l.parts[0], 'h') && either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), h, 0.0015))),
       },
     ],
     partly: (l) => (relates(l, 'h') ? unused : undefined),
@@ -509,12 +512,14 @@ function linear(p: Ref['p']): Page {
   let bracket = false
   for (const n of [l, r]) walk(n, (q) => (bracket ||= q.k === 'par' && mentions([q], 'x')))
   const whole = Math.abs(x * 100 - Math.round(x * 100)) < 1e-6 ? show(x).replace('−', '-') : fixed(x, true)
+  // x = 18/2 and x = 8 − 1 show the work. x = 6 + 3 is only the answer in disguise.
+  const shown = (q: Line) => !q.parts[0].some((n) => isName(n, 'x')) || (a === 1 ? uses(q, Math.abs(b1), Math.abs(b2)) : /[/÷]/.test(q.raw) || uses(q, Math.abs(d)))
   const moves: Move[] = []
   if (over)
     moves.push({
       id: 'open',
       name: 'Clear the fraction',
-      ask: 'Write the next line. Get rid of the fraction.',
+      ask: 'Write the next line.',
       nudge: 'A whole side is divided by something. What could you do to both sides to undo that?',
       idea: `Multiply the whole of both sides by ${clear}.`,
       ink: `${sum(a1, b1)} = ${sum(a2, b2)}`,
@@ -526,7 +531,7 @@ function linear(p: Ref['p']): Page {
     moves.push({
       id: 'open',
       name: 'Clear the brackets',
-      ask: 'Write the next line. Get rid of the brackets.',
+      ask: 'Write the next line.',
       nudge: 'The number in front of the bracket multiplies something. How many things are inside?',
       idea: 'Multiply everything inside each bracket by the number in front of it.',
       ink: `${sum(a1, b1)} = ${sum(a2, b2)}`,
@@ -546,7 +551,7 @@ function linear(p: Ref['p']): Page {
       ink: a === 1 ? `x = ${fixed(flip ? b1 : b2)} ${(flip ? b2 : b1) < 0 ? '+' : '-'} ${fixed(Math.abs(flip ? b2 : b1))}` : `${sum(a, 0, 'x', frac)} = ${fixed(d, frac)}`,
       why: 'Doing the same thing to both sides keeps the balance and leaves one x term.',
       needs: moves.length ? ['open'] : [],
-      match: (q) => !settles(q, 'x') && q.parts[0].length > 1 && q.parts[0].some((n) => mentions([n], 'x') && poly(n)?.[2] === 0 && poly(n)?.[0] === 0 && (!apart || (q.raw.match(/x/gi) ?? []).length === 1) && !/\(/.test(q.raw)) && q.parts[0].some((n) => !mentions([n], 'x')),
+      match: (q) => !settles(q, 'x') && q.parts[0].length > 1 && shown(q) && q.parts[0].some((n) => mentions([n], 'x') && poly(n)?.[2] === 0 && poly(n)?.[0] === 0 && (!apart || (q.raw.match(/x/gi) ?? []).length === 1) && !/\(/.test(q.raw)) && q.parts[0].some((n) => !mentions([n], 'x')),
     })
   moves.push({
     id: 'value',
@@ -557,7 +562,7 @@ function linear(p: Ref['p']): Page {
     ink: `x = ${whole}`,
     why: `Put ${whole} back into the first line and both sides agree.`,
     needs: moves.length ? [moves[moves.length - 1].id] : [],
-    match: (q) => settles(q, 'x') || only(q, x),
+    match: (q) => reaches(q, 'x') || only(q, x),
   })
   return spell({
     ref: { family: 'linear', p },
@@ -571,7 +576,7 @@ function linear(p: Ref['p']): Page {
     keys: ['x', '(', ')'],
     half: halfOf(l, r),
     facts: [
-      [/bracket|every|distribut|inside|both terms|expand|\btoo\b|\balso\b/, 'A number in front of a bracket means that many copies of everything inside, so it multiplies each term.'],
+      [bracket && !over ? /bracket|every|distribut|inside|both terms|expand|multipl|\btoo\b|\balso\b/ : /bracket|every|distribut|inside|both terms|expand|\btoo\b|\balso\b/, 'A number in front of a bracket means that many copies of everything inside, so it multiplies each term.'],
       [/sign|minus|plus|negative|flip|positive/, 'A term does not jump across. You take it away from both sides, so it vanishes on one side and shows up on the other with the opposite sign.'],
       [/divid|multipl/, 'Dividing undoes multiplying. Do it to the whole of both sides and they stay equal.'],
       [/side|subtract|take|add|move/, 'An equation is a balance. Whatever you do to one side, do to the other, and it stays level.'],
@@ -714,7 +719,7 @@ function percent(p: Ref['p']): Page {
         ink: `${fixed(k)}p = ${fixed(after)}`,
         why: `${up ? 'Adding' : 'Taking off'} ${rate}% leaves ${show(k * 100)}% of the first price, whatever that was.`,
         needs: [],
-        match: (l) => relates(l, 'p') && (/%/.test(l.raw) || uses(l, after, rate, 100 - rate, 100 + rate, k, rate / 100, 100)),
+        match: (l) => relates(l, 'p') && (/%/.test(l.raw) || uses(l, rate, 100 - rate, 100 + rate, k, 1 / k, rate / 100, 100, 100 / rate)),
       },
       {
         id: 'solve',
@@ -725,7 +730,7 @@ function percent(p: Ref['p']): Page {
         ink: `p = ${show(was)}`,
         why: `${fixed(k)} of $${show(was)} is $${show(after)}, so it fits the story.`,
         needs: ['setup'],
-        match: (l) => settles(l, 'p') || either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), was, 0.0002)),
+        match: (l) => reaches(l, 'p') || either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), was, 0.0002)),
       },
     ],
     read: (raw) => raw.replace(/([\dp%)]) x (?=[\dp$(])/gi, '$1 · ').replace(/^\s*(\d+(?:\.\d+)?) ?% ?(?==)/, '$1% p ').replace(/^([^%p]*)= ?(\d+(?:\.\d+)?) ?% ?$/i, '$1= $2% p'),
@@ -796,6 +801,7 @@ function system(p: Ref['p']): Page {
     cases: [[at]],
     loose: 0,
     keys: ['x', 'y', '(', ')'],
+    read: (raw) => raw.replace(/^\s*(?:\(\s*x\s*,\s*y\s*\)\s*=\s*)?\(\s*([-−\d./]+)\s*,\s*([-−\d./]+)\s*\)\s*$/i, 'x = $1, y = $2'),
     answer: nice(`x = ${val('x')}, y = ${val('y')}`),
     facts: [
       [/substitut|replace|put/, 'A letter stands for the same number in both lines, so what it equals in one line can take its place in the other.'],
@@ -815,7 +821,7 @@ function system(p: Ref['p']): Page {
         needs: [],
         match: (l) => {
           const n = ['x', 'y'].filter((m) => mentions(l.parts[0], m))
-          return l.parts.length === 1 && l.parts[0].length > 1 && n.length === 1 && !settled(l).length && ![0.37, 5.21, -8.4].every((v) => holds(l.parts[0], { [n[0]]: v }))
+          return l.parts.length === 1 && l.parts[0].length > 1 && n.length === 1 && !settled(l).length && (!l.parts[0].some((m) => isName(m, n[0])) || /[/÷]/.test(l.raw) || uses(l, Math.abs(c1), Math.abs(c2), Math.abs(k1 * c1), Math.abs(k2 * c2))) && ![0.37, 5.21, -8.4].every((v) => holds(l.parts[0], { [n[0]]: v }))
         },
       },
       {
@@ -887,7 +893,7 @@ function right(p: Ref['p']): Page {
         ink: leg ? `x^2 + ${fixed(a)}^2 = ${fixed(k)}^2` : `x^2 = ${fixed(a)}^2 + ${fixed(k)}^2`,
         why: 'In a right triangle the squares of the two short sides add up to the square of the longest side.',
         needs: [],
-        match: (l) => relates(l, 'x') && uses(l, a, k, a * a, k * k, x * x),
+        match: (l) => relates(l, 'x') && (squared(l) || uses(l, a * a, k * k, x * x)),
       },
       {
         id: 'solve',
@@ -898,7 +904,7 @@ function right(p: Ref['p']): Page {
         ink: `x = ${show(x)}`,
         why: `x² is ${show(x * x)}, and the square root of that is ${show(x)}.`,
         needs: ['setup'],
-        match: (l) => settles(l, 'x') || only(l, x),
+        match: (l) => reaches(l, 'x') || only(l, x),
       },
     ],
     partly: (l) => (relates(l, 'x') ? unused : undefined),

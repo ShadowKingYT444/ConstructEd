@@ -26,6 +26,7 @@ export function tidy(raw: string) {
   return raw
     .replace(/[−–—]/g, '-')
     .replace(/[×∙•⋅]/g, '·')
+    .replace(/÷ ?(\d+) ?\/ ?(\d+)/g, '/($1/$2)')
     .replace(/÷/g, '/')
     .replace(/’|′|‘/g, "'")
     .replace(/²/g, '^2')
@@ -33,7 +34,7 @@ export function tidy(raw: string) {
     .replace(/½/g, '1/2')
     .replace(/≈|≃|~=/g, '=')
     .replace(/(?<=\d) x (?=\d)/gi, ' · ')
-    .replace(/\+\/-|(?<=[=( ])\+-(?= ?[\d(√s])/g, '±')
+    .replace(/\+\/-|\+-(?= ?(?:sqrt|√))|(?<=[=( ])\+-(?= ?[\d(√s])/g, '±')
     .replace(/(?<=[\d%)]) of (?=[a-z\d$(])/gi, ' · ')
     .replace(/\s+/g, ' ')
     .replace(/(?<![\d/.])(\d+) (\d+) ?\/ ?(\d+)(?![\d.])/g, '($1 + $2/$3)')
@@ -247,7 +248,11 @@ function rounding(sides: Node[]) {
   for (const s of sides) {
     const b = bare(s)
     const plain = b.k === 'neg' ? bare(b.a) : b
-    if (plain.k === 'num' && plain.s.includes('.')) slack = Math.max(slack, 0.51 * 10 ** -plain.s.split('.')[1].length)
+    if (plain.k === 'num' && plain.s.includes('.')) {
+      const places = plain.s.split('.')[1].length
+      // 0.4 is too rough for 0.43, but 2.3 is a fair 2.34.
+      slack = Math.max(slack, places === 1 ? Math.min(0.051, 0.02 * plain.v) : 0.51 * 10 ** -places)
+    }
   }
   return slack
 }

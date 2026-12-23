@@ -47,7 +47,7 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     const why = page.trap?.(line) ?? page.wrong?.(line, done)
     const [a, b] = claims.find((c) => !truth(c))!.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
-    return { status: 'no', line, note: why ?? (sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : 'Not true here. With this problem’s real numbers, the two sides come out different.') }
+    return { status: 'no', line, note: why ?? (!Number.isFinite(a) || !Number.isFinite(b) ? 'Something in this line divides by zero, or takes the root of a negative number.' : sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : 'Not true here. With this problem’s real numbers, the two sides come out different.') }
   }
   // h = h is true, and so is 3(x − 4) = 3x − 12, but neither says anything about this problem.
   const hollow = claims.some((c) => page.names.some(([, n]) => mentions(c, n) || mentions(c, 'x')) && [0.37, 1.91, 2.83].every((k) => holds(c, anywhere(page, k))))

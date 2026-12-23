@@ -367,6 +367,18 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   :root { background: #fff; }
 }
 
+.paid.lent .body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; }
+.came-back { width: calc(100% - 48px); }
+.is-lifted .blocks { margin-bottom: 24px; }
+@media (max-width: 820px) {
+  .untouched .how li { padding: 2px 0 2px 20px; border: 0; font-size: 14px; line-height: 1.35; }
+  .untouched .how li::before { font-size: 14px; line-height: 1.5; }
+  .untouched .how { margin: 0 0 8px; }
+  .untouched .rail .big { padding-block: 9px; }
+  .untouched .figure { max-height: 190px; }
+  .came-back { width: auto; margin: 0 0 10px; }
+}
+
 /* A short window has no room for a panel that follows the page. */
 @media (max-width: 820px) and (max-height: 640px) {
   .owes .rail, .is-lifted .rail { position: static; }

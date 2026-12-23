@@ -26,7 +26,7 @@ const cases = {
   ],
   ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value'], ['h = 4.55', 'no'], ['sin65 = 0.906', 'work'], ['cos65 = 0.423', 'work'], ['h^2 + (5cos65)^2 = 25', 'ok:ratio'], ['h = 5cos65', 'no']],
   linear: [
-    ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:gather'], ['3x - 12 = x - 6', 'no'], ['x = -9', 'no'], ['x = x', 'work'],
+    ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:gather'], ['3x - 12 = x - 6', 'no'], ['x = -9', 'no'], ['x = x', 'huh'],
   ],
   quadratic: [
     ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['(x - 2)(x - 4) = 0', 'no'], ['x^2 = 4', 'no'], ['x - 2 = 0', 'work'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x=2,3', 'ok:roots'], ['3 and 2', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'], ['x(x - 5) = -6', 'work'], ['x = (5 ± √1)/2', 'ok:split'],
@@ -204,4 +204,25 @@ test('slips in trigonometry, physics and calculus are named', () => {
 test('nothing passes without an equals sign, by dividing by zero, or by only restating the answer', () => {
   for (const [f, ...lines] of [['launch', 'vy', 'vy + 3', 'vy = 11.47/0', 't = 2.34/0', 't - 2.34 = 0', '2.34 or 7.34'], ['tangent', 'm', "f'(x)", 'y'], ['percent', 'p = 60/0', '60 or 65', 'p - 60 = 0', 'p = 67 - 7'], ['triangle', '60 or 65', 'h + 0 = 12', 'h - 12 = 0', 'h = 19 - 7'], ['ladder', 'h = 4.53/0', 'h - 4.53 = 0'], ['right', 'x - 12 = 0', 'x + 0 = 12', 'x = 19 - 7']])
     for (const line of lines) assert.equal(judgeLine(page(f), line).move, undefined, `${f}: ${line}`)
+})
+
+test('steps are credited for the method, not for landing on the right value', () => {
+  const t = build({ family: 'triangle', p: { s: 15, b: 18 } })
+  for (const line of ['h = 15 - 3', 'h + 3 = 15']) assert.equal(judgeLine(t, line).move, undefined, line)
+  for (const line of ['h^2 = 15^2 - 9^2', 'h = sqrt(225 - 81)', '225 = h*h + 81']) assert.equal(judgeLine(t, line).move, 'setup', line)
+  assert.equal(judgeLine(eq('7x + 14 = 3x + 30'), 'x = 2 + 2').move, undefined)
+  assert.equal(judgeLine(page('linear'), 'x = 6 + 3').move, undefined)
+  assert.equal(judgeLine(page('percent'), 'p - 12 = 48').move, undefined)
+  assert.equal(judgeLine(page('percent'), 'p*4/5 = 48').move, 'setup')
+  assert.equal(judgeLine(page('system'), 'x = 2 + 2').move, undefined)
+})
+test('what the fifth judge typed is read correctly', () => {
+  assert.equal(judgeLine(eq('3/4 x - 2 = 7'), 'x = 9 ÷ 3/4').status, 'ok')
+  assert.equal(judgeLine(page('system'), '(4, 3)').move, 'both')
+  assert.equal(judgeLine(page('linear'), '2x=18, x=9').move, 'value')
+  assert.equal(judgeLine(page('quadratic'), 'x=(5+-sqrt(1))/2').move, 'split')
+  assert.equal(judgeLine(eq('7x = 3'), 'x = 0.4').status, 'no')
+  assert.equal(judgeLine(eq('7x = 3'), 'x = 0.43').move, 'value')
+  assert.match(judgeLine(page('linear'), '1/0 = 1/0').note, /divides by zero/)
+  assert.match(answer(page('linear'), 'why do I multiply the 4 by 3?').say, /everything inside/)
 })

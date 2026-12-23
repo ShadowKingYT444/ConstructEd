@@ -179,7 +179,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
                 <li key={e.id} className={`line ${e.by === 'you' ? 'you' : 'lent'} ${told ? 'told' : ''} ${gone ? 'gone' : ''} ${fall ? 'falls' : ''} ${isPaid ? 'paid' : ''}`} style={{ '--n': n, '--tilt': `${[-3.5, 4.5, -2.5, 5][n % 4]}deg` } as React.CSSProperties}>
                   <span className="tag">{isPaid ? 'paid back' : told ? 'idea borrowed' : who[e.by]}</span>
                   <div className="body">
-                    {isPaid && e.by !== 'you' && e.kind === 'line' ? <Slip loan={loan} /> : e.kind === 'stroke' ? <span className="ink">{e.text.split(' ').map((w, i) => <span key={i} className="tk" style={{ '--i': i } as React.CSSProperties}>{w}&nbsp;</span>)}</span> : <Ink text={e.text} page={page} />}
+                    {isPaid && e.by !== 'you' && e.kind === 'line' ? <><Ink text={e.text} page={page} /><Slip loan={loan} /></> : e.kind === 'stroke' ? <span className="ink">{e.text.split(' ').map((w, i) => <span key={i} className="tk" style={{ '--i': i } as React.CSSProperties}>{w}&nbsp;</span>)}</span> : <Ink text={e.text} page={page} />}
                     {e.by !== 'you' && !lifted && !isPaid && e.note && <p className="why">{e.note}</p>}
                   </div>
                   <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : <small>true</small>}</span>
