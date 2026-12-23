@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readGuide } from '../src/bring.ts'
+import { readAnswer, readGuide } from '../src/bring.ts'
 import { judgeLine } from '../src/check.ts'
 import { build } from '../src/pages.ts'
 
@@ -101,3 +101,15 @@ lines('A 5 m ladder makes an angle of 65° with the ground. How high up the wall
 lines('Work out 3/4 + 2/5', { '1 and 3/20': /^ok/ })
 lines('Solve 7 - 2x > 1', { 'x = 3': /^huh .*edge/ })
 lines('Find the equation of the tangent to y = x^2 - 4x + 3 at x = 3', { 'y=(2x-4)(x-3)': /^no .*curve/, 'y = 2x - 6': /^ok/ })
+
+const pasted = (text, answer, want) =>
+  test(`pasted answer to: ${text}`, () => {
+    const got = readAnswer(build(readGuide(text)[0].ref), answer).lines
+    assert.deepEqual(got.map((l) => `${l.mark.status}${l.mark.move ? `:${l.mark.move}` : ''} ${l.text}`), want)
+  })
+pasted('Find the area of a circle with radius 5 cm', String.raw`The area is $A = \pi r^2$. Substituting $r = 5$ cm: $$A = \pi (5)^2 = 25\pi \approx 78.54 \text{ cm}^2$$`, ['work A = π r^2', 'work r = 5 cm', 'ok:value A = π (5)^2 = 25π = 78.54 cm^2'])
+pasted('Solve x^2 + 5x + 6 = 0', String.raw`We factor: $(x+2)(x+3) = 0$
+
+So $x + 2 = 0$ or $x + 3 = 0$, which gives $x = -2$ or $x = -3$.`, ['ok:split (x+2)(x+3) = 0', 'work x + 2 = 0 or x + 3 = 0', 'ok:roots x = -2 or x = -3'])
+pasted('Solve 4(x + 3) = 2x + 20', String.raw`\begin{aligned} 4x + 12 &= 2x + 20 \\ 2x &= 8 \\ x &= \boxed{4} \end{aligned}`, ['ok:open 4x + 12 = 2x + 20', 'ok:gather 2x = 8', 'ok:value x = 4'])
+pasted('Solve 4(x + 3) = 2x + 20', 'First 4x + 3 = 2x + 20, so 2x = 17 and x = 8.5.', ['no 4x + 3 = 2x + 20', 'no 2x = 17 and x = 8.5'])

@@ -269,7 +269,7 @@ test('a minus or a decimal at the start of a line is not a bullet', () => {
   assert.equal(prompt('- 2x + 3 = 7'), 'Solve 2x + 3 = 7')
   assert.deepEqual(readAnswer(page('percent'), '0.8 × P = 48\nP = 48 ÷ 0.8 = 60').lines.map((l) => l.mark.move), ['setup', 'solve'])
   assert.equal(readAnswer(page('linear'), '-2x = -18').lines[0].mark.move, 'gather')
-  assert.deepEqual(readAnswer(page('slope'), 'm = \\frac{8-2}{3-1} = 3\nUse (1, 2): 2 = 3(1) + b, so b = -1.\nThe equation is y = 3x - 1.').lines.map((l) => l.mark.move), ['slope', 'place', 'line'])
+  assert.deepEqual(readAnswer(page('slope'), 'm = \\frac{8-2}{3-1} = 3\nUse (1, 2): 2 = 3(1) + b, so b = -1.\nThe equation is y = 3x - 1.').lines.flatMap((l) => l.mark.move ?? []), ['slope', 'place', 'line'])
 })
 
 test('homework keeps its words, its order and its unit', () => {

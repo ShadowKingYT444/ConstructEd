@@ -11,6 +11,17 @@ import { clock, expressionRef, formulaRef } from './rules.ts'
 import { unitsIn } from './units.ts'
 export function plain(text: string) {
   return text
+    .replace(/\\boxed\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, '$1')
+    .replace(/\\(?:begin|end)\s*\{[^{}]*\}|(?<=\S)\s*&\s*(?==)|\\q?quad\b/g, ' ')
+    .replace(/\\\\|\\(?:implies|Rightarrow|Longrightarrow|rightarrow|to)\b|[⇒→]/g, '\n')
+    .replace(/([\^_])\s*\{\s*([\w+-]+)\s*\}/g, (_, sign, inner) => (sign === '^' && inner.length > 1 ? `^(${inner})` : sign + inner))
+    .replace(/\\pi\b/g, 'π')
+    .replace(/\\pm\b/g, '±')
+    .replace(/\\div\b/g, '/')
+    .replace(/\\leq?\b/g, '≤')
+    .replace(/\\geq?\b/g, '≥')
+    .replace(/\\degree\b/g, '°')
+    .replace(/\\([%$])/g, '$1')
     .replace(/\\(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\sqrt\s*\{([^{}]*)\}/g, 'sqrt($1)')
     .replace(/\\(?:cdot|times)/g, '*')
@@ -237,24 +248,35 @@ export type Pasted = { text: string; mark: Mark }
 export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: boolean } {
   const lines: Pasted[] = []
   const done: string[] = []
-  for (const row of plain(text).split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)/i)) {
-    const signs = page.ref.family === 'inequality' ? /[=<>≤≥]/ : /=/
-    if (!signs.test(row)) continue
-    const words = row.replace(bullet, '').trim().split(/\s+/)
-    let best: Pasted | null = null
+  const signs = page.ref.family === 'inequality' ? /[=<>≤≥]/ : /=/
+  const judged = (bit: string) => judgeLine(page, bit, done, lines.map((l) => l.text))
+  const pull = (words: string[]) => {
+    if (!signs.test(words.join(' '))) return
+    let best: { text: string; from: number; to: number } | null = null
     // The longest run of words that reads as maths wins, so sentences around an equation fall away.
     for (let i = 0; i < words.length; i++)
       for (let j = words.length; j > i; j--) {
-        const bit = words.slice(i, j).join(' ').replace(/[.,;:]$/, '')
+        const bit = words.slice(i, j).join(' ').replace(/[\s.,;:]+$/, '')
         // "At x = 2" must not turn into "= 2".
         if (!signs.test(bit) || (i && /^[=<>≤≥]/.test(bit)) || (best && bit.length <= best.text.length)) continue
-        const mark = judgeLine(page, bit, done, lines.map((l) => l.text))
-        if (mark.status !== 'huh') best = { text: bit, mark }
+        if (judged(bit).status !== 'huh') best = { text: bit, from: i, to: j }
       }
-    if (best) {
-      lines.push(best)
-      if (best.mark.move) done.push(best.mark.move)
+    if (!best) return
+    // "x + 2 = 0 or x + 3 = 0, which gives x = −2 or x = −3" holds two lines.
+    pull(words.slice(0, best.from))
+    // "The area is A = πr²" is kept as "A = πr²".
+    let [text, mark] = [best.text, judged(best.text)]
+    for (let rest = text; /^[a-z]{2,}[,:]?\s+(?![=<>≤≥])/i.test(rest); ) {
+      rest = rest.replace(/^\S+\s+/, '')
+      const again = judged(rest)
+      if (again.status === mark.status && again.move === mark.move) [text, mark] = [rest, again]
     }
+    if (mark.status !== 'huh') {
+      lines.push({ text, mark })
+      if (mark.move) done.push(mark.move)
+    }
+    if (!/^[=<>≤≥]/.test(words[best.to] ?? '')) pull(words.slice(best.to))
   }
+  for (const row of plain(text).split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)|,?\s+(?:so|then|therefore|thus|hence|which gives|giving)\s+/i)) pull(row.replace(bullet, '').trim().split(/\s+/))
   return { lines: lines.slice(0, 14), idea: /altitude|height from|perpendicular|bisect|component|split|sketch|half the base/i.test(text) }
 }
