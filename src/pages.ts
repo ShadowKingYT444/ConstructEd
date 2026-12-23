@@ -283,6 +283,7 @@ function launch(p: Ref['p']): Page {
     ],
     wrong: (l) => {
       const c = v * tip[0]
+      if (l.parts[0].some((n) => isName(n, 'v'))) return `v is the speed along the arrow, ${v} m/s. Call the part that points up vy.`
       if (/-|−/.test(l.raw) && fits(l, 't', env(vy - g), 0.02)) return 'One is a speed, and the other is how much speed goes away each second. Taking one from the other gives no time.'
       if (fits(l, 'y', { ...env(up), y: c }, 0.011) || fits(l, 't', env((2 * c) / g), 0.011) || fits(l, 't', env(c / g), 0.011)) return 'That is the sideways part. Cosine goes with the side next to the angle.'
       const tan = v * Math.tan((angle * Math.PI) / 180)
@@ -622,7 +623,12 @@ function linear(p: Ref['p']): Page {
         if (xRight && bracket && !done.includes('open') && b1 && same(u[1], a1) && same(w[1], a2) && same(u[2], -b1)) return 'The x terms are right. Look at the sign inside the bracket. It gets multiplied too.'
         const [gap, slip] = [Math.abs(u[2] - w[2]), Math.abs(b1 + b2)]
         if (xRight && b1 && b2 && same(gap, slip) && !same(slip, Math.abs(b1 - b2))) return 'The x terms are right. A plain number changed sides and kept its sign.'
-        if (xRight && bracket && !done.includes('open') && same(u[1], a1) && same(w[1], a2)) return 'The x terms are right. The number in front of a bracket has to reach every term inside it, including the plain one.'
+        if (xRight && bracket && !done.includes('open') && same(u[1], a1) && same(w[1], a2)) {
+          // Twice a product away from the right total means that its sign was lost, not the product itself.
+          let lost = false
+          for (const n of [l, r]) walk(n, (m) => { if (m.k === 'bin' && m.op === '*') { const [k, inside] = mentions([m.b], 'x') ? [m.a, m.b] : [m.b, m.a]; const q = bare(inside).k === 'var' ? null : poly(inside); const kd = q ? Math.abs(value(k, {}) * q[2]) : 0; lost ||= kd > 0 && [Math.abs(u[2] - b1), Math.abs(w[2] - b2)].some((e) => same(e, 2 * kd)) } })
+          return lost ? 'The x terms are right. Look at the signs, both in front of the bracket and inside it. A minus times a minus is a plus.' : 'The x terms are right. The number in front of a bracket has to reach every term inside it, including the plain one.'
+        }
         if (xRight) return 'The x terms are right. Check what happened to the plain numbers on each side.'
         if (same(Math.abs(u[2] - w[2]), Math.abs(b2 - b1))) return 'The plain numbers are right. Check what happened to the x terms on each side.'
         if (same(sides[0], -sides[1])) return 'One sign has flipped. Check what happens to a minus when a term changes sides.'
@@ -1171,13 +1177,14 @@ export function fresh(ref: Ref, seed: number): Ref {
         const src = readLine(String(p.eq), xNames).parts[0]
         const x = n(2, 9)
         const k = n(3, 7, 2)
-        const c = n(2, k - 1, 3)
+        // At least 2x has to be left, or the last step would need no division.
+        const c = n(1, k - 2, 3)
         const d = n(1, 8, 4) * (n(0, 1, 5) ? 1 : -1)
         const sided = src.every((s) => mentions([s], 'x'))
         const v: Ref['p'] = p.v ? { v: p.v } : {}
         const slash = String(p.eq).includes('/')
-        if (slash && /\(/.test(String(p.eq))) return { family, p: { eq: `(${sum(1, d)})/${c} = ${x}`, ...v } }
-        if (slash) return { family, p: { eq: `${sum(1 / c, d, 'x', true)} = ${x + d}`, ...v } }
+        if (slash && /\(/.test(String(p.eq))) return { family, p: { eq: `(${sum(1, d)})/${c + 1} = ${x}`, ...v } }
+        if (slash) return { family, p: { eq: `${sum(1 / (c + 1), d, 'x', true)} = ${x + d}`, ...v } }
         if (/\(/.test(String(p.eq))) return { family, p: { eq: `${k}(${sum(1, d)}) = ${sided ? sum(c, (k - c) * x + k * d) : k * (x + d)}`, ...v } }
         return { family, p: { eq: `${sum(k, d)} = ${sided ? sum(c, (k - c) * x + d) : k * x + d}`, ...v } }
       }
@@ -1202,7 +1209,10 @@ export function fresh(ref: Ref, seed: number): Ref {
         return { family, p: { eq, ...v } }
       }
       case 'system': {
-        const [a, b, c, d] = pick([[2, 1, 1, -1], [3, 1, 1, 1], [1, 2, 1, -1], [3, 2, 1, 2], [2, 3, 2, 1], [4, 1, 2, -1], [2, -1, 1, 1], [5, 2, 3, -2]], n(0, 99))
+        // When a whole line had to be multiplied first, the new pair needs that too.
+        const [e, f] = [plane(String(p.e1))!, plane(String(p.e2))!]
+        const apart = (q: number[]) => Math.abs(q[0]) !== Math.abs(q[2]) && Math.abs(q[1]) !== Math.abs(q[3])
+        const [a, b, c, d] = pick([[2, 1, 1, -1], [3, 1, 1, 1], [1, 2, 1, -1], [3, 2, 1, 2], [2, 3, 2, 1], [4, 1, 2, -1], [2, -1, 1, 1], [5, 2, 3, -2], [2, 3, 3, -1], [3, 2, 2, 5], [4, 3, 3, -2]].filter((q) => apart(q) === apart([e[0], e[1], f[0], f[1]])), n(0, 99))
         const [x, y] = [n(1, 8, 2), n(1, 8, 3)]
         const row = (i: number, j: number) => `${coef(i, 'x')} ${j < 0 ? '-' : '+'} ${coef(Math.abs(j), 'y')} = ${i * x + j * y}`
         return { family, p: { e1: row(a, b), e2: row(c, d) } }
@@ -1210,7 +1220,9 @@ export function fresh(ref: Ref, seed: number): Ref {
       case 'inequality': {
         const text = String(p.eq)
         const src = readLine(text, xNames).parts[0]
-        const k = n(2, 6) * (n(0, 2, 2) ? -1 : 1)
+        // Turning the sign around is the skill, so a page that needs it is followed by one that needs it.
+        const [f, g] = src.map((q) => poly(q)![1])
+        const k = n(2, 6) * ((f === 0 ? g : f - g) < 0 ? -1 : 1)
         const x = n(-4, 7, 3) || 8
         const c = n(1, 9, 4) * (n(0, 1, 5) ? 1 : -1)
         const s = pick(['<', '>', '≤', '≥'], n(0, 99, 6))
@@ -1229,8 +1241,7 @@ export function fresh(ref: Ref, seed: number): Ref {
       }
       case 'right': {
         const [a, b, c] = pick(rights, n(0, 99))
-        // The other question comes up half the time, so remembering "add the squares" is not enough.
-        return { family, p: n(0, 1, 2) ? { a, c } : { a, b } }
+        return { family, p: p.c !== undefined ? { a: n(0, 1, 2) ? a : b, c } : { a, b } }
       }
       case 'percent': {
         const dir = pick(['up', 'down'], n(0, 99))

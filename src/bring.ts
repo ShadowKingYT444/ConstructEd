@@ -145,6 +145,7 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
     const [a, b, c] = s
     const [side, base] = a === b ? [a, c] : a === c ? [a, b] : [b, a]
     if ((a === b || b === c || a === c) && base < 2 * side) return { ref: { family: 'triangle', p: { s: side, b: base } } }
+    if (2 * Math.max(a, b, c) >= a + b + c) return { why: `Sides of ${a}, ${b} and ${c} cannot meet to make a triangle.` }
     return { why: 'I can check triangles with two equal sides so far.' }
   }
   const tangent = text.match(/tangent[^=]*(?:y|f\(x\)) ?= ?([^,;]*?x[^,;]*?) (?:at|when|where) (?:the point where )?x ?= ?(-?\d+)/i)

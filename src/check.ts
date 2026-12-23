@@ -2,7 +2,7 @@
 import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
 import type { Env, Line, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
-import { evidence } from './prove.ts'
+import { evidence, lastSlip } from './prove.ts'
 import { judgeUnequal, tryNumber } from './unequal.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
@@ -44,7 +44,11 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   // Angles and sines are nearly always rounded, so 13 sin 67.4 has to count as 12.
   const loose = /sin|cos|tan/i.test(raw) ? Math.max(page.loose, 0.003) : page.loose
   const truth = (sides: Line['parts'][0]) => {
-    const met = page.cases.filter((all) => all.every((env) => holds(sides, env, loose))).length
+    // (y − 2)/(x − 1) = 3 has no value at the point (1, 2) itself, and is right everywhere else on the line.
+    const met = page.cases.filter((all) => {
+      const live = all.filter((env) => sides.every((n) => Number.isFinite(value(n, env))))
+      return live.length >= Math.min(2, all.length) && live.every((env) => holds(sides, env, loose))
+    }).length
     // "x − 2 = 0" may speak for one root. A line that still has an x² in it has to fit both,
     // or (x − 2)(x − 4) = 0 would pass because it shares a root with the real one.
     const curved = page.ref.family === 'quadratic' && sides.map((n) => poly(n)).some((q, _, all) => !q || !all[0] || !same(q[0], all[0][0]))
@@ -55,8 +59,10 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   const move = [...page.moves].reverse().find((m) => m.match?.(line, seen))
   if (claims.length && !claims.every(truth)) {
     if (line.both && page.cases.length === 1 && line.parts.some(truth)) return { status: 'no', line, note: page.figure && page.figure.kind !== 'graph' ? 'It cannot be negative here. Keep the value that makes sense.' : 'Only one of those two signs fits. Which one?' }
-    const why = page.trap?.(line) ?? page.wrong?.(line, done)
     const slip = claims.find((c) => !truth(c))!
+    // Setting the curve equal to its tangent is an equation for x, and it is right where they touch.
+    if (page.ref.family === 'tangent' && slip.every((n) => poly(n)) && mentions(slip, 'x') && holds(slip, { x: Number(page.ref.p.x) })) return { status: 'work', line, note: `True at x = ${show(Number(page.ref.p.x))}, where the two touch. Kept as working.` }
+    const why = lastSlip(slip, page.cases[0][0]) ?? page.trap?.(line) ?? page.wrong?.(line, done)
     const [a, b] = slip.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
     return { status: 'no', line, note: why ?? (!Number.isFinite(a) || !Number.isFinite(b) ? 'Something in this line divides by zero, or takes the root of a negative number.' : sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : (evidence(page, slip, claims, done) ?? 'Not true here. With this problem’s real numbers, the two sides come out different.')) }

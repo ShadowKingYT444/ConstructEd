@@ -320,3 +320,29 @@ test('free answers do not hand over a step', () => {
   }
   assert.match(answer(page('triangle'), 'do i split the base in half?').say, /middle/)
 })
+
+test('a payback always needs the skill that was borrowed', () => {
+  const last = (ref) => { const p = build(ref); return p.moves[p.moves.length - 1] }
+  for (let k = 1; k < 200; k++) {
+    for (const e of ['3(x - 4) = x + 6', '5x = 3x + 14', '4x + 3 = 27']) assert.match(last(fresh({ family: 'linear', p: { eq: e } }, k)).idea, /Divide/, `${e} ${k}`)
+    assert.match(last(fresh({ family: 'inequality', p: { eq: '7 - 2x > 1' } }, k)).idea, /turns the sign around/)
+    assert.match(last(fresh({ family: 'inequality', p: { eq: '2x + 1 > 5' } }, k)).idea, /positive/)
+    assert.ok('c' in fresh({ family: 'right', p: { a: 5, c: 13 } }, k).p)
+    assert.match(build(fresh({ family: 'system', p: { e1: '2x + 3y = 12', e2: '3x - y = 7' } }, k)).moves[0].idea, /Multiply/)
+    assert.doesNotMatch(build(fresh({ family: 'system', p: { e1: '2x + y = 11', e2: 'x - y = 1' } }, k)).moves[0].idea, /Multiply/)
+  }
+})
+test('what the seventh judge typed gets the right reply', () => {
+  const m = (p, line, done) => judgeLine(p, line, done)
+  assert.match(m(page('inequality'), 'x < 2.99').note, /x = 2\.99\d* works/)
+  assert.equal(m(page('inequality'), 'x < 3.001').status, 'no')
+  assert.equal(m(build({ family: 'inequality', p: { eq: '3x > 7' } }), 'x > 2.33').move, 'value')
+  for (const line of ['(8-y)/(3-x) = 3', '(y-2)/(x-1) = 3']) assert.equal(m(page('slope'), line).move, 'line', line)
+  const two = eq('2(x+1)-3(x-2)=4')
+  assert.match(m(two, '2x + 2 - 3x - 6 = 4').note, /Look at the signs/)
+  assert.match(m(two, '2x + 1 - 3x + 6 = 4').note, /every term inside/)
+  assert.match(m(page('triangle'), 'A = 1/2 * 10 * 12 = 65').note, /last equals sign/)
+  assert.equal(m(page('tangent'), 'x^2-4x+3 = 2x-6').status, 'work')
+  assert.match(m(page('launch'), 'v = 20 sin 35').note, /Call the part that points up vy/)
+  assert.match(readGuide('Two sides of a triangle are 5 cm and the third is 12 cm. Find its area.')[0].why, /cannot meet/)
+})

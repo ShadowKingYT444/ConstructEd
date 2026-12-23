@@ -18,15 +18,16 @@ const about = (v: number) => (same(v, Number(v.toFixed(2)), 1e-9) ? show(v) : `a
 const money = (v: number) => `$${Number.isInteger(Number(v.toFixed(2))) ? show(v) : v.toFixed(2)}`
 const degrees = (r: number) => show((r * 180) / Math.PI, 1)
 
+/** h = √(169 − 25) = 11 goes wrong at its last equals sign, and everything in front of it is fine. */
+export function lastSlip(claim: Node[], env: Env) {
+  const v = claim.map((n) => value(n, env))
+  return claim.length > 2 && v.every(Number.isFinite) && v.slice(0, -1).every((x) => same(x, v[0], 0.004)) ? 'Right up to the last equals sign. Work that part out again.' : undefined
+}
+
 /** `claim` is the false statement, `all` is everything on the line, and `done` holds the steps on the page. */
 export function evidence(page: Page, claim: Node[], all: Node[][], done: string[]): string | undefined {
   const { family, p } = page.ref
   const env = page.cases[0][0]
-  // h = √(169 − 25) = 11 goes wrong at its last equals sign, and the setup in front of it is fine.
-  if (claim.length > 2) {
-    const v = claim.map((n) => value(n, env))
-    if (v.every(Number.isFinite) && v.slice(0, -1).every((x) => same(x, v[0], 0.004))) return 'Right up to the last equals sign. Work that part out again.'
-  }
   const one = (name: string, known: Env = {}) => {
     if (!mentions(claim, name)) return undefined
     const v = wants(claim, name, known)

@@ -65,7 +65,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 .fig-wrap { position: relative; align-self: start; }
 .figure { display: block; width: 100%; background: linear-gradient(var(--rule) 1px, transparent 1px) 0 0 / 100% 20px, linear-gradient(90deg, var(--rule) 1px, transparent 1px) 0 0 / 20px 100%, #fff; border: 1.5px solid var(--print); }
-.figure.graph { background: #fff; }
+.figure.graph, .figure.points { background: #fff; }
 .figure.drawable { touch-action: none; cursor: crosshair; }
 .fig-line, .fig-ground, .fig-thin, .fig-ladder { fill: none; stroke: var(--print); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
 .fig-thin, .fig-ground { stroke-width: 1.6; }
@@ -380,6 +380,15 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 }
 
 .found em { display: block; margin-top: 4px; font: 400 14px/1.4 var(--type); color: var(--soft); }
+
+/* On a phone the meter sits under the writing line, because the panel is further down. */
+.near { display: none; }
+@media (max-width: 820px) {
+  .desk:not(.owes):not(.untouched) .near { display: block; }
+  .near .blocks { margin: 14px 0 4px; }
+  .near .blocks li { height: 14px; }
+  .near .blocks .paid::after { content: none; }
+}
 
 /* A short window has no room for a panel that follows the page. */
 @media (max-width: 820px) and (max-height: 640px) {

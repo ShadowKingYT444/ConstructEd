@@ -155,6 +155,15 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const mine = taken.filter((s) => s.state === 'you' || s.state === 'paid').length
   const stand = taken.filter((s) => !owedMoves.has(s.id) && !falls.has(s.id)).length
 
+  const meter = (
+    <ol className="blocks">
+      {page.moves.map((m) => {
+        const s = taken.find((x) => x.id === m.id)
+        const state = !s ? (head.includes(m.id) || (way && !next) ? 'head' : 'blank') : lifted && owedMoves.has(m.id) ? 'hole' : lifted && falls.has(m.id) ? 'drop' : s.state === 'ink' ? 'red' : s.state
+        return <li key={m.id} className={state} title={s ? `${m.name}: ${state === 'you' || state === 'paid' ? 'yours' : 'borrowed'}` : state === 'head' ? 'Done in your head' : 'Not done yet'} />
+      })}
+    </ol>
+  )
   return (
     <div className={`desk ${lifted ? 'is-lifted' : ''} ${onPage.length ? 'owes' : ''} ${taken.length ? '' : 'untouched'}`}>
       <article className={`paper ${page.figure ? 'has-figure' : ''}`} aria-label={page.title}>
@@ -223,6 +232,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
                   {idea && <p className="lent-text">{next.idea}</p>}
                 </div>
               )}
+              <div className="near" aria-hidden="true">{meter}</div>
               <section className="help" aria-label="Help with this step">
                 <h2>Stuck on this step?</h2>
                 {aside && <p className="fine">{aside}</p>}
@@ -257,13 +267,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
 
       <aside className="rail" aria-label="Whose ink is on this page">
         <h2>{lifted ? (stand ? `${stand} of ${taken.length} steps still ${stand === 1 ? 'stands' : 'stand'}` : 'No step is left standing') : 'Whose ink is this?'}</h2>
-        <ol className="blocks">
-          {page.moves.map((m) => {
-            const s = taken.find((x) => x.id === m.id)
-            const state = !s ? (head.includes(m.id) || (way && !next) ? 'head' : 'blank') : lifted && owedMoves.has(m.id) ? 'hole' : lifted && falls.has(m.id) ? 'drop' : s.state === 'ink' ? 'red' : s.state
-            return <li key={m.id} className={state} title={s ? `${m.name}: ${state === 'you' || state === 'paid' ? 'yours' : 'borrowed'}` : state === 'head' ? 'Done in your head' : 'Not done yet'} />
-          })}
-        </ol>
+        {meter}
         {!taken.length && (
           <ol className="how">
             <li>Work in <b className="you-text">blue ink.</b></li>

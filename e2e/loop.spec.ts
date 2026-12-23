@@ -112,7 +112,7 @@ test('a wrong line in a pasted answer is caught, the rest is borrowed, and a tut
   await page.getByRole('button', { name: /Leave out 1 wrong line/ }).click()
   await expect(page.locator('.line.lent')).toHaveCount(3)
   await page.getByRole('button', { name: /Loan card/ }).click()
-  await page.getByRole('button', { name: 'Copy a link for my tutor' }).click()
+  await page.getByRole('button', { name: /Copy a tutor link/ }).click()
   const link = await page.evaluate(() => navigator.clipboard.readText())
   const tutor = await context.newPage()
   await tutor.goto(link)
@@ -157,7 +157,7 @@ test('the example falls apart in one tap, says what it is, and leaves the loan c
   await expect(page.getByRole('heading', { name: 'No step is left standing' })).toBeVisible()
   // The visitor pays the example back with their own line, on new numbers.
   await page.getByRole('button', { name: 'Do step 1 alone' }).click()
-  const [, k, sign, d, c, e] = (await page.locator('.exam .prompt').innerText()).match(/Solve (\d+)\(x ([+−]) (\d+)\) = (\d+)x [+−] (\d+)/)!
+  const [, k, sign, d, c, e] = (await page.locator('.exam .prompt').innerText()).match(/Solve (\d+)\(x ([+−]) (\d+)\) = (\d*)x [+−] (\d+)/)!
   await page.getByLabel('Your line').fill(`${k}x ${sign} ${Number(k) * Number(d)} = ${c}x ${(await page.locator('.exam .prompt').innerText()).match(/x ([+−]) \d+$/)![1]} ${e}`)
   await page.keyboard.press('Enter')
   await expect(page.locator('.stamp')).toContainText('Paid back')

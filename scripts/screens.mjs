@@ -79,7 +79,7 @@ async function tour(size, viewport) {
   await shot('paste-an-answer')
   await press(/put the rest in red/)
   await press(/Loan card/)
-  await press('Copy a link for my tutor')
+  await page.getByRole('button', { name: /Copy a tutor link/ }).click()
   const tutor = await context.newPage()
   await tutor.goto(await page.evaluate(() => navigator.clipboard.readText()))
   await shot('tutor-link', 1200, tutor)

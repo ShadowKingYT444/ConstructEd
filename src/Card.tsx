@@ -53,7 +53,7 @@ export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: 
         </dl>
         <footer>
           <button className="solid" onClick={close}>Back to my page</button>
-          <button className="quiet" onClick={share}>{copied ? 'Link copied' : 'Copy a link for my tutor'}</button>
+          <button className="quiet" onClick={share}>{copied ? 'Link copied' : `Copy a tutor link to “${build(book.sheets.find((x) => x.id === book.open)!.ref).title}”`}</button>
           <button className="quiet" onClick={() => window.print()}>Print</button>
         </footer>
       </article>

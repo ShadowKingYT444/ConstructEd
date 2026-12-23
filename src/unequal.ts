@@ -34,7 +34,7 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
   const [first] = readLine(String(page.ref.p.eq), xNames).parts
   const sign = readLine(String(page.ref.p.eq), xNames).rel[0]
   const at = (x: number) => first.map((n) => value(n, { x }))
-  const says = (x: number) => { const [a, b] = at(x); return `${show(a)} ${sign} ${show(b)}` }
+  const says = (x: number) => { const [a, b] = at(x); return `${show(a, 4)} ${sign} ${show(b, 4)}` }
   const goal = region(first, sign) as { edge: number; way: string }
   const mine = region(sides, rel)
   if (!mine) return { status: 'huh', note: 'I can only check lines with x to the first power here.' }
@@ -43,7 +43,9 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
     if (!works(a, rel, b)) return no(mentions(sides, 'x') ? 'No number can make this line true, so something changed on the way here.' : `That is not true: ${show(a)} and ${show(b)}.`)
     return { status: 'work', line, note: mentions(sides, 'x') ? 'True whatever x is, so it says nothing about this problem yet.' : 'True. Kept as working.' }
   }
-  const edge = same(mine.edge, goal.edge, 0.002)
+  // 2.99 is not 3. Only an edge that never ends, such as 7/3, may be rounded.
+  const ends = Math.abs(goal.edge * 1e4 - Math.round(goal.edge * 1e4)) < 1e-6
+  const edge = same(mine.edge, goal.edge) || (!ends && Math.abs(mine.edge - goal.edge) <= 0.005)
   if (rel === '=') return edge ? { status: 'work', line, note: 'That is the edge, where both sides are equal. Which side of it makes the problem true?' } : no(`At the edge both sides are equal. With x = ${show(mine.edge)} they are ${at(mine.edge).map((v) => show(v)).join(' and ')}.`)
   if (!edge || mine.way !== goal.way) {
     if (edge && mine.way[0] !== goal.way[0] && /[<≤]/.test(mine.way) === /[<≤]/.test(goal.way)) {
@@ -55,9 +57,9 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
     const near = Array.from({ length: 121 }, (_, i) => (i % 2 ? (i + 1) / 2 : -i / 2)).sort((a, b) => Math.abs(a - goal.edge) - Math.abs(b - goal.edge))
     const middle = (mine.edge + goal.edge) / 2
     const extra = [...near, middle].find((x) => allows(x) && !right(x))
-    if (extra !== undefined) return no(`This line allows x = ${show(extra)}. With that, the problem says ${says(extra)}.`)
+    if (extra !== undefined) return no(`This line allows x = ${show(extra, 4)}. With that, the problem says ${says(extra)}.`)
     const lost = [...near, middle].find((x) => right(x) && !allows(x))!
-    return no(`x = ${show(lost)} works in the problem, because ${says(lost)}. This line leaves it out.`)
+    return no(`x = ${show(lost, 4)} works in the problem, because ${says(lost)}. This line leaves it out.`)
   }
   const plain: Line = { ...line, parts: [sides], rel: [rel] }
   const move = [...page.moves].reverse().find((m) => m.match?.(plain))

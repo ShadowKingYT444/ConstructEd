@@ -25,6 +25,13 @@ export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[] }
 export const day = 86_400_000
 /** Days until a step is checked again, after 1, 2, 3 and more successes in a row. */
 export const gaps = [1, 3, 7, 21]
+/** Midnight, some days on: "tomorrow" starts in the morning and not 24 hours after the last try. */
+const morning = (t: number, days: number) => {
+  const d = new Date(t)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() + days)
+  return d.getTime()
+}
 export const uid = () => Math.random().toString(36).slice(2, 9)
 export const newSheet = (ref: Ref, t = Date.now()): Sheet => ({ id: uid(), ref, t, entries: [], nudges: [], lifted: false })
 
@@ -88,7 +95,7 @@ export function settle(loan: Loan, attempt: Try): Loan {
   // Practice before the due date is recorded, but only a check on or after it moves the date.
   const counts = !attempt.ok || loan.kept === 0 || attempt.t >= loan.due
   const kept = attempt.ok ? loan.kept + (counts ? 1 : 0) : 0
-  const due = !attempt.ok ? attempt.t : counts ? attempt.t + gaps[Math.min(kept, gaps.length) - 1] * day : loan.due
+  const due = !attempt.ok ? attempt.t : counts ? morning(attempt.t, gaps[Math.min(kept, gaps.length) - 1]) : loan.due
   return { ...loan, tries: [...loan.tries, attempt], kept, due }
 }
 
