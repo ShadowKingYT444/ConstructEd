@@ -109,3 +109,12 @@ test('the wrong verdicts the first judge found stay fixed', () => {
   assert.match(answer(page('launch'), 'what is vy?').say, /upward/)
   assert.match(answer(page('triangle'), 'explain my line', 'setup').say, /height cuts the base/)
 })
+
+test('the crash and the wrong verdicts the third judge found stay fixed', () => {
+  for (const half of ['3x-12', 'x+6']) assert.equal(judgeLine(page('linear'), half).status, 'work', half)
+  assert.equal(judgeLine(page('linear'), 'x^2 = 81').move, undefined)
+  assert.equal(judgeLine(page('percent'), '0.8 x p = 48').move, 'setup')
+  assert.equal(judgeLine(page('percent'), 'p x 0.8 = 48').move, 'setup')
+  assert.equal(judgeLine(page('tangent'), 'c = -6').status, 'work')
+  assert.equal(judgeLine(page('tangent'), 'y = 2x + c').status, 'work')
+})

@@ -93,7 +93,7 @@ function triangle(p: Ref['p']): Page {
         name: 'Draw the height',
         ask: 'You want the area. Draw the one line that makes it possible.',
         nudge: 'You know three sides, and area needs two lengths that meet at a right angle. Is there a right angle on the page yet?',
-        idea: `Draw the height: from the corner where the two ${s} cm sides meet, straight down to the ${b} cm side.`,
+        idea: `Draw the height: from the corner where the two ${s} cm sides meet to the ${b} cm side, meeting it at a right angle.`,
         ink: 'draw',
         why: 'The height meets the base at a right angle, and in a triangle with two equal sides it lands exactly halfway along.',
         needs: [],
@@ -255,7 +255,7 @@ function tangent(p: Ref['p']): Page {
       [/^(f'\(x\)|f'|y'|dy\/dx)/i, 'D'],
       [new RegExp(`^(f\\(${x0 < 0 ? '\\s*-\\s*' : ''}${Math.abs(x0)}\\))`, 'i'), 'P'],
       [/^f\(x\)/i, 'f'],
-      [/^b/i, 'i'],
+      [/^[bc]/i, 'i'],
       letter('x'),
       letter('y'),
     ],
@@ -397,7 +397,7 @@ function linear(p: Ref['p']): Page {
       ink: `${sum(a1, b1)} = ${sum(a2, b2)}`,
       why: 'The number outside belongs to every term inside, not only the first.',
       needs: [],
-      match: (q) => !/\(/.test(q.raw) && !settles(q, 'x') && q.parts[0].every((n) => poly(n)) && mentions([q.parts[0][0]], 'x') && (a2 === 0 || mentions([q.parts[0][1]], 'x')) && !(b1 !== 0 && bare(q.parts[0][0]).k === 'bin' && poly(q.parts[0][0])![2] === 0 && !mentions([q.parts[0][1]], 'x')),
+      match: (q) => q.parts[0].length > 1 && !/\(/.test(q.raw) && !settles(q, 'x') && q.parts[0].every((n) => poly(n)?.[0] === 0) && mentions([q.parts[0][0]], 'x') && (a2 === 0 || mentions([q.parts[0][1]], 'x')) && !(b1 !== 0 && bare(q.parts[0][0]).k === 'bin' && poly(q.parts[0][0])![2] === 0 && !mentions([q.parts[0][1]], 'x')),
     })
   if (![l, r].some((n) => bare(n).k === 'num' || isPlain(n)) || ![poly(l)!, poly(r)!].some((q) => q[1] !== 0 && q[2] === 0))
     moves.push({
@@ -409,7 +409,7 @@ function linear(p: Ref['p']): Page {
       ink: a === 1 ? `x = ${fixed(flip ? b1 : b2)} ${(flip ? b2 : b1) < 0 ? '+' : '-'} ${fixed(Math.abs(flip ? b2 : b1))}` : `${sum(a, 0)} = ${fixed(d)}`,
       why: 'Doing the same thing to both sides keeps the balance and leaves one x term.',
       needs: bracket ? ['open'] : [],
-      match: (q) => !settles(q, 'x') && q.parts[0].length > 1 && q.parts[0].some((n) => mentions([n], 'x') && poly(n)?.[2] === 0 && !/\(/.test(q.raw)) && q.parts[0].some((n) => !mentions([n], 'x')),
+      match: (q) => !settles(q, 'x') && q.parts[0].length > 1 && q.parts[0].some((n) => mentions([n], 'x') && poly(n)?.[2] === 0 && poly(n)?.[0] === 0 && !/\(/.test(q.raw)) && q.parts[0].some((n) => !mentions([n], 'x')),
     })
   moves.push({
     id: 'value',
@@ -572,7 +572,7 @@ function percent(p: Ref['p']): Page {
         match: (l) => settles(l, 'p') || either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), was, 0.0002)),
       },
     ],
-    read: (raw) => raw.replace(/(\d) x (?=\d)/gi, '$1 · ').replace(/^\s*(\d+(?:\.\d+)?) ?% ?(?==)/, '$1% p ').replace(/^([^%p]*)= ?(\d+(?:\.\d+)?) ?% ?$/i, '$1= $2% p'),
+    read: (raw) => raw.replace(/([\dp%)]) x (?=[\dp$(])/gi, '$1 · ').replace(/^\s*(\d+(?:\.\d+)?) ?% ?(?==)/, '$1% p ').replace(/^([^%p]*)= ?(\d+(?:\.\d+)?) ?% ?$/i, '$1= $2% p'),
     wrong: (l) => {
       if (/[+-] ?\d+(\.\d+)? ?%(?! ?[p·*(x])/.test(l.raw) && l.parts[0].some((n) => mentions([n], 'p')) ) return `${rate}% of what? A percent needs a price to be a part of, and here that is the price before.`
       if (fits(l, 'p', { p: after * (up ? 1 - rate / 100 : 1 + rate / 100) }, 0.0002)) return `That takes ${rate}% of the price now. The story took ${rate}% of the price before.`
