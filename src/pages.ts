@@ -4,6 +4,7 @@ import { bare, holds, isName, isPlain, mentions, poly, readLine, same, show, val
 import type { Env, Line, Names, Node } from './math.ts'
 import { derive, expand, factor, fraction } from './more.ts'
 import { formula, rules, solve } from './formula.ts'
+import { badFraction, joined, leftOut, linearHint, quadraticSlip, sidesOf, systemSlip } from './mistakes.ts'
 import { collected } from './whole.ts'
 import type { Whole } from './whole.ts'
 
@@ -52,7 +53,9 @@ export type Page = {
   keys: string[]
   answer: string
   /** Names the mistake. `done` tells a slip in this step from one in an earlier step. */
-  wrong?: (line: Line, done?: string[]) => string | undefined
+  wrong?: (line: Line, done?: string[], seen?: string[]) => string | undefined
+  /** The likely mistake, said after the number that shows the line is wrong. */
+  hint?: (line: Line) => string | undefined
   /** Sums that are right in themselves but rest on a wrong decision. */
   trap?: (line: Line) => string | undefined
   /** Plain words and symbols on this page, for "what is ...?" */
@@ -66,7 +69,7 @@ export type Page = {
   /** Puts the letter of the homework into a sentence written for x. */
   say?: (text: string) => string
   /** What to say about a line that is true but does not finish a step. */
-  partly?: (line: Line) => string | undefined
+  partly?: (line: Line, done?: string[]) => string | undefined
   /** The same step, put in the terms of the method the student has started. */
   follow?: (next: Move, seen: string[]) => Move
   /** Said beside the help when the student is on a route the help does not follow. */
@@ -302,6 +305,7 @@ function launch(p: Ref['p']): Page {
       if (l.parts[0].some((n) => isName(n, 'v'))) return `v is the speed along the arrow, ${v} m/s. Call the part that points up vy.`
       if (/-|−/.test(l.raw) && fits(l, 't', env(vy - g), 0.02)) return 'One is a speed, and the other is how much speed goes away each second. Taking one from the other gives no time.'
       if (fits(l, 'y', { ...env(up), y: c }, 0.011) || fits(l, 't', env((2 * c) / g), 0.011) || fits(l, 't', env(c / g), 0.011)) return 'That is the sideways part. Cosine goes with the side next to the angle.'
+      if (l.parts[0].some((n) => isName(n, 'vx')) && l.parts[0].some((n) => same(value(n, {}), vy, 0.02))) return 'That is the part that points up. Sine goes with the side across from the angle.'
       const tan = v * Math.tan((angle * Math.PI) / 180)
       if (fits(l, 'y', { ...env(up), y: tan }, 0.004)) return 'Tangent compares the two short sides. The speed is along the longest side, so tangent cannot use it.'
       if (fits(l, 't', env(g / vy), 0.011) || fits(l, 't', env((2 * g) / vy), 0.011)) return `That is upside down. Gravity takes ${g} m/s each second, so ask how many times ${g} fits into the upward speed.`
@@ -625,6 +629,10 @@ function linear(p: Ref['p']): Page {
     terms: [[/\bx\b/, 'x is the number you are looking for. Every line has to stay true for it.'], [/bracket/, 'A number in front of a bracket multiplies everything inside.']],
     answer: `x = ${whole.replace('-', '−')}`,
     moves,
+    hint: (q) => {
+      const found = q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? q.parts[0].find((n) => !mentions([n], 'x')) : undefined
+      return found && linearHint(value(found, {}), [a1, b1, a2, b2], true, over ? undefined : [l, r])
+    },
     wrong: (q, done = []) => {
       const solved = q.parts[0].some((n) => isName(n, 'x')) && q.parts[0].some(isPlain)
       const sides = q.parts[0].map((n) => value(n, { x }))
@@ -658,9 +666,16 @@ function linear(p: Ref['p']): Page {
         // A number that stayed where it was, but lost or gained its minus sign.
         for (const [q, t, mate, was] of [[w, t2, u, t1], [u, t1, w, t2]] as const)
           if (t[2] && same(q[2], -t[2]) && same(mate[2], was[2]) && same(Math.abs(u[1] - w[1]), Math.abs(t1[1] - t2[1]))) return `The x terms are right. ${show(t[2])} ${t[2] < 0 ? 'has lost its minus sign' : 'has picked up a minus sign'}.`
+        const now = q.parts[0].length === 2 ? sidesOf(q.parts[0][0], q.parts[0][1]) : undefined
+        const out = now && !solved ? (leftOut(now, [t1[1], t1[2], t2[1], t2[2]], [l, r]) ?? (over ? leftOut(now, [a1, b1, a2, b2]) : undefined)) : undefined
+        if (out) return out
+        if (over && b1 && same(u[1], a1) && same(u[2], b1 * clear) && same(w[1], a2) && same(w[2], b2)) return `Multiplying by ${clear} takes away the ${clear} under the whole top. The ${show(Math.abs(b1))} stays as it is.`
+        if (over && b1 && b2 && same(Math.abs(u[1] - w[1]), Math.abs(a1 - a2)) && same(Math.abs(u[2] - w[2]), Math.abs(b1 + b2))) return 'The x terms are right. A plain number changed sides and kept its sign.'
         if (over && (same(u[1], a1) || same(w[1], a2))) return `Multiply every term on both sides by ${clear}, not only the one with the fraction.`
         const [left, right] = [same(u[1], a1) && same(u[2], b1), same(w[1], a2) && same(w[2], b2)]
         if (left && !right) return 'The left side is right. Something changed on the right side that should not have.'
+        const mixed = badFraction(l, u[1]) ?? (down ? badFraction(l, u[1], down) : undefined)
+        if (mixed && (right || down)) return mixed
         if (right && !left && !bracket) return 'The right side is right. Something changed on the left side that should not have.'
         const xs = u[1] - w[1]
         const xRight = (same(u[1], a1) && same(w[1], a2)) || same(Math.abs(xs), Math.abs(a1 - a2))
@@ -674,7 +689,11 @@ function linear(p: Ref['p']): Page {
           for (const n of [l, r]) walk(n, (m) => { if (m.k === 'bin' && m.op === '*') { const [k, inside] = mentions([m.b], 'x') ? [m.a, m.b] : [m.b, m.a]; const q = bare(inside).k === 'var' ? null : poly(inside); const kd = q ? Math.abs(value(k, {}) * q[2]) : 0; const off = [u[2] - b1, w[2] - b2].find((e) => kd > 0 && same(Math.abs(e), 2 * kd)); if (off) lost ||= off < 0 ? 'A minus times a minus is a plus.' : q![2] > 0 ? 'The bracket is taken away, so both terms in it are taken away.' : 'A positive number times a negative one is negative.' } })
           return lost ? `The x terms are right. Look at the signs, both in front of the bracket and inside it. ${lost}` : 'The x terms are right. The number in front of a bracket has to reach every term inside it, including the plain one.'
         }
+        const [lone, plain] = q.parts[0].length === 2 ? [q.parts[0].some((n) => { const m = poly(n); return m && m[1] && !m[2] }), q.parts[0].some(isPlain)] : [false, false]
+        if (lone && plain && same(sides[0], -sides[1])) return solved ? 'One sign has flipped. Check what happens to a minus when a term changes sides.' : 'One side changed its sign and the other side did not.'
         if (xRight) return 'The x terms are right. Check what happened to the plain numbers on each side.'
+        if (solved) return
+        if (same(Math.abs(u[2] - w[2]), Math.abs(b2 - b1)) && a1 && a2 && same(Math.abs(xs), Math.abs(a1 + a2))) return 'The plain numbers are right. An x term changed sides and kept its sign.'
         if (same(Math.abs(u[2] - w[2]), Math.abs(b2 - b1))) return 'The plain numbers are right. Check what happened to the x terms on each side.'
         if (same(sides[0], -sides[1])) return 'One sign has flipped. Check what happens to a minus when a term changes sides.'
       }
@@ -698,6 +717,7 @@ function quadratic(p: Ref['p']): Page {
     const q = bare(n)
     return q.k === 'bin' && ((q.op === '*' && mentions([q.a], 'x') && mentions([q.b], 'x')) || (q.op === '^' && bare(q.a).k !== 'var') || (q.op === '*' && product(q.b)))
   }
+  const page = { l, r, a, b, c, roots, names: xNames }
   const moves: Move[] = []
   const factored = zeroed && [l, r].some(product)
   if (!zeroed)
@@ -771,14 +791,26 @@ function quadratic(p: Ref['p']): Page {
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),
     moves,
     loses: (q) => {
+      const unlike = joined(q, page)
+      if (unlike) return unlike
       const [sides, other] = [q.parts[0], roots.find((x) => x)]
       const done = sides.some((n) => isName(n, 'x')) && sides.some(isPlain)
       if (!other || !roots.includes(0) || q.parts.length > 1 || done || !mentions(sides, 'x') || sides.some((n) => isPlain(n) && !value(n, {})) || holds(sides, { x: 0 }) || !holds(sides, { x: other })) return
       return 'x = 0 solves the problem too, and this line has lost it. That happens when both sides are divided by x. Bring everything to one side instead.'
     },
-    partly: (q) => q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? 'True, but this equation has another answer too. Write that one as well.' : undefined),
-    wrong: (q, done = []) => {
-      if (q.parts.length === 1 && roots.some((x) => holds(q.parts[0], { x: -x }))) return 'The sign is the wrong way round. Put your value back into the bracket and see if it makes zero.'
+    partly: (q, done = []) => {
+      const one = roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].length === 2 && !q.parts[0].some((n) => isName(n, 'x')) ? q.parts[0].map((n) => poly(n)) : []
+      if (one.length && one.every((m) => m && !m[0]) && one[0]![1] !== one[1]![1]) {
+        const x = (one[1]![2] - one[0]![2]) / (one[0]![1] - one[1]![1])
+        if (q.parts[0].some((n) => isPlain(n) && !value(n, {}))) return done.includes('split') ? undefined : x && roots.includes(0) ? 'True, but x = 0 solves the problem too. Dividing both sides by x loses it.' : 'True for one of the answers. There is another one.'
+        return 'True, but this keeps only one of the two answers. A square can come from a positive or a negative number.'
+      }
+      return q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? 'True, but this equation has another answer too. Write that one as well.' : undefined)
+    },
+    wrong: (q, done = [], seen = []) => {
+      const slip = joined(q, page) ?? quadraticSlip(q, page, done.includes('zero') || zeroed, seen)
+      if (slip) return slip
+      if (q.parts.length === 1 && roots.some((x) => !roots.includes(-x) && holds(q.parts[0], { x: -x }))) return 'The sign is the wrong way round. Put your value back into the bracket and see if it makes zero.'
       if (q.parts[0].some(product)) return done.includes('zero') || zeroed ? `Multiply your brackets out again. They do not give ${curve(a, b, c)}.` : 'Multiply your brackets out again. They do not give the equation you started from.'
     },
   }, p.v)
@@ -966,6 +998,8 @@ function system(p: Ref['p']): Page {
       if (twist(k1 * g1 + s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Do the same thing on both sides: if you ${add ? 'add' : 'subtract'} the left sides, ${add ? 'add' : 'subtract'} the right sides too.`
       if (twist(k1 * g1 - s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Look at the ${drop} terms again. ${add ? 'Subtracting' : 'Adding'} the lines does not make them cancel.`
       if (scaled && (twist(g1 + g2, c1 + c2)(l) || twist(g1 - g2, c1 - c2)(l))) return `The ${drop} terms do not cancel yet. The numbers in front of them have to match first.`
+      const slip = systemSlip(l, [[a1, b1, c1], [a2, b2, c2]])
+      if (slip) return slip
       if (at.x !== at.y && l.parts.some((q) => holds(q, { x: at.y, y: at.x })) && settled(l).length) return 'Right number, wrong letter. Check which one you solved for.'
     },
   }

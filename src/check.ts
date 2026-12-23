@@ -69,10 +69,14 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     const slip = claims.find((c) => !truth(c))!
     // Setting the curve equal to its tangent is an equation for x, and it is right where they touch.
     if (page.ref.family === 'tangent' && slip.every((n) => poly(n)) && mentions(slip, 'x') && holds(slip, { x: Number(page.ref.p.x) })) return { status: 'work', line, note: `True at x = ${show(Number(page.ref.p.x))}, where the two touch. Kept as working.` }
-    const why = lastSlip(slip, page.cases[0][0]) ?? page.trap?.(line) ?? page.wrong?.(line, done)
+    // A side of −12 cm squares to the right number, but no length is negative.
+    const lone = page.figure && page.figure.kind !== 'graph' && page.figure.kind !== 'points' && slip.length === 2 ? slip.find((n) => page.names.some(([, x]) => isName(n, x))) : undefined
+    const other = lone && slip.find((n) => n !== lone)
+    if (lone && other && value(other, {}) < 0 && same(value(lone, page.cases[0][0]), -value(other, {}), loose)) return { status: 'no', line, note: 'The size is right, but it cannot be negative here.' }
+    const why = lastSlip(slip, page.cases[0][0]) ?? page.trap?.(line) ?? page.wrong?.(line, done, seen)
     const [a, b] = slip.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
-    return { status: 'no', line, note: why ?? (!Number.isFinite(a) || !Number.isFinite(b) ? 'Something in this line divides by zero, or takes the root of a negative number.' : sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : (evidence(page, slip, claims, done) ?? 'Not true here. With this problem’s real numbers, the two sides come out different.')) }
+    return { status: 'no', line, note: why ?? (!Number.isFinite(a) || !Number.isFinite(b) ? 'Something in this line divides by zero, or takes the root of a negative number.' : sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : ([evidence(page, slip, claims, done), page.hint?.(line)].filter(Boolean).join(' ') || 'Not true here. With this problem’s real numbers, the two sides come out different.')) }
   }
   // "A = 60 cm" has the right number and the wrong kind of unit.
   for (const c of claims) {
@@ -98,7 +102,7 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (!move) {
     // Sums that are right but answer a different question, such as adding the discount back on.
     const why = page.names.some(([, n]) => mentions(line.parts[0], n)) ? undefined : page.trap?.(line)
-    return why ? { status: 'no', line, note: why } : { status: 'work', line, note: page.partly?.(line) ?? 'True. Kept as working.' }
+    return why ? { status: 'no', line, note: why } : { status: 'work', line, note: page.partly?.(line, done) ?? 'True. Kept as working.' }
   }
   if (done.includes(move.id)) {
     // (−3 ± √65)/4 is exact, so there is no number left to work out.

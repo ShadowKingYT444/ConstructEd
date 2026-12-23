@@ -85,6 +85,15 @@ export function expand(p: Ref['p']): Page {
         if (q.length === 1 && end.length === 2 && q[0][0] === end[0][0] + end[1][0]) return 'Those terms are not alike, so they cannot be joined into one.'
         const off = [5, 4, 3, 2, 1, 0].filter((k) => !same(at(q, k), at(end, k)))
         if (!at(end, 2) && at(q, 2) && off.length === 2 && !at(q, 1)) return 'Adding x terms does not make an x². Only multiplying them does.'
+        if (off.length === 1 && !splits(n)) {
+          const [now, goal, plain, middle] = [at(q, off[0]), at(end, off[0]), at(end, 0), at(end, 1)]
+          if (same(now, -goal)) return `Everything fits except the sign of the ${part(off[0])}.`
+          if (open && at(end, 2) === 1 && end.every((t) => t[1] < 3)) {
+            if (off[0] === 0 && same(now, middle)) return 'Everything fits except the plain number. It comes from multiplying, not from adding.'
+            if (off[0] === 1 && same(now * 2, goal)) return 'Everything fits except the x term. It comes from two products, and only one of them is here.'
+            if (off[0] === 1 && plain < 0 && same(now * now, goal * goal - 4 * plain)) return 'Everything fits except the x term. It comes from two products, and their signs are not the same.'
+          }
+        }
         if (off.length === 1) return `Everything fits except the ${part(off[0])}. ${splits(n) || open ? 'Look at the signs and products that make it.' : 'Add those up again, signs included.'}`
       },
     }),
@@ -282,6 +291,9 @@ export function derive(p: Ref['p']): Page {
         if (x0 !== null && q.length <= 1 && same(at(q, 0), of(d, x0))) return `That is only true at x = ${pretty(String(x0))}. Once the number is in, write m or f′(${pretty(String(x0))}).`
         if (x0 !== null && d[0][1] && q.every((t) => !t[1])) return same(at(q, 0), of(f, x0)) ? `That is the height of the curve at x = ${pretty(String(x0))}. The slope comes from the derivative.` : `Put x = ${pretty(String(x0))} into every term of the derivative, and keep each sign.`
         const off = f.filter((t) => t[1] && !same(at(q, t[1] - 1), t[0] * t[1]))
+        // 4x that stayed 4x ends up with the x terms.
+        const line = at(f, 1)
+        if (line && !at(q, 0) && same(at(q, 1), 2 * at(f, 2) + line)) return `The graph of ${pretty(`${line}x`)} is a straight line, so its slope is one number. No x is left in that term.`
         if (off.length && off.every((t) => same(at(q, t[1] - 1), -t[0] * t[1]))) return 'Each term keeps its own sign when you take the derivative.'
         if (off.length && off.every((t) => !at(q, t[1] - 1))) return `The ${part(off[0][1])} leaves something behind too. What is it?`
         if (off.length) return `Look again at what the ${part(off[0][1])} turns into.`
@@ -388,6 +400,14 @@ export function fraction(p: Ref['p']): Page {
         if (op === '/' && is((b * c) / (a * d))) return 'The first fraction stays as it is. Only the second one gets turned over.'
         if (op === '+' && w < Math.max(a / b, c / d)) return `That is less than ${a / b > c / d ? `${a}/${b}` : `${c}/${d}`} on its own, so it cannot be the sum.`
         if (op === '-' && w > a / b) return `That is more than ${a}/${b}, and something was taken away.`
+        if (op === '*' && is((a + c) / (b + d))) return 'The tops and the bottoms were added here, and this is a multiplication.'
+        if (op === '*' && is((a * c) / (b + d))) return 'The top is right. The bottoms get multiplied as well.'
+        // 15/20 + 10/20 for 3/4 + 2/5: one of the two is still right.
+        const m = bare(n)
+        if (adds && m.k === 'bin' && m.op === op) {
+          const [one, two] = [same(value(m.a, {}), a / b, 1e-6), same(value(m.b, {}), c / d, 1e-6)]
+          if (one !== two) return `One of the two is right. The other one is not ${one ? `${c}/${d}` : `${a}/${b}`} any more. What did its bottom get multiplied by?`
+        }
         return 'That does not come to the same as the problem. Check each multiplication.'
       },
     }),

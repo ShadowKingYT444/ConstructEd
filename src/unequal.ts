@@ -2,6 +2,7 @@
 import { isPlain, mentions, poly, readLine, same, show, value } from './math.ts'
 import type { Line, Node } from './math.ts'
 import type { Mark } from './check.ts'
+import { linearHint, sidesOf } from './mistakes.ts'
 import { xNames } from './pages.ts'
 import type { Page } from './pages.ts'
 
@@ -52,15 +53,19 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
       const both = show(at(goal.edge)[0])
       return no(/[≤≥]/.test(mine.way) ? `This line lets x be exactly ${show(goal.edge)}. Then both sides are ${both}, and the problem needs one to be bigger.` : `With x = ${show(goal.edge)} both sides are ${both}, and ${sign} allows that. This line leaves it out.`)
     }
+    const [from] = readLine(String(page.ref.p.eq), xNames).parts
+    const ref = sidesOf(from[0], from[1])
+    const alone = sides.some((n) => !mentions([n], 'x') && isPlain(n)) && sides.some((n) => /^x$/.test(line.raw.replace(/[^a-z]/gi, '')) && poly(n)?.[1] === 1 && !poly(n)?.[2])
+    const slip = edge ? ` ${alone ? `The ${show(goal.edge)} is` : 'The numbers are'} right. Look at which way the sign points.` : ref ? ` ${linearHint(mine.edge, ref, alone, [from[0], from[1]]) ?? ''}`.trimEnd() : ''
     const allows = (x: number) => works(x, mine.way, mine.edge)
     const right = (x: number) => works(x, goal.way, goal.edge)
     // A number halfway between the two edges shows the mistake without printing the right edge.
     const middle = (mine.edge + goal.edge) / 2
     const near = Array.from({ length: 121 }, (_, i) => (i % 2 ? (i + 1) / 2 : -i / 2)).filter((x) => edge || !same(x, goal.edge)).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
     const extra = [...near, middle].find((x) => allows(x) && !right(x))
-    if (extra !== undefined) return no(`This line allows x = ${show(extra, 4)}. With that, the problem says ${says(extra)}.`)
+    if (extra !== undefined) return no(`This line allows x = ${show(extra, 4)}. With that, the problem says ${says(extra)}.${slip}`)
     const lost = [...near, middle].find((x) => right(x) && !allows(x))!
-    return no(`x = ${show(lost, 4)} works in the problem, because ${says(lost)}. This line leaves it out.`)
+    return no(`x = ${show(lost, 4)} works in the problem, because ${says(lost)}. This line leaves it out.${slip}`)
   }
   const plain: Line = { ...line, parts: [sides], rel: [rel] }
   const move = [...page.moves].reverse().find((m) => m.match?.(plain))

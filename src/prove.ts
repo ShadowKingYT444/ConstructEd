@@ -53,6 +53,10 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
     const up = p.dir === 'up'
     const end = v * (1 + ((up ? 1 : -1) * Number(p.rate)) / 100)
     const test = `${up ? `dd ${p.rate}% to` : `ake ${p.rate}% off`} ${money(v)} and you get ${money(end)}. The story ends at ${money(Number(p.after))}.`
+    const [rate, after] = [Number(p.rate) / 100, Number(p.after)]
+    const is = (x: number) => same(v, x, 0.0005)
+    const more = is(after / rate) ? ` ${show(rate)} is only the part that ${up ? 'was added' : 'came off'}.` : is(up ? after / (1 - rate) : after / (1 + rate)) ? ` Times ${show(up ? 1 - rate : 1 + rate)} is a price that ${up ? 'falls, and this one rose' : 'rises, and this one fell'}.` : is(up ? after - Number(p.rate) : after + Number(p.rate)) || is(up ? after - rate : after + rate) ? ' A percent is a part of the price, not an amount of money.' : ''
+    if (more) return `${direct ? `Try it: ${up ? 'a' : 't'}` : `This line makes the price before ${money(v)}. ${up ? 'A' : 'T'}`}${test}${more}`
     return direct ? `Try it: ${up ? 'a' : 't'}${test}` : `This line makes the price before ${money(v)}. ${up ? 'A' : 'T'}${test}`
   }
 
@@ -146,6 +150,7 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
     }
     const v = one('m')
     if (v === undefined) return
+    if (direct && !same(Math.abs(Number(p.x2) - Number(p.x1)), 1) && same(v, Number(p.y2) - Number(p.y1))) return 'That is how far up the line goes from one point to the other. Slope is how far up it goes for one step across.'
     if (same(v, 1 / m, 0.004) && !same(Math.abs(m), 1)) return 'That is the steps across divided by the steps up. Slope says how far up the line goes for each step across.'
     if (same(v, -m, 0.004)) return 'The size is right. Take the two points in the same order on top and underneath.'
     return `Start at (${show(x1)}, ${show(y1)}) and go to x = ${show(x2)} with slope ${show(v)}. You end at y = ${show(y1 + v * (x2 - x1))}, and the point is at ${show(y2)}.`
