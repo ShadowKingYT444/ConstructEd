@@ -23,7 +23,7 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
     const why = page.wrong?.(line)
     const [a, b] = claims.find((c) => !truth(c))!.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
-    return { status: 'no', line, note: why ?? (sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : 'This line is not true on this page.') }
+    return { status: 'no', line, note: why ?? (sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : 'Not true here. With this problem’s real numbers, the two sides come out different.') }
   }
   if (claims.length && page.names.length === 1) {
     const [, n] = page.names[0]

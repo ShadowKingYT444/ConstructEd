@@ -132,6 +132,7 @@ function triangle(p: Ref['p']): Page {
       if (mentions(l.parts[0], 'h') && holds(l.parts[0], { h: Math.sqrt(s * s + (b * b) / 4) }, 0.01))
         return `${s} is the longest side of the half triangle, so its square stands alone.`
       if (either(l.parts[0], (n) => same(value(n, { h, b }), b * h, 0.006)) && /a|\d/i.test(text)) return 'That is the whole box around the triangle. The triangle fills part of it.'
+      if (either(l.parts[0], (n) => same(value(n, { h, b }), (s * h) / 2, 0.006))) return `The height stands on the ${b} cm side, so that side is the base to use.`
       if (either(l.parts[0], (n) => same(value(n, { h, b }), (b * s) / 2, 0.006))) return `${s} is a slanted side. Area needs a length at a right angle to the base.`
     },
   }
