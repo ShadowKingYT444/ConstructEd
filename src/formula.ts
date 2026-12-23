@@ -19,6 +19,8 @@ type Rule = {
   /** Wrong rules people use, and what to say about each. */
   slips: [(v: Env) => number, string][]
   size: Record<string, [number, number]>
+  /** The question in its usual words, for each letter it can ask for. */
+  asks?: Record<string, (v: Env) => string>
 }
 const shape = { subject: 'Geometry' }
 const flat = 'That is the distance around the edge. An area counts the squares inside.'
@@ -31,6 +33,9 @@ export const rules: Record<string, Rule> = {
   round: { ...shape, title: 'Distance around a circle', thing: 'circle', letters: { C: ['circumference', 'cm'], r: ['radius', 'cm'] }, rule: '2 * π * r', back: { r: 'C / (2 * π)' }, idea: 'The distance around a circle is π times the diameter, and the diameter is two radii.', nudge: 'If you roll a wheel once, about how many of its diameters does it travel?', why: 'Every circle is a little more than three diameters around, and that number is π.', slips: [[(v) => Math.PI * v.r, 'That is halfway around. The rule needs the whole diameter.'], [(v) => Math.PI * v.r ** 2, 'That is the area inside. The question asks for the distance around.']], size: { r: [2, 15] } },
   box: { ...shape, title: 'Volume of a box', thing: 'box', letters: { V: ['volume', 'cm³'], l: ['length', 'cm'], w: ['width', 'cm'], h: ['height', 'cm'] }, rule: 'l * w * h', back: { l: 'V / (w * h)', w: 'V / (l * h)', h: 'V / (l * w)' }, idea: 'Multiply length, width and height.', nudge: 'How many cubes lie in the bottom layer, and how many layers are there?', why: 'Length times width is one layer of cubes, and the height counts the layers.', slips: [[(v) => v.l * v.w, 'That is only the bottom layer. How many layers are there?'], [(v) => v.l + v.w + v.h, 'Adding lengths gives a length. A volume comes from multiplying.'], [(v) => 2 * (v.l * v.w + v.w * v.h + v.l * v.h), 'That is the area of the outside. A volume counts the cubes inside.']], size: { l: [5, 12], w: [2, 6], h: [3, 9] } },
   tube: { ...shape, title: 'Volume of a cylinder', thing: 'cylinder', letters: { V: ['volume', 'cm³'], r: ['radius', 'cm'], h: ['height', 'cm'] }, rule: 'π * r^2 * h', back: { h: 'V / (π * r^2)' }, idea: 'Find the area of the round bottom, then multiply by the height.', nudge: 'What shape is one thin slice, and how many slices are stacked up?', why: 'The bottom is a circle, and the height says how far it is stacked.', slips: [[(v) => 2 * Math.PI * v.r * v.h, 'That is the area of the curved side. The volume starts from the area of the circle.'], [(v) => Math.PI * v.r * v.h, 'The radius has to be squared, because the bottom is an area.'], [(v) => Math.PI * v.r ** 2, 'That is only the bottom. How high is it stacked?']], size: { r: [2, 8], h: [5, 14] } },
+  part: { subject: 'Numbers', title: 'Percent of a number', thing: 'part', letters: { P: ['part', ''], p: ['percent', '%'], W: ['whole', ''] }, rule: 'p / 100 * W', back: { p: '100 * P / W', W: '100 * P / p' }, asks: { P: (v) => `What is ${show(v.p)}% of ${show(v.W)}?`, p: (v) => `What percent of ${show(v.W)} is ${show(v.P)}?`, W: (v) => `${show(v.P)} is ${show(v.p)}% of what number?` }, idea: 'Percent means out of 100. Divide by 100 to get one percent, then take as many of those as you need.', nudge: 'How much is one percent of the whole?', why: 'One percent is the whole divided by 100, and the percent says how many of those to take.', slips: [[(v) => v.p * v.W, 'A percent is out of 100, so there is a division by 100 missing.'], [(v) => v.W / v.p, 'Dividing by the percent splits the whole into that many parts. How big is one percent?'], [(v) => v.W * (1 - v.p / 100), 'That is what is left after taking the part away.'], [(v) => v.W * (1 + v.p / 100), 'That is the whole with the part added on.']], size: { p: [5, 60], W: [20, 200] } },
+  off: { subject: 'Numbers', title: 'Price after a discount', thing: 'price', letters: { N: ['new price', '$'], W: ['old price', '$'], p: ['percent off', '%'] }, rule: 'W * (1 - p / 100)', back: {}, asks: { N: (v) => `Something costs $${show(v.W)} and is ${show(v.p)}% off. What does it cost now?` }, idea: 'If some percent is taken off, the rest of the 100 percent is what you pay.', nudge: 'What percent of the old price do you still pay?', why: 'Taking a percent off leaves the rest of the 100 percent to pay.', slips: [[(v) => v.W - v.p, 'That takes off dollars. The problem takes off a percent of the price.'], [(v) => (v.W * v.p) / 100, 'That is the amount taken off. What is left to pay?'], [(v) => v.W * (1 + v.p / 100), 'That makes it more expensive, and this is a discount.'], [(v) => v.W / (1 - v.p / 100), 'That finds the price before the discount. The problem gives you that one.']], size: { W: [20, 120], p: [10, 60] } },
+  up: { subject: 'Numbers', title: 'Price after a rise', thing: 'price', letters: { N: ['new price', '$'], W: ['old price', '$'], p: ['percent added', '%'] }, rule: 'W * (1 + p / 100)', back: {}, asks: { N: (v) => `Something costs $${show(v.W)} and goes up by ${show(v.p)}%. What does it cost now?` }, idea: 'You pay the whole old price, and the added percent of it on top.', nudge: 'What percent of the old price is the new price?', why: 'The old price is 100 percent, and the rise comes on top of it.', slips: [[(v) => v.W + v.p, 'That adds dollars. The problem adds a percent of the price.'], [(v) => (v.W * v.p) / 100, 'That is only the amount added. What is the whole new price?'], [(v) => v.W * (1 - v.p / 100), 'That makes it cheaper, and this price went up.']], size: { W: [20, 120], p: [5, 40] } },
   speed: { subject: 'Physics', title: 'Speed, distance and time', thing: 'trip', letters: { v: ['speed', 'km/h'], d: ['distance', 'km'], t: ['time', 'h'] }, rule: 'd / t', back: { d: 'v * t', t: 'd / v' }, idea: 'Speed is the distance covered in one unit of time, so divide the distance by the time.', nudge: 'Read the unit of speed out loud. What does “per” tell you to do?', why: 'Dividing by the time gives the distance for one unit of time.', slips: [[(v) => v.t / v.d, 'That is the time for one unit of distance. Turn the division around.'], [(v) => v.d * v.t, 'Going the same distance in more time is slower, so the time cannot multiply.']], size: { v: [30, 90], t: [2, 6] } },
   density: { subject: 'Physics', title: 'Density', thing: 'block', letters: { D: ['density', 'g/cm³'], m: ['mass', 'g'], V: ['volume', 'cm³'] }, rule: 'm / V', back: { m: 'D * V', V: 'm / D' }, idea: 'Density is the mass of one unit of volume, so divide the mass by the volume.', nudge: 'If you cut the block into cubes of 1 cm³, how heavy is each one?', why: 'Dividing by the volume gives the mass of one unit of volume.', slips: [[(v) => v.V / v.m, 'That is the volume of one gram. Turn the division around.'], [(v) => v.m * v.V, 'The same mass in a bigger block is less dense, so the volume cannot multiply.']], size: { D: [2, 12], V: [5, 40] } },
   force: { subject: 'Physics', title: 'Force', thing: 'object', letters: { F: ['force', 'N'], m: ['mass', 'kg'], a: ['acceleration', 'm/s²'] }, rule: 'm * a', back: { m: 'F / a', a: 'F / m' }, idea: 'Force is mass times acceleration.', nudge: 'What needs a bigger push: a heavier object, or the same object sped up faster?', why: 'Twice the mass or twice the acceleration needs twice the force.', slips: [[(v) => v.m / v.a, 'A faster start needs a bigger force, so the acceleration cannot divide.']], size: { m: [2, 30], a: [2, 9] } },
@@ -58,7 +63,7 @@ export function formula(p: Ref['p']): Page {
   const known = all.filter((l) => l !== want)
   const put = (text: string) => text.replace(letters, (l) => (l === want ? l : near(v[l])))
   const unit = (l: string) => (k === 'speed' ? { d: String(p.du ?? 'km'), t: String(p.tu ?? 'h'), v: `${p.du ?? 'km'}/${p.tu ?? 'h'}` }[l]! : r.letters[l][1])
-  const size = (l: string) => `${show(v[l], 4)}${unit(l) ? ` ${unit(l)}` : ''}`
+  const size = (l: string) => (unit(l) === '$' ? `$${show(v[l], 4)}` : `${show(v[l], 4)}${unit(l) === '%' ? '%' : unit(l) ? ` ${unit(l)}` : ''}`)
   const word = (l: string) => r.letters[l][0]
   const an = (w: string) => `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w}`
   const given = known.map((l) => (l === 'r' && p.dia !== undefined ? `a diameter of ${show(Number(p.dia))} ${unit('r')}` : `${an(word(l))} of ${size(l)}`))
@@ -114,7 +119,7 @@ export function formula(p: Ref['p']): Page {
     ref: { family: 'formula', p },
     title: r.title,
     subject: r.subject,
-    prompt: `${an(r.thing)[0].toUpperCase()}${an(r.thing).slice(1)} has ${given.join(' and ').replace(/ and (?=.* and )/g, ', ')}. Find ${r.subject === 'Geometry' ? 'its' : 'the'} ${word(want)}.`,
+    prompt: r.asks?.[want]?.(v) ?? `${an(r.thing)[0].toUpperCase()}${an(r.thing).slice(1)} has ${given.join(' and ').replace(/ and (?=.* and )/g, ', ')}. Find ${r.subject === 'Geometry' ? 'its' : 'the'} ${word(want)}.`,
     names,
     units: ['km/h', 'mi/h', 'mph', 'km', 'miles?', 'mi', 'hours?', 'hrs?', 'h', 'min', 's', 'g/cm³', 'g/cm\\^3', 'kg/m\\^3', 'kg', 'g', 'N', 'V', 'A', 'Ω', 'ohms?', 'mm', 'm'].filter((u) => !all.includes(u) || /^[VA]$/.test(u)),
     kinds: r.subject === 'Geometry' ? Object.fromEntries(all.map((l) => [l, /³/.test(unit(l)) ? 'volume' : /²/.test(unit(l)) ? 'area' : 'length'])) : undefined,
@@ -122,7 +127,11 @@ export function formula(p: Ref['p']): Page {
     loose: ends || /π/.test(r.rule) ? 0.0015 : 0,
     keys: [...(/π/.test(r.rule) ? ['π'] : []), want, ...(want === out ? [] : [out]), ...(p.dia === undefined ? [] : ['r']), '(', ')'],
     // "25π" on its own is the answer to the only question here.
-    read: (raw) => {
+    read: (typed) => {
+      let raw = typed
+      // "15%" answers "what percent", and "10% = 8" is short for "10% of the whole is 8".
+      if (k === 'part' && want === 'p') raw = raw.replace(/^\s*(?:p\s*=\s*)?([\d.]+)\s*%\s*$/, 'p = $1')
+      if (k === 'part') raw = raw.replace(/^\s*([\d.]+)\s*%\s*=\s*(?=[\d.]+\s*$)/, '$1/100 * W = ')
       if (/[=<>≤≥≈]/.test(raw)) return raw
       try {
         const q = readLine(raw, names).parts
@@ -133,11 +142,13 @@ export function formula(p: Ref['p']): Page {
     },
     partly: (l) => (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
     figure: figure(k, v, (l) => (l === want ? l : l === 'r' && p.dia !== undefined ? 'r' : show(v[l]))),
-    answer: `${answer} ${unit(want)}`.trim(),
+    answer: unit(want) === '$' ? `$${answer}` : `${answer}${unit(want) === '%' ? '' : ' '}${unit(want)}`.trim(),
     facts: [[/why|half|square|multipl|divid/, r.why], [/unit|squared|cubed/, 'Multiply the units along with the numbers. Centimetres times centimetres are square centimetres.']],
     asks: want,
     terms: [...(/π/.test(r.rule) ? [[/\bpi\b|π/, 'π is a little more than 3.14. It says how many diameters fit around a circle.'] as [RegExp, string]] : []), ...all.map((l): [RegExp, string] => [new RegExp(`\\b${word(l)}\\b|\\b${l}\\b`), `${l} stands for the ${word(l)}${l === want ? ', which is what you are looking for' : ` here, and it is ${size(l)}`}.`])],
     moves,
+    // 40 − 25 = 15 is a true sum, but the 25 was a percent and not dollars.
+    trap: (l) => (/^(off|up)$/.test(k) && !has(l, want) && uses(l, v.p) && l.parts.some((q) => q.some((n) => same(value(n, pi), r.slips[0][0](v)))) ? r.slips[0][1] : undefined),
     wrong: (l, done = []) => {
       const said = l.parts.flat().filter((n) => !isName(n, want)).map((n) => value(n, pi))
       const about = l.parts.some((q) => q.some((n) => isName(n, want)))

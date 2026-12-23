@@ -49,6 +49,8 @@ const table = [
   [fraction(3, 4, '/', 2, 5), { '3/4 * 5/2': 'flip', '15/8': 'work', '6/20': /turn it over/, '4/3 * 2/5': /Only the second/ }],
   [formula({ k: 'circle', dia: 10 }), { 'r = 5': 'half', '10/2 = 5': 'half', 'r = 10': /all the way across/, 'A = π * 5^2': 'put', '25π': 'put', 'A = 78.5': 'value', 'A = 314.16': /diameter/, 'A = 31.4': /distance around/, 'A = 78.54 cm': 'huh', 'A = 78.54 cm^2': 'value' }],
   [formula({ k: 'speed', d: 150, t: 2.5 }), { 'v = 150/2.5': 'put', '150 / 2.5': 'put', '60 km/h': 'value', 'v = 375': /slower/, 'v = 2.5/150': /Turn the division/, 'v = d/t': 'work' }],
+  [formula({ k: 'off', W: 40, p: 25 }), { '40 - 10 = 30': 'put', '75% of 40': 'put', '$30': 'value', '0.25 * 40 = 10': 'work', '40 - 25 = 15': /takes off dollars/, 'N = 10': /amount taken off/ }],
+  [formula({ k: 'part', P: 12, W: 80 }), { '15%': 'value', 'p = 15%': 'value', '10% = 8': 'work', 'p = 12/80 * 100': 'alone' }],
   [formula({ k: 'tri', A: 30, b: 10 }), { '30 = 1/2 * 10 * h': 'put', 'h = 2*30/10': 'alone', 'h = 6': 'value', 'h = 3': /would be 15, and it is 30/ }],
 ]
 test('usual lines and usual mistakes on the expression and rule pages', () => {
@@ -72,6 +74,12 @@ test('homework about expressions and rules opens the right page', () => {
     'What is the circumference of a circle with a diameter of 10 inches?': 'A circle has a diameter of 10 in. Find its circumference. 31.42 in',
     'A trapezoid has parallel sides 4 cm and 10 cm and height 5 cm. Find its area.': 'A trapezoid has a top side of 4 cm, a bottom side of 10 cm and a height of 5 cm. Find its area. 35 cm²',
     'A car travels 150 km in 2.5 hours. What is its average speed?': 'A trip has a distance of 150 km and a time of 2.5 h. Find the speed. 60 km/h',
+    'A shirt costs $40. It is 25% off. What is the sale price?': 'Something costs $40 and is 25% off. What does it cost now? $30',
+    'What percent of 80 is 12?': 'What percent of 80 is 12? 15%',
+    'Subtract 1/3 from 1/2': 'Work out 1/2 − 1/3. 1/6',
+    'Find the volume of a cube with side 4 cm': 'A box has a length of 4 cm, a width of 4 cm and a height of 4 cm. Find its volume. 64 cm³',
+    'A 10 ft ladder leans against a wall with its base 6 ft from the wall. How high does it reach?': 'The longest side of a right triangle is 10 ft and a short side is 6 ft. How long is the other short side? Call it x. 8 ft',
+    'd/dx (x^2 + 3x)': 'Differentiate y = x² + 3x. y′ = 2x + 3',
     'A 4 kg object accelerates at 5 m/s². What is the force?': 'An object has a mass of 4 kg and an acceleration of 5 m/s². Find the force. 20 N',
   }
   for (const [t, page] of Object.entries(want)) assert.equal(got(t), page)

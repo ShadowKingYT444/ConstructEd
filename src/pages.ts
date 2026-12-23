@@ -1355,6 +1355,7 @@ export const starters: Ref[] = [
   { family: 'fraction', p: { a: 3, b: 4, op: '+', c: 2, d: 5 } },
   { family: 'expand', p: { e: '(x + 4)(x - 3)' } },
   { family: 'factor', p: { a: 1, b: 7, c: 10 } },
+  { family: 'formula', p: { k: 'off', W: 40, p: 25 } },
   { family: 'formula', p: { k: 'circle', dia: 10 } },
   { family: 'formula', p: { k: 'speed', d: 150, t: 2.5 } },
   { family: 'derive', p: { e: '2x^3 - 5x^2 + 4x - 7', x: 2 } },

@@ -43,7 +43,7 @@ Sixteen kinds of problem:
 - **Algebra:** linear equations, inequalities, pairs of equations, the equation of a line, quadratics, expanding and simplifying, factoring.
 - **Geometry:** triangle area from three sides, the missing side of a right triangle, ladder trigonometry.
 - **Calculus:** derivatives of powers, tangent lines.
-- **Numbers:** fractions, percentage stories.
+- **Numbers:** fractions, a percent of a number, prices before and after a change.
 - **Physics:** time in the air.
 - **One rule with numbers in it:** areas, perimeters, volumes, speed, density, force and voltage, for any letter in the rule.
 

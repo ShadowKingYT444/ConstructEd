@@ -134,6 +134,12 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
   }
   const ladder = find(text, `${n} ?(?:m|ft|foot|feet|metre|meter)[^.]*ladder[^.]*?${n} ?(?:°|deg)`, `ladder[^.]*?${n} ?(?:m|ft|foot|feet)[^.]*?${n} ?(?:°|deg)`)
   if (ladder) return { ref: { family: 'ladder', p: { length: ladder[0], angle: ladder[1], want: /far|foot of|base/i.test(text) ? 'foot' : 'top' } } }
+  // A ladder, a wall and two lengths make a right triangle, with the ladder as its longest side.
+  const two = /ladder/i.test(text) && !/°|degree/i.test(text) ? (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number) : []
+  if (two.length === 2) {
+    if (/how long (?:is|must|should) (?:the|a) ladder|length of the ladder/i.test(text)) return { ref: { family: 'right', p: { a: two[0], b: two[1] } } }
+    if (two[0] !== two[1]) return { ref: { family: 'right', p: { a: Math.min(...two), c: Math.max(...two) } } }
+  }
   if (/right[- ](?:angled )?triangle|hypotenuse/i.test(text)) {
     if (/area|perimeter|\bangles?\b.*(find|what)|(find|what)[^.?]*\bangles?\b/i.test(text)) return { why: 'I can check the missing side of a right triangle so far, not its area or angles.' }
     const nums = (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)

@@ -27,6 +27,14 @@ function oneLetter(raw: string): { why?: string; node?: Node; terms?: Term[]; e?
 
 export function expressionRef(text: string): Read {
   const t = text.replace(/[−–]/g, '-').replace(/[’′]/g, "'").replace(/²/g, '^2').replace(/³/g, '^3').replace(/[.?!]\s*$/, '')
+  const words = t.match(/^(add|subtract|multiply|divide) (\d+ ?\/ ?\d+) (and|from|by) (\d+ ?\/ ?\d+)$/i)
+  if (words) {
+    const [, verb, one, link, two] = words
+    const [l, r] = /from/i.test(link) ? [two, one] : [one, two]
+    return expressionRef(`${l} ${{ add: '+', subtract: '-', multiply: '*', divide: '÷' }[verb.toLowerCase()]} ${r}`)
+  }
+  if (/^\D{0,14}\d+ \d+ ?\/ ?\d+ ?[-+x×*·÷]/i.test(t) && !/[a-wyz]{3}/i.test(t.replace(/work out|calculate|what is/i, ''))) return { why: 'I can check plain fractions so far, not mixed numbers.' }
+  if (/^\d+ ?\/ ?\d+ of \d+$/i.test(t)) return { why: 'I can check two fractions with a sign between them so far.' }
   const f = t.match(/^(?:work out|calculate|evaluate|compute|add|subtract|multiply|divide|simplify|find|what is)?\s*:?\s*\(?(\d+) ?\/ ?(\d+)\)? ?([-+x×*·÷:]) ?\(?(\d+) ?\/ ?(\d+)\)?\s*=?\s*\??$/i)
   if (f) {
     const [a, b, c, d] = [f[1], f[2], f[4], f[5]].map(Number)
@@ -34,7 +42,18 @@ export function expressionRef(text: string): Read {
     if (!a || !b || !c || !d || (op === '-' && a / b <= c / d)) return { why: 'I can check fractions with a result above zero so far.' }
     return { ref: { family: 'fraction', p: { a, b, op, c, d } } }
   }
-  if (/tangent|=\s*0/i.test(t)) return null
+  if (/tangent|=\s*0|between|through/i.test(t)) return null
+  if (/^(?:evaluate|substitute)\b/i.test(t)) return { why: 'I check problems with something to work out for x. This one only puts a number in.' }
+  const given = t.match(/^(?:if |given |given that |let )?(?:f\(x\)|y) ?= ?(.+?)[,;.]? (?:and |then )?(?:find|what is|work out|calculate) (?:the value of )?(?:f'|y'|dy\/dx)(?: ?\((?:x|(-?\d+))\))?(?: (?:at|when) x ?= ?(-?\d+))?$/i)
+  if (given) return expressionRef(`differentiate ${given[1]}${given[2] ?? given[3] ? ` at x = ${given[2] ?? given[3]}` : ''}`)
+  const sign = t.match(/^(?:find )?d ?\/ ?dx ?(?:of )?[([]?(.+?)[)\]]?$/i)
+  if (sign && /x/.test(sign[1])) return expressionRef(`differentiate ${sign[1]}`)
+  // Only an expression, with no word about what to do with it.
+  if (/^[-+*·^().\d\sa-z]+$/i.test(t) && !/[a-z]{2}/i.test(t) && /[a-z]/i.test(t) && /\d/.test(t) && /[-+(]/.test(t)) {
+    const got = oneLetter(t)
+    if (got.terms && (splits(got.node!) || collect(got.terms).length < got.terms.length)) return expressionRef(`expand ${t}`)
+    return { why: got.why ?? 'Say what to do with this one: factor it, differentiate it, or set it equal to something.' }
+  }
   const der = t.match(/^(?:differentiate|derive|(?:find|what is) (?:the )?(?:derivative|gradient|slope|dy\/dx|f'\(x\)|y')(?: of| for| if| when)?)\s*:?\s*(?:the (?:curve|function|graph)(?: of)? )?(?:(?:y|f\(x\)) ?= ?)?(.+)$/i)
   if (der && /[a-z]/i.test(der[1]) && !/\bline\b|through|points?\b/i.test(t)) {
     const [, e, x] = der[1].match(/^(.*?)(?:,? (?:at|when|where) (?:the point where )?x ?= ?(-?\d+))?$/i)!
@@ -83,12 +102,20 @@ export function formulaRef(text: string): Read {
   const is = (w: RegExp) => w.test(t)
   const asks = (w: string) => new RegExp(`(?:find|what|calculate|work out|how)[^.?]*\\b(?:${w})\\b|\\b(?:${w})\\b[^.?]*\\?`, 'i').test(t)
   const right = is(/right[- ](?:angled )?triangle/i) && is(/\blegs?\b/i) && asks('area')
-  const k = is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
+  const off = is(/\$ ?\d/) && is(/\d ?(?:%|percent)/i) && !is(/original|before|was the price|used to/i)
+  const k = is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
   if (!k) return null
   const rule = rules[k]
   const all = Object.keys(rule.letters)
   const p: Ref['p'] = { k }
-  if (units[k]) {
+  if (/^(part|off|up)$/.test(k)) {
+    const rate = read(t.match(new RegExp(`${num} ?(?:%|percent)`, 'i'))?.[1])
+    const rest = (t.replace(/\d+(?:\.\d+)? ?(?:%|percent)/gi, '').match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((v) => read(v)!)
+    if (rate !== undefined) p.p = rate
+    if (rate === undefined && rest.length === 2) [p.P, p.W] = /of \$? ?\d/i.test(t) ? [rest[1], rest[0]] : [rest[0], rest[1]]
+    else if (rest.length === 1) p[/of what/i.test(t) ? 'P' : 'W'] = rest[0]
+    else return { why: 'I can check one percent and one amount at a time so far.' }
+  } else if (units[k]) {
     for (const l of all) {
       const hit = t.match(new RegExp(`${num} ?${units[k][l]}(?![a-z])`, /[NVA]/.test(l) || k === 'ohm' ? '' : 'i'))
       if (hit) p[l] = read(hit[1])!
@@ -105,7 +132,9 @@ export function formulaRef(text: string): Read {
     const legs = right && t.match(new RegExp(`legs?\\D*${num}\\D+${num}`, 'i'))
     const sides = k === 'trap' && t.match(new RegExp(`(?:sides|bases)\\D*${num}\\D{1,14}${num}`, 'i'))
     const side = is(/\bsquare\b/i) && !is(/rectang/i) && t.match(new RegExp(`side\\D{0,14}${num}|${num} ?[a-z]* ?sides?`, 'i'))
-    if (side) p.l = p.w = read(side[1] ?? side[2])!
+    const cube = is(/\bcube\b/i) && t.match(new RegExp(`(?:side|edge)\\D{0,14}${num}|${num} ?[a-z]* ?(?:sides?|edges?)`, 'i'))
+    if (cube) p.l = p.w = p.h = read(cube[1] ?? cube[2])!
+    else if (side) p.l = p.w = read(side[1] ?? side[2])!
     else if (by) [p.l, p.w, p.h] = [by[1], by[2], by[3]].map(read) as number[]
     else if (legs) [p.b, p.h] = [read(legs[1])!, read(legs[2])!]
     else {
@@ -124,6 +153,6 @@ export function formulaRef(text: string): Read {
   if (missing.length !== 1) return { why: `I need ${all.length - 1} numbers with their names to check this ${rule.title.toLowerCase()}.` }
   const want = missing[0]
   if (want !== all[0] && !rule.back[want]) return { why: `I can check the ${rule.letters[all[0]][0]} of this so far.` }
-  if (!units[k] && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that is not what it asks.` }
+  if (!units[k] && !/^(part|off|up)$/.test(k) && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that is not what it asks.` }
   return { ref: { family: 'formula', p } }
 }
