@@ -1,4 +1,5 @@
 // Getting ready for a test. Everything here counts what the student really did: nothing is predicted or scored by guesswork.
+import { gapsFrom, known, like } from './notes.ts'
 import { build, fresh, starters } from './pages.ts'
 import type { Ref } from './pages.ts'
 import { doneMoves, isDue, loansOn, paid, uid } from './book.ts'
@@ -40,7 +41,9 @@ export function topics(b: Book): Topic[] {
 export const need = (t: Topic) => 4 * t.owed.length + 3 * Math.max(0, t.wrong - t.right) + (t.tried + t.right + t.wrong ? 0 : 2) - Math.min(t.finished + t.right, 5) * 0.5
 export const onTest = (b: Book) => topics(b).filter((t) => b.exam?.keys.includes(t.key)).sort((x, y) => need(y) - need(x) || x.last - y.last)
 
-export type Task = { id: string; kind: 'loan' | 'topic' | 'test'; text: string; why: string; loan?: Loan; topic?: Topic; done: boolean }
+export type Task = { id: string; kind: 'loan' | 'topic' | 'test' | 'notes'; text: string; why: string; loan?: Loan; topic?: Topic; notes?: string; /** One point of those notes. */ point?: string; done: boolean }
+/** The sets of notes that are on the test, the least known ones first. */
+export const notesOn = (b: Book) => (b.notes ?? []).filter((n) => b.exam?.keys.includes(`notes.${n.id}`)).sort((x, y) => known(x) / x.points.length - known(y) / y.points.length)
 export type Day = { t: number; tasks: Task[] }
 /** One list for each day until the test. Topics rotate, so each one comes back after a gap instead of all at once. */
 export function plan(b: Book, now = Date.now()): Day[] {
@@ -60,6 +63,15 @@ export function plan(b: Book, now = Date.now()): Day[] {
     // The day before, a full practice test comes first. After that, every third day or so.
     const test = left > 0 && [1, 4, 8, 12].includes(left - i)
     if (test) tasks.push({ id: `test${i}`, kind: 'test', text: 'Take a practice test', why: 'New numbers, no help, like the real thing', done: !i && !!b.mocks?.some((m) => m.done && today(m.done)) })
+    // New points are spread over the days that are left, so none of them is new the night before.
+    for (const s of notesOn(b)) {
+      const did = i ? 0 : s.points.filter((p) => p.tries.some((x) => today(x.t))).length
+      const fresh = s.points.filter((p) => !p.tries.length).length
+      const back = s.points.filter((p) => p.tries.length && (i ? dawn(p.due) === dawn(t) : p.due <= now)).length
+      const share = Math.min(8, Math.ceil((fresh + did) / Math.max(1, left - 1)))
+      const todo = i ? (i * share < fresh ? share : 0) + back : Math.max(0, share - did) + back
+      if (todo || did) tasks.push({ id: `notes.${s.id}`, kind: 'notes', notes: s.id, text: `Write ${todo === 1 ? 'one point' : `${todo || did} points`} from “${s.name}” from memory`, why: back ? 'Some of these are back for another look' : 'What you can write down, you know', done: !todo })
+    }
     const n = Math.min(list.length, Math.max(0, (test ? 3 : 4) - tasks.length))
     for (let j = 0; j < n; j++) {
       const topic = list[(i * 2 + j) % list.length]
@@ -73,7 +85,9 @@ export function plan(b: Book, now = Date.now()): Day[] {
 /** A mixed set with new numbers. Topics the student needs most come up most, and never twice in a row. */
 export function makeMock(b: Book, count: number, seed = Date.now() % 9973): Mock {
   const list = onTest(b)
-  const items = Array.from({ length: count }, (_, i) => ({ ref: fresh(list[i % list.length].ref, seed + i * 31), said: '' }))
+  const sets = notesOn(b)
+  const lines = sets.length ? gapsFrom(sets, list.length ? Math.floor(count / 2) : count, seed) : []
+  const items = Array.from({ length: list.length ? count - lines.length : 0 }, (_, i) => ({ ref: fresh(list[i % list.length].ref, seed + i * 31), said: '' }))
   const pool = items.map((x, i) => ({ x, key: topicOf(x.ref), at: (seed * (i + 3) * 7919) % 101 })).sort((p, q) => p.at - q.at)
   const order: typeof items = []
   for (let last = ''; pool.length; ) {
@@ -84,7 +98,7 @@ export function makeMock(b: Book, count: number, seed = Date.now() % 9973): Mock
     order.push(next.x)
     last = next.key
   }
-  return { id: uid(), t: Date.now(), items: order }
+  return { id: uid(), t: Date.now(), items: order, ...(lines.length ? { gaps: lines } : {}) }
 }
 /** Right means the final answer is right. How they got there is for the thread, not for the test. */
 export function isRight(ref: Ref, said: string): boolean {
@@ -93,4 +107,5 @@ export function isRight(ref: Ref, said: string): boolean {
   const mark = judgeLine(page, said, page.moves.slice(0, -1).map((m) => m.id), page.moves.slice(0, -1).map((m) => m.ink))
   return mark.status === 'ok' && mark.move === page.moves.at(-1)!.id
 }
-export const finish = (m: Mock): Mock => ({ ...m, done: Date.now(), items: m.items.map((i) => ({ ...i, ok: isRight(i.ref, i.said) })) })
+export const finish = (m: Mock): Mock => ({ ...m, done: Date.now(), items: m.items.map((i) => ({ ...i, ok: isRight(i.ref, i.said) })), ...(m.gaps ? { gaps: m.gaps.map((g) => ({ ...g, ok: !!g.said.trim() && like(g.said.trim(), g.word) })) } : {}) })
+export const score = (m: Mock) => ({ right: m.items.filter((i) => i.ok).length + (m.gaps ?? []).filter((g) => g.ok).length, of: m.items.length + (m.gaps?.length ?? 0) })

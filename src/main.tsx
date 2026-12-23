@@ -6,7 +6,7 @@ import '@fontsource/mynerve/400.css'
 import '@fontsource-variable/caveat'
 import './style.css'
 import { build, fresh, starters } from './pages.ts'
-import { alike, exampleBook, isDue, load, loansOn, newSheet, paid, save, standing, unpack } from './book.ts'
+import { uid, alike, exampleBook, isDue, load, loansOn, newSheet, paid, save, standing, unpack } from './book.ts'
 import { readGuide } from './bring.ts'
 import type { Book, Loan } from './book.ts'
 import type { Ref } from './pages.ts'
@@ -20,6 +20,8 @@ import { drop, titleOf, undo, untouched } from './threads.ts'
 import { address, onTop, placeOf } from './where.ts'
 import type { View } from './where.ts'
 import { nextUp } from './next.ts'
+import { NotesView } from './Notes.tsx'
+import type { Notes } from './notes.ts'
 import { plan, topicOf } from './exam.ts'
 import type { Task } from './exam.ts'
 import type { Gone } from './threads.ts'
@@ -35,13 +37,15 @@ function App() {
     return b.sheets.some((s) => s.id === id) ? { ...b, open: id! } : b
   })
   // Without an address the app opens where a new problem starts, with what to do next above it.
-  const [view, setView] = useState<View>(() => (shared || (first.view === 'thread' && book.open === (first.thread ?? book.loans.find((l) => l.id === first.loan)?.sheet)) ? 'thread' : first.view === 'thread' ? 'new' : first.view))
+  const [view, setView] = useState<View>(() => (shared || (first.view === 'thread' && book.open === (first.thread ?? book.loans.find((l) => l.id === first.loan)?.sheet)) ? 'thread' : first.view === 'thread' || (first.view === 'notes' && !book.notes?.some((n) => n.id === first.notes)) ? 'new' : first.view))
   const [test, setTest] = useState<string | null>(() => (book.loans.some((l) => l.id === first.loan) ? first.loan! : null))
   const [mock, setMock] = useState(first.test ?? '')
+  const [set, setSet] = useState(first.notes ?? '')
   const [list, setList] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [over, setOver] = useState(false)
   const [gone, setGone] = useState<Gone | null>(null)
+  const [lost, setLost] = useState<Notes | null>(null)
   const [demo, setDemo] = useState<Book | null>(() => (first.example ? exampleBook() : null))
   const [kept, setKept] = useState(true)
   const [again, setAgain] = useState('')
@@ -73,6 +77,8 @@ function App() {
     setView(v)
     scrollTo(0, 0)
   }
+  const [spot, setSpot] = useState('')
+  const learn = (id: string, point = '') => { setSet(id); setSpot(point); go('notes') }
   const work = () => go(untouched(book, sheet) ? 'new' : 'thread')
   const take = (ref: Ref, built?: boolean, via?: string) => {
     const from = (id: string) => via && setBook((b) => ({ ...b, sheets: b.sheets.map((x) => (x.id === id ? { ...x, via } : x)) }))
@@ -104,6 +110,7 @@ function App() {
       return alone(t.loan)
     }
     if (t.topic) return take(t.topic.ref, true, 'plan')
+    if (t.notes) return learn(t.notes, t.point)
     go('exam')
   }
   // What is left of the worksheet this problem came from, in its own order.
@@ -155,7 +162,7 @@ function App() {
     addEventListener('drop', drop)
     return () => { clearTimeout(leave); removeEventListener('dragover', move); removeEventListener('drop', drop) }
   }, [alonePage])
-  const here = address({ view, thread: sheet.id, test: mock || undefined, loan: test ?? undefined, example: !!demo })
+  const here = address({ view, notes: set, thread: sheet.id, test: mock || undefined, loan: test ?? undefined, example: !!demo })
   useEffect(() => {
     const now = address(placeOf(location.hash))
     if (shared || here === now) return
@@ -170,6 +177,7 @@ function App() {
       setMock(to.test ?? '')
       setList(false)
       if (to.thread) setBook((b) => (b.sheets.some((s) => s.id === to.thread) ? { ...b, open: to.thread! } : b))
+      if (to.notes) setSet(to.notes)
       setView(to.view)
     }
     addEventListener('popstate', move)
@@ -184,6 +192,9 @@ function App() {
           waiting={open}
           go={go}
           open={show}
+          set={view === 'notes' ? set : ''}
+          learn={(id) => learn(id)}
+          forget={(id) => { const n = book.notes?.find((x) => x.id === id); setLost(n ?? null); setBook((b) => ({ ...b, notes: b.notes?.filter((x) => x.id !== id) })); if (set === id && view === 'notes') go('new') }}
           edit={setBook}
           remove={remove}
           out={list}
@@ -234,7 +245,16 @@ function App() {
           <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={alone} newPage={() => {}} readOnly />
         </main>
       ) : view === 'new' ? (
-        <NewProblem book={book} edit={setBook} take={take} next={nextUp(book)} follow={(n) => (n.loan ? alone(n.loan) : n.thread ? show(n.thread) : go('exam'))} dropped={file} taken={() => setFile(null)} example={() => setDemo(exampleBook())} />
+        <NewProblem book={book} edit={setBook} take={take} next={nextUp(book)} learn={(name, points) => { const id = uid(); setBook((b) => ({ ...b, notes: [{ id, name, t: Date.now(), points }, ...(b.notes ?? [])].slice(0, 24) })); learn(id) }} follow={(n) => (n.loan ? alone(n.loan) : n.notes ? learn(n.notes) : n.thread ? show(n.thread) : go('exam'))} dropped={file} taken={() => setFile(null)} example={() => setDemo(exampleBook())} />
+      ) : view === 'notes' && book.notes?.some((n) => n.id === set) ? (
+        <NotesView
+          key={set + spot}
+          start={spot || undefined}
+          notes={book.notes.find((n) => n.id === set)!}
+          put={(n) => setBook((b) => ({ ...b, notes: b.notes?.map((x) => (x.id === n.id ? n : x)) }))}
+          done={book.exam?.keys.includes(`notes.${set}`) ? { label: 'Back to my plan', go: () => go('exam') } : { label: 'Add it to my exam plan', go: () => { setBook((b) => (b.exam ? { ...b, exam: { ...b.exam, keys: [...b.exam.keys, `notes.${set}`] } } : b)); go('exam') } }}
+          home={() => go('new')}
+        />
       ) : view === 'exam' ? (
         <ExamPrep book={book} edit={setBook} take={take} doTask={doTask} open={mock} setOpen={(id) => { setMock(id); scrollTo(0, 0) }} />
       ) : view === 'card' ? (
@@ -244,6 +264,7 @@ function App() {
       )}
       </div>
       {over && <div className="drop-here"><p>Drop it here and I’ll read it</p></div>}
+      {lost && <Toast text={`Deleted “${lost.name}”.`} act="Undo" press={() => { setBook((b) => ({ ...b, notes: [lost, ...(b.notes ?? [])] })); setLost(null) }} done={() => setLost(null)} />}
       {gone && <Toast text={gone.loans.length ? `Deleted “${titleOf(gone.sheet)}”, along with ${gone.loans.length === 1 ? 'the step you borrowed' : `the ${gone.loans.length} steps you borrowed`} there.` : `Deleted “${titleOf(gone.sheet)}”.`} act="Undo" press={() => { setBook((b) => undo(b, gone)); setGone(null); setView('thread') }} done={() => setGone(null)} />}
     </div>
   )

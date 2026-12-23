@@ -9,6 +9,8 @@ import type { Book, Guide } from './book.ts'
 import { written } from './Bits.tsx'
 import { readFile } from './files.ts'
 import type { Next } from './next.ts'
+import { keysIn, pointsIn } from './notes.ts'
+import type { Point } from './notes.ts'
 
 /** Where a built-in problem stands in the list. */
 const shelf = (r: Ref) => { const s = build(r).subject; return s === 'Trigonometry' ? 'Geometry' : /Word|Fractions/.test(s) ? 'Numbers' : s }
@@ -65,9 +67,9 @@ function Idea({ example }: { example: () => void }) {
   )
 }
 
-type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean) => void; dropped: File | null; taken: () => void; example: () => void; next: Next[]; follow: (n: Next) => void }
+type Props = { book: Book; edit: (f: (b: Book) => Book) => void; take: (ref: Ref, built?: boolean) => void; dropped: File | null; taken: () => void; example: () => void; next: Next[]; follow: (n: Next) => void; learn: (name: string, points: Point[]) => void }
 
-export function NewProblem({ book, edit, take, dropped, taken, example, next, follow }: Props) {
+export function NewProblem({ book, edit, take, dropped, taken, example, next, follow, learn }: Props) {
   const [text, setText] = useState('')
   const [from, setFrom] = useState<{ name: string; photo?: string } | null>(null)
   const [share, setShare] = useState<number | null>(null)
@@ -78,6 +80,10 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
   const found = useMemo(() => problemsIn(text), [text])
   const good = found.filter((f) => f.ref)
   const only = found.length === 1 ? found[0] : undefined
+  // Whatever isn't a problem may still be worth knowing by heart.
+  const facts = useMemo(() => (text.trim().includes('\n') || text.length > 60 ? pointsIn(text, found.filter((f) => f.ref).map((f) => f.text)) : []), [text, found])
+  const notes = facts.length > 1 || (facts.length === 1 && !good.length)
+  const study = () => learn(from?.name.replace(/\.\w{2,5}$/, '') ?? (text.trim().split('\n')[0].replace(/[:.]$/, '').slice(0, 48) || 'My notes'), facts)
   const guides = [...(book.guides ?? [])].sort((a, b) => b.t - a.t)
 
   const load = (file?: File | null) => {
@@ -117,6 +123,7 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
   const go = () => {
     setTried(true)
     if (only?.ref) return take(only.ref)
+    if (!good.length && notes) return study()
     if (good.length) shelve(text, from?.name ?? `${good.length} problems you typed`)
   }
   return (
@@ -129,7 +136,7 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
           rows={from?.photo ? 8 : 3}
           value={text}
           aria-label="Type or paste a problem"
-          placeholder={'Type or paste a problem, or drop in a worksheet\n4(x + 3) = 2x + 20'}
+          placeholder={'A problem, a worksheet, or notes from any subject\n4(x + 3) = 2x + 20'}
           onChange={(e) => { setText(e.target.value); setTried(false); setError('') }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !from) { e.preventDefault(); go() } }}
           onPaste={(e) => { const f = e.clipboardData.files[0]; if (f) { e.preventDefault(); load(f) } }}
@@ -138,7 +145,7 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
           <input ref={pick} type="file" hidden aria-label="Add a file or photo" accept=".pdf,.docx,.pptx,.txt,.md,.csv,image/*,application/pdf,text/*" onChange={(e) => { load(e.target.files?.[0]); e.target.value = '' }} />
           <button type="button" className="quiet" onClick={() => pick.current?.click()}>Add a file or photo</button>
           <span className="fine">Files stay on this computer. Nothing gets uploaded.</span>
-          <button className="solid" disabled={!text.trim() || share !== null}>{good.length > 1 ? `Use these ${good.length} problems` : 'Start'}</button>
+          <button className="solid" disabled={!text.trim() || share !== null}>{good.length > 1 ? `Use these ${good.length} problems` : !good.length && notes ? 'Learn these notes' : 'Start'}</button>
         </div>
       </form>
       {share !== null && <p className="note" role="status">Reading {from?.name}… {share > 0 && `${Math.round(share * 100)}%`}</p>}
@@ -146,8 +153,16 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
       {from?.photo && share === null && text && <p className="note">Here’s what I read. Small powers and minus signs are easy to misread in a photo, so check it against your page and fix anything that’s off.</p>}
       {only?.ref && /^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(only.ref.family) && <p className="note">I read this as: {build(only.ref).prompt}</p>}
       {tried && only && !only.ref && <p className="note bad" role="alert">I can’t check this one yet. {only.why}</p>}
-      {tried && text.trim() && !found.length && <p className="note bad" role="alert">I can’t see a problem in there that I know how to check. Try an equation, a shape with its measurements, or one of the problems below.</p>}
-      {found.length > 1 && <section><h2>{good.length === 0 ? 'I read these, but can’t check them yet' : good.length === 1 ? 'I found one problem I can check' : `I found ${good.length} problems. Pick one to start`}</h2><Problems book={book} list={found} take={(ref) => { shelve(text, from?.name ?? `${good.length} problems you typed`); take(ref) }} /></section>}
+      {notes && share === null && (
+        <section>
+          <h2>{facts.length === 1 ? 'One thing' : `${facts.length} things`} here to know by heart</h2>
+          <p>Write each one from memory, and I’ll show you in red what your notes had to add. I can’t tell if the notes are right, so use ones you trust.</p>
+          <ul className="found points">{facts.slice(0, 6).map((p) => <li key={p.id}><div><span>{p.cue}</span><small>{keysIn(p) === 1 ? '1 key word' : `${keysIn(p)} key words`}</small></div></li>)}</ul>
+          <p className="tools">{good.length > 0 && <button className="solid" onClick={study}>Learn these notes</button>}{facts.length > 6 && <span className="fine">and {facts.length - 6} more</span>}</p>
+        </section>
+      )}
+      {tried && text.trim() && !found.length && !notes && <p className="note bad" role="alert">I can’t find a problem or any notes in there. Try an equation, a shape with its measurements, or paste a few lines from your study guide in any subject.</p>}
+      {found.length > 1 && (good.length > 0 || !notes) && <section><h2>{good.length === 0 ? 'I read these, but can’t check them yet' : good.length === 1 ? 'I found one problem I can check' : `I found ${good.length} problems. Pick one to start`}</h2><Problems book={book} list={found} take={(ref) => { shelve(text, from?.name ?? `${good.length} problems you typed`); take(ref) }} /></section>}
       {next.length > 0 && !text && (
         <section className="today">
           <h2>Pick up where you left off</h2>

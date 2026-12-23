@@ -1,6 +1,7 @@
 // What is on every page, who wrote it, and what is still owed. Saved on this device only.
 import { build } from './pages.ts'
 import type { Pt, Ref } from './pages.ts'
+import type { Gap, Notes } from './notes.ts'
 
 export type From = 'tutor' | 'paste' | 'helper'
 export type Entry = {
@@ -30,17 +31,17 @@ export type Said = { t: number; by: 'you' | 'tutor'; text: string }
 export type Checked = { id: string; t: number; kind: string; seed: number; guess?: string; tries: number; ok: boolean; /** The figure as it stood when it was right. */ state?: Record<string, number> }
 /** The worksheet the student pasted or opened. It stays, so the next question is one press away. */
 export type Guide = { id: string; name: string; text: string; t: number }
-export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guides?: Guide[]; exam?: Exam; mocks?: Mock[] }
+export type Book = { v: 2; sheets: Sheet[]; open: string; loans: Loan[]; guides?: Guide[]; exam?: Exam; mocks?: Mock[]; notes?: Notes[] }
 /** The test the student is getting ready for. */
 export type Exam = { name: string; day: string; keys: string[] }
 /** One practice test: the questions, what was written, and whether it was right. */
-export type Mock = { id: string; t: number; items: { ref: Ref; said: string; ok?: boolean }[]; done?: number }
+export type Mock = { id: string; t: number; items: { ref: Ref; said: string; ok?: boolean }[]; /** Missing words from the student's own notes. */ gaps?: Gap[]; done?: number }
 
 export const day = 86_400_000
 /** Days until a step is checked again, after 1, 2, 3 and more successes in a row. */
 export const gaps = [1, 3, 7, 21]
 /** Midnight, some days on: "tomorrow" starts in the morning and not 24 hours after the last try. */
-const morning = (t: number, days: number) => {
+export const morning = (t: number, days: number) => {
   const d = new Date(t)
   d.setHours(0, 0, 0, 0)
   d.setDate(d.getDate() + days)

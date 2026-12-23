@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { build } from './pages.ts'
 import { groups, inks, pin, rename, stateOf, titleOf } from './threads.ts'
 import type { Book, Sheet } from './book.ts'
+import { known } from './notes.ts'
 
 import type { View } from './where.ts'
 type Props = {
@@ -11,6 +12,10 @@ type Props = {
   waiting: number
   go: (view: View) => void
   open: (id: string) => void
+  /** The notes that are open, if any. */
+  set: string
+  learn: (id: string) => void
+  forget: (id: string) => void
   edit: (f: (b: Book) => Book) => void
   remove: (id: string) => void
   /** On a small screen the list slides in over the page. */
@@ -18,7 +23,7 @@ type Props = {
   close: () => void
 }
 
-export function Sidebar({ book, view, waiting, go, open, edit, remove, out, close }: Props) {
+export function Sidebar({ book, view, waiting, go, open, set, learn, forget, edit, remove, out, close }: Props) {
   const [look, setLook] = useState('')
   const [menu, setMenu] = useState('')
   const [naming, setNaming] = useState('')
@@ -44,6 +49,8 @@ export function Sidebar({ book, view, waiting, go, open, edit, remove, out, clos
     }
   }, [close])
   const list = groups(book, look)
+  const sets = (book.notes ?? []).filter((n) => [n.name, ...n.points.flatMap((p) => [p.cue, p.text])].join(' ').toLowerCase().includes(look.trim().toLowerCase()))
+  const call = (id: string, to: string) => { if (to.trim()) edit((b) => ({ ...b, notes: b.notes?.map((n) => (n.id === id ? { ...n, name: to.trim().slice(0, 80) } : n)) })); setNaming('') }
   const row = (s: Sheet) => {
     const name = titleOf(s)
     const here = view === 'thread' && s.id === book.open
@@ -88,7 +95,33 @@ export function Sidebar({ book, view, waiting, go, open, edit, remove, out, clos
               <ul>{g.threads.map(row)}</ul>
             </section>
           ))}
-          {!list.length && <p className="nothing">{look ? `Nothing matches “${look}”.` : 'Your problems will show up here once you start one.'}</p>}
+          {sets.length > 0 && (
+            <section>
+              <h2>Notes</h2>
+              <ul>
+                {sets.map((n) => (
+                  <li key={n.id} className={set === n.id ? 'thread here' : 'thread'}>
+                    {naming === n.id ? (
+                      <form onSubmit={(e) => { e.preventDefault(); call(n.id, new FormData(e.currentTarget).get('name') as string) }}><input name="name" aria-label="Name of these notes" defaultValue={n.name} autoFocus maxLength={80} onFocus={(e) => e.target.select()} onBlur={(e) => call(n.id, e.target.value)} /></form>
+                    ) : (
+                      <button className="thread-open" aria-current={set === n.id ? 'page' : undefined} onClick={() => { learn(n.id); close() }}>
+                        <span className="thread-name">{n.name}</span>
+                        <span className="thread-state">{known(n)} of {n.points.length} from memory</span>
+                      </button>
+                    )}
+                    {naming !== n.id && <button className="more" aria-label={`Options for ${n.name}`} aria-expanded={menu === n.id} onClick={() => setMenu(menu === n.id ? '' : n.id)}><span aria-hidden="true">⋯</span></button>}
+                    {menu === n.id && (
+                      <div className="thread-menu" role="menu">
+                        <button role="menuitem" autoFocus onClick={() => { setMenu(''); setNaming(n.id) }}>Rename</button>
+                        <button role="menuitem" onClick={() => { setMenu(''); forget(n.id) }}>Delete</button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!list.length && !sets.length && <p className="nothing">{look ? `Nothing matches “${look}”.` : 'Your problems and notes will show up here once you start.'}</p>}
         </div>
         <nav aria-label="Review">
           <button aria-pressed={view === 'exam'} onClick={() => { go('exam'); close() }}>Exam prep</button>
