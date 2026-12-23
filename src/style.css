@@ -65,6 +65,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 .fig-wrap { position: relative; align-self: start; }
 .figure { display: block; width: 100%; background: linear-gradient(var(--rule) 1px, transparent 1px) 0 0 / 100% 20px, linear-gradient(90deg, var(--rule) 1px, transparent 1px) 0 0 / 20px 100%, #fff; border: 1.5px solid var(--print); }
+.figure.graph { background: #fff; }
 .figure.drawable { touch-action: none; cursor: crosshair; }
 .fig-line, .fig-ground, .fig-thin, .fig-ladder { fill: none; stroke: var(--print); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
 .fig-thin, .fig-ground { stroke-width: 1.6; }
@@ -124,6 +125,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .keys { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 0 0 88px; }
 .keys button { min-width: 36px; height: 34px; padding: 0 9px; border: 1px solid #93a7b3; border-radius: 2px; background: #fff; font-size: 16px; }
 .keys button:hover { border-color: var(--print); }
+.whose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0 0 88px; font-weight: 600; }
 .margin-note { margin: 16px 0 0 88px; font-size: 18px; max-width: 34em; }
 .margin-note .lent-text { font: 700 27px/1.15 var(--hand-lent); }
 .lent-text { color: var(--lent); }
@@ -171,7 +173,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .slip::before { content: ''; position: absolute; top: -9px; left: 50%; width: 74px; height: 19px; margin-left: -37px; background: #f3e9c4c9; transform: rotate(1.5deg); }
 .slip .ink { font: 400 26px/1.25 var(--hand-you) !important; color: var(--you) !important; animation: none !important; }
 .slip small { display: block; font-size: 13px; }
-.taped { position: absolute; width: 41%; top: -20px; right: -16px; z-index: 1; }
+.taped { position: absolute; width: 35%; top: -28px; right: -20px; z-index: 1; }
 .taped.launch { right: auto; left: -14px; }
 .taped .slip { padding: 8px 8px 5px; }
 .taped .figure { border-width: 1px; }
@@ -311,7 +313,7 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .lent .ink { font-size: 29px; }
   .preview, .note, .keys { padding-left: 0; }
   .note.bad::before { margin-left: 0; }
-  .margin-note, .help { margin-left: 0; }
+  .margin-note, .help, .whose { margin-left: 0; }
   .keys button { min-width: 40px; height: 44px; }
   .help-row button { padding: 9px 9px 10px; }
   .others { gap: 4px 18px; }

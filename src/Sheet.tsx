@@ -36,6 +36,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
   const [helper, setHelper] = useState(false)
   const [paste, setPaste] = useState(false)
   const [upTo, setUpTo] = useState<number | null>(null)
+  const [pasted, setPasted] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
   const loans = loansOn(book, sheet)
@@ -82,10 +83,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
   }
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
 
-  const write = (text: string) => {
+  const write = (text: string, by: 'you' | From = helper ? 'helper' : 'you') => {
     const mark = judgeLine(page, text, doneMoves(sheet))
     if (mark.status === 'huh' || mark.status === 'no') return setNote({ bad: true, text: mark.note })
-    add([entry({ text, status: mark.status, move: mark.move, note: mark.note })], (b) => (helper && mark.move ? borrow(b, sheet, mark.move, 'ink', 'helper') : b))
+    add([entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? borrow(b, sheet, mark.move, 'ink', by) : b))
+    setPasted(false)
     setDraft('')
     setNote(mark.note ? { text: mark.note } : null)
   }
@@ -167,16 +169,23 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
                   className="body"
                   onSubmit={(e) => {
                     e.preventDefault()
-                    if (draft.trim()) write(draft)
+                    if (draft.trim() && !pasted) write(draft)
                   }}
                 >
-                  <input ref={input} value={draft} onChange={(e) => { setDraft(e.target.value); setNote(null) }} placeholder={sheet.entries.length ? 'Next line' : 'Write your first line'} aria-label="Write a line of working" autoComplete="off" autoCapitalize="off" spellCheck={false} />
-                  <button className="solid" disabled={!draft.trim()}>Check line</button>
+                  <input ref={input} value={draft} onChange={(e) => { setDraft(e.target.value); setNote(null); if (!e.target.value) setPasted(false) }} onPaste={() => by === 'you' && setPasted(true)} placeholder={sheet.entries.length ? 'Next line' : 'Write your first line'} aria-label="Write a line of working" autoComplete="off" autoCapitalize="off" spellCheck={false} />
+                  <button className="solid" disabled={!draft.trim() || pasted}>Check line</button>
                 </form>
               </li>
             )}
           </ol>
           {draft && !lifted && /[/^*]|sqrt/.test(draft) && <p className={`preview ${by === 'you' ? 'you' : 'lent'}`}><Ink text={draft} page={page} /></p>}
+          {pasted && !lifted && (
+            <div className="whose" role="status">
+              You pasted this line. Who wrote it?
+              <button className="quiet" onClick={() => write(draft)}>I did</button>
+              <button className="quiet" onClick={() => write(draft, 'paste')}>Someone else</button>
+            </div>
+          )}
           <p className={`note ${note?.bad ? 'bad' : ''}`} role="status">{note?.text}</p>
           {!readOnly && !lifted && next && (
             <>
@@ -236,7 +245,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
         )}
         {!lifted && taken.length > 0 && (
           <p className="tally">
-            {!onPage.length ? (next ? `${mine} of ${page.moves.length} steps so far, all yours.` : 'Finished, and every step is yours. There is nothing to lift.')
+            {!onPage.length ? (next ? `${mine} of ${page.moves.length} steps so far, all yours.` : taken.length < page.moves.length ? `Finished. ${page.moves.length - taken.length} of ${page.moves.length} steps are not on the page, so it cannot show whose they were.` : 'Finished, and every step is yours. There is nothing to lift.')
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`}
           </p>
         )}

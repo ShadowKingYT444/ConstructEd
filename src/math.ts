@@ -32,9 +32,10 @@ export function tidy(raw: string) {
     .replace(/³/g, '^3')
     .replace(/½/g, '1/2')
     .replace(/≈|≃|~=/g, '=')
-    .replace(/\+ ?\/? ?-(?= ?[\d(√s])|±/g, '±')
+    .replace(/\+\/-|(?<=[=( ])\+-(?= ?[\d(√s])/g, '±')
     .replace(/(?<=[\d%)]) of (?=[a-z\d$(])/gi, ' · ')
     .replace(/\s+/g, ' ')
+    .replace(/(?<![\d/.])(\d+) (\d+) ?\/ ?(\d+)(?![\d.])/g, '($1 + $2/$3)')
     .trim()
 }
 
@@ -134,8 +135,10 @@ class Reader {
     const fn = this.take(fns)
     if (fn) {
       const n = (fn === '√' ? 'sqrt' : fn.toLowerCase()) as 'sin'
-      const a = this.eat('(') ? this.sum() : this.power()
-      this.eat(')')
+      // sin(35), sin 35 and (5cos65)^2: only close a bracket that this function opened.
+      if (!this.eat('(')) return { k: 'fn', n, a: this.power() }
+      const a = this.sum()
+      if (!this.eat(')')) throw new Unreadable('A bracket is still open.')
       return { k: 'fn', n, a }
     }
     for (const [pattern, n] of this.names) {
@@ -170,7 +173,7 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = []): 
     parts.push(sides)
   }
   if (!parts.length) throw new Unreadable('Write a line first.')
-  return { raw, parts, both: /±|\+ ?\/? ?-/.test(tidy(raw)) }
+  return { raw, parts, both: tidy(raw).includes('±') }
 }
 
 const rad = Math.PI / 180
@@ -220,7 +223,11 @@ export function isPlain(n: Node): boolean {
   const b = bare(n)
   if (b.k === 'num') return true
   if (b.k === 'neg') return isPlain(b.a)
-  return b.k === 'bin' && b.op === '/' && b.s !== '%' && bare(b.a).k === 'num' && bare(b.b).k === 'num'
+  // 7/2 is finished. 18/2 and 48/0.8 still have a sum left in them. 5 1/2 is read as 5 + 1/2.
+  const whole = (m: Node) => bare(m).k === 'num' && Number.isInteger(value(m, {}))
+  if (b.k !== 'bin' || b.s === '%' || !whole(b.a)) return false
+  if (b.op === '/') return whole(b.b) && value(b.a, {}) % value(b.b, {}) !== 0
+  return b.op === '+' && bare(b.b).k === 'bin' && isPlain(b.b)
 }
 
 /** Decimals the student wrote stand for a rounded value, so allow for the rounding they show. */

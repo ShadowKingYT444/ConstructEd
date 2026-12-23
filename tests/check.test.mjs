@@ -13,7 +13,7 @@ const mark = (family, line) => {
 const cases = {
   triangle: [
     ['h^2 + 5^2 = 13^2', 'ok:setup'], ['13² − 5² = h²', 'ok:setup'], ['h = sqrt(169 - 25)', 'ok:setup'], ['h = 12 cm', 'ok:solve'],
-    ['A = 1/2 * 10 * 12 = 60', 'ok:area'], ['area = 60 cm^2', 'ok:area'], ['60', 'ok:area'], ['A = sqrt(18*5*5*8)', 'ok:area'],
+    ['A = 1/2 * 10 * 12 = 60', 'ok:area'], ['area = 60 cm^2', 'ok:area'], ['60', 'ok:area'], ['A = sqrt(18*5*5*8)', 'work'], ['A = sqrt(18*5*5*8) = 60', 'ok:area'], ['A = 1/2 * 10 * 12', 'work'], ['1/2*13*12 = 78', 'no'], ['10 * 12 = 120', 'work'],
     ['10/2 = 5', 'work'], ['5 x 12 = 60', 'ok:area'], ['h^2 + 10^2 = 13^2', 'no'], ['h = 13', 'no'], ['A = 1/2*10*13', 'no'], ['A = 120', 'no'], ['h^2 + ', 'huh'], ['k = 4', 'huh'], ['A = bh/2', 'work'], ['A = 1/2bh', 'work'], ['s = 18', 'work'], ['h = ±12', 'ok:solve'], ['altitude = 12', 'ok:solve'],
   ],
   launch: [
@@ -24,14 +24,14 @@ const cases = {
     ["f'(x) = 2x - 4", 'ok:derive'], ['dy/dx = 2x − 4', 'ok:derive'], ['m = 2(3) - 4 = 2', 'ok:slope'], ["f'(3) = 2", 'ok:slope'],
     ['y - 0 = 2(x - 3)', 'ok:line'], ['y = 2x - 6', 'ok:line'], ["f'(x) = 2x", 'no'], ['y = 2x', 'no'], ['y = mx + b', 'work'], ['0 = 2*3 + b', 'work'], ['b = 6', 'no'], ['y = x^2 - 4x + 3', 'no'],
   ],
-  ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value']],
+  ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value'], ['sin65 = 0.906', 'work'], ['cos65 = 0.423', 'work'], ['h^2 + (5cos65)^2 = 25', 'ok:ratio'], ['h = 5cos65', 'no']],
   linear: [
-    ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:value'], ['x = -9', 'no'], ['x = x', 'work'],
+    ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:gather'], ['3x - 12 = x - 6', 'no'], ['x = -9', 'no'], ['x = x', 'work'],
   ],
   quadratic: [
-    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'],
+    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['(x - 2)(x - 4) = 0', 'no'], ['x^2 = 4', 'no'], ['x - 2 = 0', 'work'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'], ['x(x - 5) = -6', 'work'], ['x = (5 ± √1)/2', 'ok:split'],
   ],
-  percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 57.60', 'no'], ['80% of p = 48', 'ok:setup'], ['80% = 48', 'ok:setup'], ['1% = 0.6', 'ok:setup'], ['100% = 60', 'ok:solve'], ['20% = 48', 'no'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
+  percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 57.60', 'no'], ['80% of p = 48', 'ok:setup'], ['80% = 48', 'ok:setup'], ['1% = 0.6', 'ok:setup'], ['100% = 60', 'ok:solve'], ['20% = 48', 'no'], ['p*80% = 48', 'ok:setup'], ['p = 48/0.8', 'ok:setup'], ['48 + 20% = p', 'no'], ['p = 48 + 20%', 'no'], ['100% - 20% = 80%', 'work'], ['48/80 = 0.6', 'work'], ['0.6 * 100 = 60', 'ok:solve'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
 }
 for (const [family, list] of Object.entries(cases))
   for (const [line, want] of list) test(`${family}: ${line} is ${want}`, () => assert.equal(mark(family, line), want))
@@ -87,4 +87,20 @@ test('small talk is free, and the Moon gets a real answer', () => {
   assert.match(answer(page('launch'), 'what happens on the moon?').say, /1\.62.*6 times as long/)
   assert.equal(answer(page('triangle'), 'how do i start').offer, true)
   assert.match(answer(page('triangle'), 'who won the world cup?').say, /will not guess/)
+})
+
+test('the wrong verdicts the first judge found stay fixed', () => {
+  const up = build({ family: 'percent', p: { after: 100, rate: 25, dir: 'up', item: 'bike' } })
+  assert.equal(judgeLine(up, '100 - 25% = p').status, 'no')
+  assert.match(judgeLine(up, '100 - 25% = p').note, /of what/)
+  assert.equal(judgeLine(up, 'p*125% = 100').move, 'setup')
+  assert.equal(judgeLine(up, '100% + 25% = 125%').status, 'work')
+  const root = build(equationRef('x^2 - 3 = 0').ref)
+  assert.equal(judgeLine(root, 'x = ±√3').move, 'roots')
+  assert.equal(judgeLine(build(equationRef('x^2 - 2x - 1 = 0').ref), 'x = (2 ± √8)/2').move, 'split')
+  assert.equal(judgeLine(build(equationRef('2x = 11').ref), 'x = 5 1/2').move, 'value')
+  assert.match(judgeLine(page('linear'), '3x - 12 = x - 6').note, /left side is right/)
+  assert.match(answer(page('triangle'), 'what is a height?').say, /90°/)
+  assert.match(answer(page('launch'), 'what is vy?').say, /upward/)
+  assert.match(answer(page('triangle'), 'explain my line', 'setup').say, /height cuts the base/)
 })

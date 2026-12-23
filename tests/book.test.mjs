@@ -62,4 +62,6 @@ test('a study guide becomes problems, with a reason for every line that does not
   assert.deepEqual(got.map((f) => f.ref?.family ?? 'refused'), ['linear', 'quadratic', 'launch', 'triangle', 'percent', 'tangent', 'ladder', 'refused', 'refused', 'refused'])
   for (const f of got) f.ref ? assert.ok(build(f.ref).moves.length) : assert.ok(f.why)
   assert.equal(got[4].ref.p.item, 'coat')
+  assert.deepEqual(readGuide('An isosceles triangle has two sides of 10 cm and a base of 16 cm. Find its area.')[0].ref.p, { s: 10, b: 16 })
+  assert.ok(readGuide('A ball is kicked at 18 m/s at 50°. How far does it go?')[0].why)
 })

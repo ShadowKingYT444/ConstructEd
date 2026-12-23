@@ -29,7 +29,7 @@ npm run dev
 
 | | |
 | --- | --- |
-| **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12` are all read. |
+| **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12 = 60` are all read. |
 | **Help on one step** | A question is free. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
 | **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. Or pass the pen to a person sitting next to you. |
 | **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |

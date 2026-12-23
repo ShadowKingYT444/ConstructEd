@@ -1,5 +1,5 @@
 // The marker. It reads a line or a stroke, decides if it is true on this page, and finds which step it takes.
-import { holds, mentions, readLine, show, Unreadable, value } from './math.ts'
+import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
 import type { Line } from './math.ts'
 import type { Page, Pt } from './pages.ts'
 
@@ -14,13 +14,19 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
     if (error instanceof Unreadable) return { status: 'huh', note: error.message }
     throw error
   }
-  const truth = (sides: Line['parts'][0]) => page.cases.some((all) => all.every((env) => holds(sides, env, page.loose)))
+  const truth = (sides: Line['parts'][0]) => {
+    const met = page.cases.filter((all) => all.every((env) => holds(sides, env, page.loose))).length
+    // "x − 2 = 0" may speak for one root. A line that still has an x² in it has to fit both,
+    // or (x − 2)(x − 4) = 0 would pass because it shares a root with the real one.
+    const curved = page.ref.family === 'quadratic' && sides.map((n) => poly(n)).some((q, _, all) => !q || !all[0] || !same(q[0], all[0][0]))
+    return curved ? met === page.cases.length : met > 0
+  }
   // "h = ±12" on a page where only one sign makes sense keeps the sign that does.
   if (line.both && page.cases.length === 1 && line.parts.some(truth)) line = { ...line, parts: line.parts.filter(truth) }
   const claims = line.parts.filter((p) => p.length > 1)
   const move = [...page.moves].reverse().find((m) => m.match?.(line))
   if (claims.length && !claims.every(truth)) {
-    const why = page.wrong?.(line)
+    const why = page.trap?.(line) ?? page.wrong?.(line)
     const [a, b] = claims.find((c) => !truth(c))!.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
     return { status: 'no', line, note: why ?? (sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : 'Not true here. With this problem’s real numbers, the two sides come out different.') }
@@ -31,17 +37,20 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
       return { status: 'work', line, note: `True for every ${n}, so it does not narrow anything down.` }
   }
   if (!claims.length && !move) {
-    const why = page.wrong?.(line)
+    const why = page.trap?.(line)
     if (why) return { status: 'no', line, note: why }
     const v = value(line.parts[0][0], {})
     return { status: 'work', line, note: Number.isFinite(v) ? `Comes to ${show(v)}. Say what it stands for to use it.` : 'Kept as a note. Add an equals sign to have it checked.' }
   }
   if (!move) {
     // Sums that are right but answer a different question, such as adding the discount back on.
-    const why = page.names.some(([, n]) => mentions(line.parts[0], n)) ? undefined : page.wrong?.(line)
+    const why = page.names.some(([, n]) => mentions(line.parts[0], n)) ? undefined : page.trap?.(line)
     return why ? { status: 'no', line, note: why } : { status: 'work', line, note: page.partly?.(line) ?? 'True. Kept as working.' }
   }
-  if (done.includes(move.id)) return { status: 'work', line, note: 'True, and that step is already on the page.' }
+  if (done.includes(move.id)) {
+    const sum = line.parts.some((p) => p.some((n) => page.names.some(([, x]) => isName(n, x))) && p.some((n) => Number.isFinite(value(n, {})) && !isPlain(n)))
+    return { status: 'work', line, note: sum ? 'True. Now work it out to one number.' : 'True, and that step is already on the page.' }
+  }
   const early = page.ref.family === 'launch' && move.id === 'time' && /^\s*t\w*\s*=\s*[\d.]+\s*s?\s*$/i.test(raw)
   return { status: 'ok', line, move: move.id, note: early ? 'True for the way up. The question asks for the whole flight.' : '' }
 }
@@ -104,7 +113,9 @@ export function judgeStroke(page: Page, pts: Pt[]): Stroke {
 /** What a question in the margin is really asking for, and what the answer would cost. */
 export type Reply = { say: string; offer?: boolean }
 const words: [RegExp, string][] = [
-  [/altitude|height of/i, 'A height, or altitude, runs from a corner to the opposite side and meets it at 90°.'],
+  [/right angle/i, 'A right angle is a square corner, 90°.'],
+  [/pythag/i, 'Pythagoras: in a right triangle, the squares of the two short sides add up to the square of the longest.'],
+  [/equation/i, 'An equation says that two things are equal. You may do the same thing to both sides.'],
   [/hypotenuse/i, 'The hypotenuse is the longest side of a right triangle, across from the right angle.'],
   [/derivative/i, 'The derivative of a curve tells you how steep the curve is at each x.'],
   [/tangent/i, 'A tangent touches a curve at one point and has the same steepness there.'],
@@ -127,9 +138,11 @@ export function answer(page: Page, question: string, lastDone?: string): Reply {
   }
   if (/what if|happens (if|when)|double|twice/.test(q) && page.figure?.kind === 'launch' && /speed|fast|v\b/.test(q)) return { say: 'Double the launch speed and the upward part doubles too, so the time in the air doubles.' }
   if (/(is|am|are).*(right|correct|true|ok)\b|check/.test(q)) return { say: 'Every line gets checked as you write it. A tick means it is true. A question mark means it is not.' }
-  const word = words.find(([p]) => p.test(q))
-  if (word && /what('s| is| does| are)|mean|define|remind/.test(q)) return { say: word[1] }
-  if (/^why\b|how come/.test(q)) {
+  if (/what('?s| is| does| are|s)\b|mean|define|remind/.test(q)) {
+    const term = page.terms.find(([p]) => p.test(q)) ?? words.find(([p]) => p.test(q))
+    if (term) return { say: term[1] }
+  }
+  if (/^why\b|how come|explain|(does|did) (that|this|it) work/.test(q)) {
     const m = page.moves.find((x) => x.id === lastDone)
     return m ? { say: `About “${m.name.toLowerCase()}”: ${m.why}` } : { say: 'Write a line first, then ask why it works.' }
   }

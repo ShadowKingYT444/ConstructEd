@@ -182,7 +182,7 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
     <svg
       ref={svg}
       viewBox={`0 0 ${W} ${H}`}
-      className={`figure ${onStroke ? 'drawable' : ''}`}
+      className={`figure ${f.kind} ${onStroke ? 'drawable' : ''}`}
       role="img"
       aria-label={label ?? `Figure for: ${page.prompt}${onStroke ? ' Draw on it by dragging, or tap two points. With a keyboard, move with the arrow keys and press Enter at each end of the line.' : ''}`}
       tabIndex={onStroke ? 0 : undefined}

@@ -32,6 +32,6 @@ A = 1/2 * 13 * 12 = 78
 - *Does AI grade this?* No. The code puts the real numbers into your line and sees if it is true. There is no model in the app.
 - *Can I use my own homework?* Yes. Press New page and type an equation such as `4(x + 3) = 2x + 20`, or open a study guide. It says what it cannot check.
 - *Does it improve grades?* We have not tested that with students yet. The write-up has the plan.
-- *What if I do it a different way?* Any true line counts. Try `A = sqrt(18*5*5*8)` on the first triangle.
+- *What if I do it a different way?* Any true line counts. Try `A = sqrt(18*5*5*8) = 60` on the first triangle.
 
 The study in scene 7 is [this field experiment](https://pmc.ncbi.nlm.nih.gov/articles/PMC12232635/). In scene 1, tell your own true story, or say "a student" instead of "I".

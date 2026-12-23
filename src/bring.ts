@@ -46,6 +46,7 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
 
 function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   const launch = find(text, `${n} ?m/s[^.]*?${n} ?(?:°|deg)`)
+  if (launch && /how far|how high|range|maximum height|distance/i.test(text) && !/how long|time/i.test(text)) return { why: 'I can check the time in the air so far, not the distance or the height.' }
   if (launch && /launch|throw|thrown|kick|fire|leaves|project|ball/i.test(text)) return { ref: { family: 'launch', p: { v: launch[0], angle: launch[1] } } }
   const sale = text.match(/\$ ?(\d+(?:\.\d+)?)[^.]*?(\d+(?:\.\d+)?) ?%/)
   if (sale && /before|original|was the price/i.test(text)) {
@@ -56,7 +57,8 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   const ladder = find(text, `${n} ?(?:m|ft|foot|feet|metre|meter)[^.]*ladder[^.]*?${n} ?(?:°|deg)`, `ladder[^.]*?${n} ?(?:m|ft|foot|feet)[^.]*?${n} ?(?:°|deg)`)
   if (ladder) return { ref: { family: 'ladder', p: { length: ladder[0], angle: ladder[1], want: /far|foot of|base/i.test(text) ? 'foot' : 'top' } } }
   if (/triangle/i.test(text)) {
-    const s = find(text, `${n}\\D{1,14}${n}\\D{1,24}${n}`)
+    const two = find(text, `two[^.]*?${n}[^.]*?(?:base|third)[^.\\d]*?${n}`, `base[^.\\d]*?${n}[^.]*?(?:two|equal)[^.\\d]*?(?:sides|legs)[^.\\d]*?${n}`)
+    const s = two ? (/two[^.]*?\d[^.]*?(base|third)/i.test(text) ? [two[0], two[0], two[1]] : [two[1], two[1], two[0]]) : find(text, `${n}\\D{1,14}${n}\\D{1,24}${n}`)
     if (!s) return { why: 'I need all three sides of this triangle.' }
     const [a, b, c] = s
     const [side, base] = a === b ? [a, c] : a === c ? [a, b] : [b, a]
