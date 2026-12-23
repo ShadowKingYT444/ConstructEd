@@ -331,6 +331,7 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
     if (note) lines.push({ text, mark: { status: 'no', note } })
     return !!note
   }
+  const numbers = (t: string) => t.match(/[-−(√\d$][-−+*/×·÷()\d.,^²³√$%°\s]*(?:(?:sin|cos|tan|sqrt|k?m|cm|k?g|s|h)\b[-−+*/×·÷()\d.,^²³√$%°\s/]*)*[=≈][^a-z]*(?:(?:sin|cos|tan|sqrt|k?m|cm|k?g|s|h)\b[^a-z]*)*/i)?.[0].replace(/^[\s=≈]+|[\s.,;:(]+$/g, '')
   const pull = (words: string[]) => {
     if (!signs.test(words.join(' '))) return
     // "The slope at x = 3 is f'(3) = 6" is two statements.
@@ -350,8 +351,8 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
       }
     if (!best) {
       // The longest run of numbers and signs, without the words on both sides of it.
-      const run = words.join(' ').match(/[-−(√\d$][-−+*/×·÷()\d.,^²³√$%°\s]*(?:(?:sin|cos|tan|sqrt|k?m|cm|k?g|s|h)\b[-−+*/×·÷()\d.,^²³√$%°\s/]*)*[=≈][^a-z]*(?:(?:sin|cos|tan|sqrt|k?m|cm|k?g|s|h)\b[^a-z]*)*/i)
-      if (run) sum(run[0])
+      const run = numbers(words.join(' '))
+      if (run) sum(run)
       return
     }
     // "x + 2 = 0 or x + 3 = 0, which gives x = −2 or x = −3" holds two lines.
@@ -370,11 +371,14 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
     // The first side of a line that was cut on its left is only a piece, unless the cut was at an equals sign.
     const rest = torn && !/[=≈]$/.test(prior) ? text.split(/(?<=[=≈])/).slice(1).join('').trim() : text
     const sound = () => {
-      const again = rest !== text && rest ? judged(rest) : undefined
-      if (!again || !/ok|work/.test(again.status)) return sum(rest)
-      lines.push({ text: rest, mark: again })
-      if (again.move) done.push(again.move)
-      return true
+      for (const bit of [rest, numbers(rest)]) {
+        const again = bit && bit !== text ? judged(bit) : undefined
+        if (!again || !/ok|work/.test(again.status)) continue
+        lines.push({ text: bit!, mark: again })
+        if (again.move) done.push(again.move)
+        return true
+      }
+      return sum(rest)
     }
     const turned = near.some((w) => /^(?:half|thirds?|quarters?|twice|double|triple|times|minus|plus|not|never|avoid|if|suppose|unless|instead|mistake|old|other|per|without|example|let|for|take|using|say|put|plug|pick|choose|substitut\w+|try|trying|test|testing|check|checking|verify|when|would)$/i.test(w))
     // "80% of the original", "t = 0 (launch)" and "x = 2 works because" go on after the part that was read.
