@@ -30,6 +30,7 @@ npm run dev
 | | |
 | --- | --- |
 | **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12 = 60` are all read. |
+| **When a line is wrong** | It names the slip, or tries your own number in the problem: “with x = 5 the problem says 3 = 11”. It never says what the right line is, so this is free. |
 | **Help on one step** | A question is free. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
 | **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. Or pass the pen to a person sitting next to you. |
 | **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |
@@ -37,11 +38,11 @@ npm run dev
 | **Your homework** | Type an equation, paste problems, or open a study guide as PDF or text. It lists the problems it can check and gives a reason for each one it cannot. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
-Nine kinds of problem: triangle area, the missing side of a right triangle, projectile time, tangent lines, ladder trigonometry, linear equations, quadratics, pairs of equations, and percentage stories. Linear and quadratic pages take any equation with a real answer, in any letter, with brackets or fractions. Other full methods count too, such as Heron's formula or completing the square.
+Eleven kinds of problem: triangle area, the missing side of a right triangle, ladder trigonometry, linear equations, inequalities, pairs of equations, the equation of a line, quadratics, percentage stories, projectile time and tangent lines. Equations and inequalities can be your own, in any letter, with brackets or fractions. Other full methods count too, such as Heron's formula or completing the square.
 
 ## How it decides
 
-No language model is used. [`math.ts`](src/math.ts) parses a typed line and puts the page's real values into it, so a line is right when it is true, whatever its form. [`pages.ts`](src/pages.ts) holds each kind of problem with its steps, what each step rests on, and the usual mistakes. [`check.ts`](src/check.ts) finds which step a line takes and measures a drawn line by its angle, end points and length. [`book.ts`](src/book.ts) records who wrote what and works out what falls. The question box answers from the page or says that it will not guess.
+No language model is used. [`math.ts`](src/math.ts) parses a typed line and puts the page's real values into it, so a line is right when it is true, whatever its form. [`pages.ts`](src/pages.ts) holds each kind of problem with its steps, what each step rests on, and the usual mistakes. [`prove.ts`](src/prove.ts) shows why a false line cannot be right. [`check.ts`](src/check.ts) finds which step a line takes and measures a drawn line by its angle, end points and length. [`book.ts`](src/book.ts) records who wrote what and works out what falls. The question box answers from the page or says that it will not guess.
 
 ## Tests
 
@@ -49,11 +50,11 @@ No language model is used. [`math.ts`](src/math.ts) parses a typed line and puts
 npm run check
 ```
 
-This builds the app, runs the maths tests, then plays the full loop in Chrome at 390 and 1440 px. Every tutor line on 420 generated problems is checked by the same code that checks students.
+This builds the app, runs the maths tests, then plays the full loop in Chrome at 390 and 1440 px. The tutor's lines on more than 1,000 generated problems go through the same code that checks students, and thousands of lines taken from a different problem have to be refused.
 
 ## Limits
 
-- It checks the nine kinds of problem above. Triangle area needs two equal sides, and pairs of equations need whole numbers.
+- It checks the eleven kinds of problem above. Triangle area needs two equal sides, and pairs of equations need whole numbers.
 - It sees what happens on the page. Help taken elsewhere is only recorded if you paste it or pass the pen.
 - It has not been tested with students yet, so it makes no claim about learning gains. The [ConstructEd write-up](docs/constructed.md) has the evidence behind the idea and the plan to test it.
 - Pages are saved in this browser only.
