@@ -246,6 +246,7 @@ export function formula(p: Ref['p']): Page {
     },
     // "25π" on its own is the answer to the only question here.
     read: (typed) => {
+      if (k === 'fall') typed = typed.replace(/(?<![a-z])g(?![a-z])/g, ' (9.8) ')
       // "10% is 24" is about the whole on this page, and the page's own percent of it is the answer.
       const share = want === out && /^(part|off|up)$/.test(k) && typed.match(/^\s*(\d+(?:\.\d+)?) ?%(?: of (?:it|that|\$? ?(\d[\d,]*(?:\.\d+)?)))? ?(?:=|is|makes|comes to) ?\$? ?(\d[\d,]*(?:\.\d+)?)\s*$/i)
       if (share && (!share[2] || Number(share[2].replace(/,/g, '')) === v.W)) typed = Number(share[1]) === (k === 'part' ? v.p : k === 'off' ? 100 - v.p : 100 + v.p) ? `${out} = ${share[3]}` : `${share[1]}/100*${v.W} = ${share[3]}`

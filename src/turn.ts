@@ -217,6 +217,8 @@ export function turn(p: Ref['p']): Page {
       cases: xs.map((x) => [{ x }]),
       loose: xs.every((x) => whole(x * 100)) ? 0 : 0.004,
       keys: ['x', '(', ')', ...(kind === 'root' ? ['√', '²'] : kind === 'abs' ? ['|', 'or', '±'] : ['/'])],
+      // Two equations with a comma between them, and {8, −2}, are both ways to write two answers.
+      read: (raw) => raw.replace(/^\s*(?:x\s*(?:=|∈|in)\s*)?\{([^{}]+)\}\s*$/i, 'x = $1').replace(/\s*[,;]\s*(?=[^,;=]*[a-z][^,;=]*=)/gi, ' or '),
       half: () => 'That’s half of an equation. Add an equals sign and the other side.',
       wrong: slip,
       instead: undefined,

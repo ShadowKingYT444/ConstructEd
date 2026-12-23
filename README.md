@@ -38,18 +38,18 @@ npm run dev
 | **Your homework** | Type a problem, or drop in a PDF, a Word file, slides, text or a photo. Everything is read in the browser and nothing is uploaded. A photo is shown next to what was read, so you can fix a misread power. An instruction such as “Factor each expression” counts for every question under it. It lists the problems it can check and gives a reason for each one it can't. |
 | **Notes in any subject** | Drop in biology, history or vocabulary notes. You write each point from memory, and your notes appear with your words in blue and the ones you missed in red. Lift the red ink and put those words back yourself. It notices when opposites have swapped places (“from low to high” for “from high to low”), when a “not” is missing, and when one letter changes the word (nitrite, nitrate). It compares words with your own notes and never claims to know if the notes are true. |
 | **Threads** | Every problem is a thread with its lines, your questions and its checks. Search, rename, pin and delete them, with undo. |
-| **Checks for understanding** | Fifteen figures you can move, two of them in 3D. You say what you expect, move the figure to meet a target, and the code measures what you made. |
+| **Checks for understanding** | Twenty-one figures you can move, two of them in 3D. You say what you expect, move the figure to meet a target, and the code measures what you made. |
 | **Exam prep** | Set a date and tick the topics. Each day gets a short list: borrowed steps first, then topics that come back after a gap. Practice tests mix problems with new numbers and missing words from your notes, and give no help, and a question you miss opens as a thread. It only counts what you did. It never predicts a grade. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
-Seventeen kinds of problem:
+Twenty-one kinds of problem:
 
-- **Algebra:** linear equations, inequalities, pairs of equations, the equation of a line, quadratics, expanding and simplifying, factoring.
+- **Algebra:** linear equations, inequalities, pairs of equations, the equation of a line, quadratics, equations with a root, an absolute value or x at the bottom of a fraction, expanding and simplifying, factoring.
 - **Geometry:** triangle area from three sides, the missing side of a right triangle, ladder trigonometry.
 - **Calculus:** derivatives of powers, tangent lines.
-- **Numbers:** fractions, a percent of a number, percent change, prices before and after a change.
+- **Numbers:** fractions, a percent of a number, percent change, prices before and after a change, the probability of one pick or one roll.
 - **Physics:** time in the air.
-- **One rule with numbers in it:** areas, perimeters, volumes, speed, acceleration from rest, density, force and voltage, for any letter in the rule.
+- **One rule with numbers in it:** areas, perimeters, volumes, the third angle of a triangle, speed, acceleration from rest, a dropped ball, density, force and voltage.
 
 Equations and expressions can be your own, in any letter, with brackets or fractions. Other full methods count too, such as Heron's formula or completing the square.
 
@@ -67,7 +67,7 @@ This builds the app, runs the maths tests, then plays the full loop, the files, 
 
 ## Limits
 
-- It checks the seventeen kinds of problem above, with one letter in an expression. Triangle area needs two equal sides, and pairs of equations need whole numbers.
+- It checks the kinds of problem above, with one letter in an expression. Anything else is turned down with a reason, never guessed. Triangle area needs two equal sides, and pairs of equations need whole numbers.
 - It sees what happens on the page. Help taken elsewhere is only recorded if you paste it or pass the pen.
 - It has not been tested with students yet, so it makes no claim about learning gains. The [ConstructEd write-up](docs/constructed.md) has the evidence behind the idea and the plan to test it.
 - Threads are saved in this browser only.

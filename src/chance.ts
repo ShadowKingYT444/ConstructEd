@@ -114,7 +114,9 @@ export function chance(p: Ref['p']): Page {
         .replace(/(\d+) (?:out of|in|of) (\d+)/gi, '$1/$2')
         .replace(/(\d+(?:\.\d+)?) ?%/g, (_, d: string) => { const v = Number(d) / 100; return same(v, P, 0.0051) && Math.abs(v - P) < 0.0051 && (/\./.test(d) ? Math.abs(v - P) < 0.00051 : !Number.isInteger(P * 100)) ? `${good}/${n}` : String(Number(v.toFixed(6))) })
         .replace(/(?<![\d./])0?\.\d+(?![\d/])/g, (d) => (rounded(d) ? `${good}/${n}` : d))
-      return /^\s*[\d./]+\s*$/.test(t) && /[./]/.test(t) ? `P = ${t}` : t
+      const count = t.match(new RegExp(`^\\s*(\\d+) (?:${things})(?: (?:in total|altogether|in all))?\\s*$`, 'i'))
+      if (count) return `n = ${count[1]}`
+      return /^\s*\d[\d./]*\s*(?:\/\s*\([\d\s+]+\))?\s*$/.test(t) && /[./]/.test(t) ? `P = ${t}` : t
     },
     wrong: (l) => {
       const is = (v: number) => at(l).some((w) => same(w, v, 0.004))
