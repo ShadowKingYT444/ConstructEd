@@ -1,69 +1,61 @@
 # Borrowed Ink
 
-**Could you still solve it if you took away the tutor’s work?**
+**Every hint is a loan. Pay it back by doing that step alone.**
 
-Borrowed Ink is a test-prep app that turns the steps you needed help with into a personal quiz. Ask Ink to draw the velocity components, get the problem right, then try the same decision on a different launch with the tutor switched off.
+You work a maths or physics problem on one sheet of paper. What you write is blue. Any step someone else writes for you is red. Then you lift the red ink off the page, and the lines that were built on it fall down. To get that step back you do it alone, on a new problem, in an exam book with no help in it.
 
-![Borrowed Ink study room with a playable projectile, a question about vertical velocity, and Ink's four-step plan](docs/study-room.png)
+![The page after the borrowed line is lifted: the lines built on it have fallen](docs/lifted.png)
 
-[ConstructEd write-up](docs/constructed.md) · [Assisted example](docs/assisted.png) · [Independent check](docs/solo.png) · [Original geometry sketch](docs/concept/index.html)
+## Run it
 
-## Run locally
-
-Use Node 24 and npm. No sign-in, model or API key is required for the lesson flow.
+Node 22.13 or later. No account, key, model or server.
 
 ```sh
-git clone https://github.com/ShadowKingYT444/ConstructEd.git
-cd ConstructEd
 npm ci
 npm run dev
 ```
 
-Open the address Vite prints, normally [localhost:5173](http://localhost:5173). Start with the sample AP Physics 1 session, or choose **New session** to set the subject, test date, and skills. The initial date is a sample one week away. On smaller screens the sparkle button opens Ink and the menu opens course navigation.
+`npm run build` writes a static site to `dist/`.
 
-## Try the full loop in a minute
+## The loop in 30 seconds
 
-1. On the first physics question, play or scrub the trajectory. Choose **Show first step**. Ink draws the velocity triangle and saves the decision for a solo check.
-2. Choose **11.5 m/s** and check the answer. The app records a correct answer with help. Toggle **Lift tutor ink** to remove the extra lines from the lab.
-3. Choose **End session**, then **End & review**. Compare the tutor’s contribution with your own answer. Start solo practice.
-4. This time the launch speed and angle have changed. Type the vertical speed yourself. Ink withholds hints and hides numerical playback readouts until you submit.
-5. Inspect **Knowledge map** or **Study plan**. A successful unaided attempt gets a return check after 24 hours. A miss goes back into solo practice.
+1. On the triangle, press **Draw it for me**. The height appears in red and step 1 is on loan.
+2. Write `h^2 + 5^2 = 13^2` and `h = 12`. Each line is checked and stays blue.
+3. Press **Lift the borrowed ink**. The red line leaves the page and your own lines fall, because they stood on it.
+4. Press **Do step 1 alone**. The triangle has new sides and is turned. Draw the line that helps.
+5. Tape your answer into the first page. The gap is filled with your ink, and the step comes back tomorrow with other numbers.
 
-You can also type “Quiz me on what I missed”, “Teach me tangent lines”, or “Show me the formula” into Ink. Ink previews a new session before switching. The bookmark saves a skill for review. In guided practice, A through D select an option and Enter checks it when the study area has focus.
+## What it does
 
-## Scope
+| | |
+| --- | --- |
+| **Your own work** | Draw on the figure by dragging or with two taps. Write lines in any order and form: `13² − 5² = h²`, `h = √144` and `A = 0.5 · 10 · 12` are all read. |
+| **Help on one step** | A question is free. Being told the idea, or having the line written, is recorded on that exact step. If you were told the idea and wrote the line yourself, both facts stay visible: your ink, red underline. |
+| **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. Or pass the pen to a person sitting next to you. |
+| **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |
+| **The loan card** | Every borrowed step, each attempt at it alone, and the date it comes back: 1, 3, 7 and 21 days after each success. A miss puts it back on loan. |
+| **Your homework** | Type an equation, paste problems, or open a study guide as PDF or text. It lists the problems it can check and gives a reason for each one it cannot. |
+| **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
-There are 144 authored problem variants across 12 skills. Each skill covers four decisions with three forms apiece. Consecutive solo retries rotate through those forms. After three, an item can recur.
+Seven kinds of problem: triangle area, projectile time, tangent lines, ladder trigonometry, linear equations, quadratics, and percentage stories. Linear and quadratic pages take any equation in x with a real answer.
 
-| Course | Current unit | Skills |
-| --- | --- | --- |
-| AP Physics 1 | Projectile motion | Components, flight time, height, range |
-| AP Calculus AB | Derivatives | Power rule, slope, tangent lines, turning points |
-| Algebra II | Quadratic functions | Leading coefficient, symmetry, vertex, zeros |
+## How it decides
 
-Session planning matches a goal or a study guide to these skills, includes prerequisites, and orders review around past evidence. PDF, TXT, Markdown and CSV files are scanned locally for keywords. The reader accepts up to 15 MB, the first 20 PDF pages and up to 80,000 characters. Scans without a text layer need a typed topic. The prototype does not generate new curricula from a file.
+No language model is used. [`math.ts`](src/math.ts) parses a typed line and puts the page's real values into it, so a line is right when it is true, whatever its form. [`pages.ts`](src/pages.ts) holds each kind of problem with its steps, what each step rests on, and the usual mistakes. [`check.ts`](src/check.ts) finds which step a line takes and measures a drawn line by its angle, end points and length. [`book.ts`](src/book.ts) records who wrote what and works out what falls. The question box answers from the page or says that it will not guess.
 
-## Tutor options
-
-- **Lesson guide** works in the browser. It uses the course material for hints, diagrams, formulas and worked solutions. Plan and quiz commands use local rules.
-- **Local AI** adds free-form follow-up questions. With Ollama running on this machine, install `qwen3:0.6b` using `ollama pull qwen3:0.6b`, then refresh. To use another installed model, set the `OLLAMA_MODEL` environment variable before starting Vite.
-- **Cloud AI** is optional. Export `OPENAI_API_KEY` in the server shell before starting Vite. It takes precedence over Ollama. Optional variables are `OPENAI_MODEL` and `OPENAI_BASE_URL` for a compatible chat completions service. Keep secrets out of the browser, repository and Vite client variables. In this mode, free-text questions send lesson context and recent messages to that provider.
-
-Click the profile to disable model replies or clear local study data. Model answers can be inaccurate. Grading, hint tracking, the knowledge map and review scheduling run in TypeScript independently of the model. The Vite tutor endpoint accepts only local loopback connections. A static deployment of `dist/` runs the lesson guide without that endpoint.
-
-## Verification
+## Tests
 
 ```sh
-npm run build
-npm test
-npx playwright install chromium
-npm run test:e2e
+npm run check
 ```
 
-With a browser installed, `npm run check` runs the build and both suites. Tests cover the item bank, numerical answers, prerequisites, practice scheduling, tutor adapter, document import, full guided and solo sessions, desktop and mobile navigation. The next-day browser test advances the test clock.
+This builds the app, runs the maths tests, then plays the full loop in Chrome at 390 and 1440 px. Every tutor line on 420 generated problems is checked by the same code that checks students.
 
-## Data and design
+## Limits
 
-The browser stores attempts, messages, plan settings and elapsed study time in local storage. Files stay on the device. The timer counts visible, unpaused time in the room. Attention and mastery cannot be inferred from that time. No account, camera, gaze tracking or analytics service is used.
+- It checks the seven kinds of problem above. Triangles need two equal sides.
+- It sees what happens on the page. Help taken elsewhere is only recorded if you paste it or pass the pen.
+- It has not been tested with students yet, so it makes no claim about learning gains. The [ConstructEd write-up](docs/constructed.md) has the evidence behind the idea and the plan to test it.
+- Pages are saved in this browser only.
 
-[LearnHarness](https://github.com/amosblomqvist/learnharness) inspired the separation between instruction, persistent concept relationships, and independent practice. This is an original React and TypeScript implementation. See [asset provenance](docs/art.md) for the landscape. Codex assisted with design, implementation, question authoring, testing and documentation.
+Built with AI assistance for code, tests and text. Fonts: Libre Franklin, Besley, Mynerve and Caveat, all under the Open Font License.

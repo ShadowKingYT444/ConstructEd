@@ -53,6 +53,25 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
   const svg = useRef<SVGSVGElement>(null)
   const [live, setLive] = useState<Pt[]>([])
   const [tap, setTap] = useState<Pt | null>(null)
+  const [cursor, setCursor] = useState<Pt | null>(null)
+  const join = (a: Pt, b: Pt) => {
+    onStroke?.([from(a), from([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), from(b)])
+    setTap(null)
+  }
+  /** Arrow keys move a point, Enter sets each end of a line. Shift moves in small steps. */
+  const type = (e: React.KeyboardEvent) => {
+    if (!onStroke) return
+    const by = e.shiftKey ? 2 : 10
+    const step = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key]
+    const c = cursor ?? [W / 2, H / 2]
+    if (step) setCursor([Math.min(W, Math.max(0, c[0] + step[0])), Math.min(H, Math.max(0, c[1] + step[1]))])
+    else if (e.key === 'Enter' || e.key === ' ') {
+      if (tap && Math.hypot(tap[0] - c[0], tap[1] - c[1]) > 14) join(tap, c)
+      else setTap(c)
+    } else if (e.key === 'Escape') setTap(null)
+    else return
+    e.preventDefault()
+  }
   const at = (e: React.PointerEvent): Pt => {
     const r = svg.current!.getBoundingClientRect()
     return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]
@@ -63,8 +82,7 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
     if (live.length < 3 || long < 9) {
       // Two taps draw a straight line, which is easier than dragging on a phone.
       if (tap && Math.hypot(tap[0] - live[0][0], tap[1] - live[0][1]) > 14) {
-        onStroke?.([from(tap), from([(tap[0] + live[0][0]) / 2, (tap[1] + live[0][1]) / 2]), from(live[0])])
-        setTap(null)
+        join(tap, live[0])
       } else setTap(live[0])
     } else {
       setTap(null)
@@ -166,7 +184,10 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
       viewBox={`0 0 ${W} ${H}`}
       className={`figure ${onStroke ? 'drawable' : ''}`}
       role="img"
-      aria-label={label ?? `Figure for: ${page.prompt}${onStroke ? ' Draw on it by dragging, or tap two points.' : ''}`}
+      aria-label={label ?? `Figure for: ${page.prompt}${onStroke ? ' Draw on it by dragging, or tap two points. With a keyboard, move with the arrow keys and press Enter at each end of the line.' : ''}`}
+      tabIndex={onStroke ? 0 : undefined}
+      onKeyDown={type}
+      onBlur={() => setCursor(null)}
       onPointerDown={(e) => {
         if (!onStroke) return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -198,6 +219,7 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
         )
       })}
       {live.length > 1 && <path d={path(live)} className="stroke live" />}
+      {cursor && onStroke && <path d={`M${cursor[0] - 9} ${cursor[1]}h18M${cursor[0]} ${cursor[1] - 9}v18`} className="stroke thin" />}
       {tap && <circle cx={tap[0]} cy={tap[1]} r="5" className="tap" />}
     </svg>
   )

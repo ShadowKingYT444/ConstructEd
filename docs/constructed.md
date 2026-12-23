@@ -1,41 +1,41 @@
 # Borrowed Ink · ConstructEd 2026
 
-## Inspiration
+## The problem
 
-A student might enter every number in a physics solution and still rely on a tutor for the one decision the exam will demand. If a tutor says “use sine,” a correct calculation shows that the student could follow the suggestion. Could they choose sine themselves tomorrow?
+A finished page of homework hides who made each decision. A student who was told "draw the height" can do every sum after it correctly, get full marks, and still not know where to start in the exam. The student often does not notice either.
 
-A [field experiment in high school mathematics](https://pmc.ncbi.nlm.nih.gov/articles/PMC12232635/) found that unrestricted GPT assistance improved supported practice performance while the same group scored 17% below the control group once support was removed. A more carefully guided tutor largely mitigated that disadvantage. This finding motivated our decision to measure performance after assistance ends.
+In a [field experiment in high school maths](https://pmc.ncbi.nlm.nih.gov/articles/PMC12232635/), students with unrestricted GPT access did better during practice, then scored 17% lower than the control group once it was taken away. A version with safeguards largely removed that harm. So help is not the problem. Help that nobody accounts for is.
 
-## What it does
+## The idea
 
-Borrowed Ink is a study room for students preparing for math and physics tests. A student can bring a review sheet, pick a test date, and choose the skills to work on. Ink orders those skills using prerequisite relationships, missed attempts, and previous requests for help.
+Treat every hint as a loan. Borrowed steps are written in red on the student's own page. Lift the red ink, and every line that rested on it falls. The student pays the step back by doing only that step, alone, on a new problem. The rest of that problem is already worked out for them.
 
-![Ink adds the velocity triangle to the problem and explains which side to use](assisted.png)
+That last part follows research on worked examples. [Renkl, Atkinson and Große](https://eric.ed.gov/?id=EJ732331) found that students learned most about the steps that had been removed from an example. Here, the step that is removed is the one that student borrowed.
 
-When Ink supplies a step, the student can lift its markings from the diagram. A correct answer still counts as correct, with the help attached. The app turns that specific decision into another problem. A student who needed help identifying the vertical component sees a new angle and launch speed, with no hints. A student who needed help finding time of flight practices timing instead.
+## What is new
 
-![A new solo problem asks the student to supply a number without hints](solo.png)
+Other tools count hints or adjust a skill score. Borrowed Ink shows authorship on the work itself, uses the logic of the solution to show what depended on the help, and picks the next task from the exact step. It also works with help from anywhere: a chatbot answer can be pasted, checked and marked as borrowed line by line.
 
-The independent check uses numerical entry where possible. After an unaided success, Ink schedules a new check after a day. Success on the same decision at least a day apart moves the next check out to three days. The map shows which skills still need an attempt, which received support, and which have been demonstrated without in-app help.
+We do not claim to be the first to track help. [Aristotle](https://www.heyaristotle.com/blog/funneling-vs-focusing) and [MATHia](https://support.carnegielearning.com/help-center/math/educators/mathia/mathia-faqs/article/when-and-why-do-skills-move/) both do so in their own way.
 
-## How we built it
+## What we built
 
-The [first sketch](concept/index.html) showed two fictional geometry students with identical work. Removing tutor ink erased a construction line for one student and an equation for the other. That contrast shaped the product.
+A static web app with its own maths reader, a stroke checker for drawn lines, and a dependency graph for each kind of problem. The same numbers feed the figure, the tutor's line and the check. No model grades anything, and nothing leaves the browser.
 
-The running app combines an original question bank, a prerequisite graph, browser-local records and an optional small language model. The same mathematical inputs drive each diagram and its answer checker. Ink can respond to a study request by proposing an actual sequence of practice problems. Students can inspect the plan before starting.
+The hardest part was deciding what counts as help. An earlier version marked the whole question as assisted after any chat message, even "ok thanks". Now a question from the tutor is free, small talk is free, and only an idea or a written line is a loan, on one step.
 
-The hardest design issue was tracking what a hint actually supplies. The prototype records the task's mathematical decision whenever a student takes help before submitting. This conservative rule can overcount assistance. A future version should let learners distinguish a clarification about wording from a tutor supplying the method. Another challenge was that a simulation could accidentally display the answer. During independent practice, time and point readouts switch to progress and the extra guidance disappears.
+## How we would test it
 
-## Evaluation plan
+We have software tests and no student results yet.
 
-The automated checks establish software behavior. We have not yet measured learning outcomes with students.
+**Question.** After the same assisted lesson, does the student make the borrowed decision alone on a new problem the next day?
 
-For a small exploratory pilot, give volunteers the same initial problems and available hints. For those who take a hint, record which decision it addressed. Within each type of help, assign learners to targeted solo practice or equal-time ordinary practice in the same unit. Reserve an unseen item for the next day. Ask both groups to solve the same delayed problem and explain their choice of method before feedback.
+**Design.** Give volunteers the same problems and the same help. For each kind of borrowed step, assign them to pay the step back or to spend equal time on ordinary practice. The next day, everyone gets one unseen problem on a blank page. Score the borrowed decision before any feedback, and score the arithmetic separately.
 
-The primary measure is how many students both select the right method and solve the delayed item unaided. Score method choice and arithmetic separately, accommodate alternative methods and report the number who return. Keep first attempts separate from retries. With a small sample, report counts, usability barriers and student explanations. A larger trial would be needed for a reliable estimate of learning impact.
+**Report.** Counts for each group, how many came back, and first attempts apart from retries. With a handful of volunteers we would report individual cases and usability problems, not an effect.
 
-The next product test is whether a tutor can use one student's last assisted decision to choose a better warm-up at the start of the next lesson.
+The app already records what the study needs: which step was borrowed, how, and every later attempt at it with its date.
 
-## AI disclosure
+## AI use
 
-Codex assisted with ideation, implementation, test creation and documentation. The built-in image generator created the [simulation backdrop](art.md). Equations and trajectories are rendered by code. Optional language models handle student follow-up questions. A separate deterministic checker grades responses.
+Coding agents helped with design, code, tests and writing. The running app uses no model.

@@ -134,3 +134,16 @@ test('a paid step comes back the next day', async ({ page }) => {
   await page.getByRole('button', { name: /Loan card/ }).click()
   await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible()
 })
+
+test('the figure can be drawn on with the keyboard alone', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.figure').focus()
+  // From the middle of the figure to the top corner, then straight down to the base.
+  const [x, top, base] = await page.locator('.figure').evaluate((el) => el.querySelector('.fig-line')!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number).filter((_, i) => i < 4 && i !== 2))
+  expect(x).toBeCloseTo(230, 0)
+  for (let i = 0; i < Math.round((170 - top) / 10); i++) await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  for (let i = 0; i < Math.round((base - top) / 10); i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.line.you').first()).toContainText('Draw the height')
+})
