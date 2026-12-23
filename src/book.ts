@@ -84,16 +84,23 @@ export function steps(book: Book, s: Sheet): Step[] {
 }
 
 /** Everything on the page that stands on ink the student has not paid back. */
-/** `own`: the student reached the end by another full method, so the last step does not lean on the usual ones. */
-export function shaky(book: Book, s: Sheet, own = false) {
-  const { moves } = build(s.ref)
+/** `own`: the student reached the end by another full method. `held`: borrowed steps that they also did in a way of their own. */
+export function shaky(book: Book, s: Sheet, own = false, held: string[] = []) {
+  const { moves, skips = [] } = build(s.ref)
   const loans = loansOn(book, s)
   const owed = new Set(loans.filter((l) => !paid(l)).map((l) => l.move))
   const proven = new Set(loans.filter(paid).map((l) => l.move))
   const falls = new Set<string>()
+  const firm = new Set<string>()
   // A step paid back stands on its own evidence, so it also holds up what was built on it.
-  const last = moves[moves.length - 1].id
-  for (const m of moves) if (!(own && m.id === last) && !proven.has(m.id) && m.needs.some((n) => owed.has(n) || falls.has(n))) falls.add(m.id)
+  for (const m of moves) {
+    const base = m.needs.every((n) => firm.has(n))
+    if (proven.has(m.id) || (base && (!owed.has(m.id) || held.includes(m.id)))) firm.add(m.id)
+    if (!proven.has(m.id) && !base) falls.add(m.id)
+  }
+  const last = moves[moves.length - 1]
+  const stands = (id: string): boolean => firm.has(id) || (skips.includes(id) && moves.find((m) => m.id === id)!.needs.every(stands))
+  if (own && last.needs.every(stands)) falls.delete(last.id)
   return { owed, falls }
 }
 

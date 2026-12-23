@@ -420,6 +420,8 @@ export function fraction(p: Ref['p']): Page {
     title: adds ? (op === '+' ? 'Add fractions' : 'Subtract fractions') : op === '*' ? 'Multiply fractions' : 'Divide fractions',
     subject: 'Fractions',
     prompt: `Work out ${a}/${b} ${signs[op]} ${c}/${d}.`,
+    // 0.75 + 0.4 needs no equal bottoms.
+    instead: (text) => { const n = text.match(/\d*\.?\d+/g) ?? []; return moves.length > 1 && /\.\d/.test(text) && [a / b, c / d].every((q) => n.some((m) => Math.abs(Number(m) - q) < 0.005 && (m.includes('.') || Number.isInteger(q)))) ? moves[0].id : undefined },
     answer: lq === 1 ? pretty(String(lp)) : pretty(`${lp}/${lq}`),
     facts: [
       [/bottom|denominator|same|common/, 'Half a pizza and a third of a pizza are not two of anything. Cut both into sixths and you can count the pieces.'],

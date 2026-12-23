@@ -307,3 +307,15 @@ test('a bare right answer waits for a line it can come from', async ({ page }) =
   await line.fill('h = 12'); await line.press('Enter')
   await expect(page.getByText(/^Finished/).first()).toBeVisible()
 })
+
+test('substitution after a borrowed elimination step stands on its own', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.getByRole('button', { name: 'Two equations', exact: true }).click()
+  await page.getByRole('button', { name: /Write it for me/ }).click()
+  const line = page.getByLabel('Write a line of working')
+  for (const text of ['x = y + 1', '2(y + 1) + y = 11', 'y = 3', 'x = 4']) { await line.fill(text); await line.press('Enter') }
+  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await expect(page.getByText('2 of 3 steps still stand')).toBeVisible()
+  await expect(page.locator('.line.falls')).toHaveCount(0)
+})

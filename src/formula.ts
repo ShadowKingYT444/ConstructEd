@@ -208,6 +208,8 @@ export function formula(p: Ref['p']): Page {
     },
     partly: (l) => (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
     figure: figure(k, v, (l) => (l === want ? l : l === 'r' && p.dia !== undefined ? 'r' : show(v[l]))),
+    // 40 − 10 = 30 works from the size of the change, not from the rule.
+    instead: (text) => { const n = (text.match(/\d*\.?\d+/g) ?? []).map(Number); return /^(off|up)$/.test(k) && want === out && n.includes(v.W) && n.some((m) => same(m, (v.W * v.p) / 100)) && /\d\s*[-−+]\s*\$?\d/.test(text) ? 'put' : undefined },
     answer: unit(want) === '$' ? `$${answer}` : `${answer}${unit(want) === '%' ? '' : ' '}${unit(want)}`.trim(),
     facts: [
       ...(/^(off|up)$/.test(k) ? [[/subtract|take|minus|\badd\b/, 'A percent is not an amount of money yet. It is a part of the old price, so work out how much that part is first.'] as [RegExp, string]] : []),

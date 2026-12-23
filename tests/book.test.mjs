@@ -90,3 +90,18 @@ test('a bare answer takes its step only when something on the page can hold it u
   assert.equal(support([bare, line('h = 12', 'solve')])[0].move, 'area')
   assert.equal(support([bare, line('13^2 - 5^2 = 144')])[0].move, 'area')
 })
+
+test('a step done in another way holds up what comes after it, and a point-slope line still leans on the slope', () => {
+  const page = (ref, move) => {
+    const sheet = { id: 's', ref, t: 0, entries: [], nudges: [], lifted: true }
+    const book = borrow({ v: 2, sheets: [sheet], open: 's', loans: [] }, sheet, move, 'ink', 'tutor', 0)
+    return (own, held) => [...shaky(book, sheet, own, held).falls]
+  }
+  const system = page({ family: 'system', p: { e1: '2x + y = 11', e2: 'x - y = 1' } }, 'combine')
+  assert.deepEqual(system(false, []), ['first', 'both'])
+  assert.deepEqual(system(false, ['combine']), [])
+  const line = page({ family: 'slope', p: { x1: 1, y1: 2, x2: 3, y2: 8 } }, 'slope')
+  assert.deepEqual(line(true, []), ['place', 'line'])
+  const triangle = page({ family: 'triangle', p: { s: 13, b: 10 } }, 'draw')
+  assert.deepEqual(triangle(true, []), ['setup', 'solve'])
+})

@@ -52,17 +52,22 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const lifted = sheet.lifted && onPage.length > 0
   const taken = steps(book, sheet)
   const head = inHead(sheet).filter((id) => !taken.some((x) => x.id === id))
-  const [way, wayBy] = useMemo(() => {
-    for (const e of sheet.entries.filter((x) => x.kind === 'line'))
+  const [way, wayBy, held] = useMemo(() => {
+    let found: readonly [string, Entry['by']] | undefined
+    const held: string[] = []
+    for (const e of sheet.entries.filter((x) => x.kind === 'line')) {
+      const step = e.by === 'you' ? page.instead?.(e.text) : undefined
+      if (step) held.push(step)
       try {
-        const said = page.way?.(readLine(page.read?.(e.text) ?? e.text, page.names, page.units))
-        if (said) return [said, e.by] as const
+        const said = found ? undefined : page.way?.(readLine(page.read?.(e.text) ?? e.text, page.names, page.units))
+        if (said) found = [said, e.by]
       } catch {
         /* a sketch or an old line that no longer reads */
       }
-    return [undefined, undefined] as const
+    }
+    return [found?.[0], found?.[1], held] as const
   }, [sheet.entries, page])
-  const { owed: owedMoves, falls } = shaky(book, sheet, wayBy === 'you')
+  const { owed: owedMoves, falls } = shaky(book, sheet, wayBy === 'you', held)
   const loanFor = (move?: string) => loans.find((l) => l.move === move)
   const nudged = next && sheet.nudges.some((n) => n.move === next.id)
   const idea = next && loanFor(next.id)
@@ -116,7 +121,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const leaning = new Set<string>()
   let weak = false
   for (const e of sheet.entries) {
-    if (e.move && (owedMoves.has(e.move) || falls.has(e.move))) weak = true
+    const needless = held.includes(e.move ?? '') || (wayBy === 'you' && !page.figure && page.skips?.includes(e.move ?? ''))
+    if (e.move && ((owedMoves.has(e.move) && !needless) || falls.has(e.move))) weak = true
     else if (!e.move && e.kind === 'line' && weak && !standsAlone(e.text)) leaning.add(e.id)
   }
   const count = useRef(sheet.entries.length)
@@ -347,7 +353,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`}
           </p>
         )}
-        {lifted && <p className="tally">{falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.'}</p>}
+        {lifted && <p className="tally">{falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.'}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key"><b>✓</b> finishes a step. <b>true</b> is right, but it does not finish a step yet.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (

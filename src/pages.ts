@@ -70,6 +70,10 @@ export type Page = {
   facts: [RegExp, string][]
   /** A complete method that does not need every step on this page, named in a sentence. */
   way?: (line: Line) => string | undefined
+  /** The steps that this other method has no use for. */
+  skips?: string[]
+  /** The step that this line does in another way than the tutor's line. What comes after it rests on this line. */
+  instead?: (text: string) => string | undefined
   /** What to say about an expression with no equals sign. */
   half?: (line: Line) => string
   /** Puts the letter of the homework into a sentence written for x. */
@@ -107,6 +111,9 @@ export const only = (line: Line, v: number) => line.parts.length === 1 && line.p
 const fits = (line: Line, name: string, env: Env, loose: number) => mentions(line.parts[0], name) && holds(line.parts[0], env, loose)
 export const pick = <T>(list: T[], seed: number) => list[Math.abs(Math.floor(seed)) % list.length]
 /** The line works from something the problem gives, and not only from its answer: h + 0 = 12 decides nothing. */
+/** Text without spaces and times signs, for looking at how a line is written. */
+export const tight = (text: string) => text.toLowerCase().replace(/[−–]/g, '-').replace(/[\s*·×]/g, '')
+
 export const uses = (line: Line, ...given: number[]) => {
   let hit = false
   for (const p of line.parts) for (const n of p) walk(n, (m) => (hit ||= m.k === 'fn' || (m.k === 'bin' && m.op === '/' && given.some((g) => same(value(m, {}), g, 0.006))) || (m.k === 'num' && given.some((g) => same(m.v, g, 0.006)))))
@@ -199,6 +206,7 @@ function triangle(p: Ref['p']): Page {
       if (/(^|[^a-z])s ?=|\bs ?\(/i.test(text)) return 'You are using Heron’s formula. It needs no height, and each line of it gets checked. The help here goes by the height instead, so only borrow it if you want to change route.'
       if (/cos|sin/i.test(text)) return 'You are using an angle. That works without a height, and each line gets checked. The help here goes by the height instead, so only borrow it if you want to change route.'
     },
+    skips: ['draw', 'setup', 'solve'],
     way: (l) => {
       const area = !mentions(l.parts[0], 'h') && l.parts[0].some((n) => same(value(n, {}), (b * h) / 2, 0.01))
       return area && /sqrt|√/i.test(l.raw) && (new RegExp(`(^|[^\\d.])${Number(p.s) + Number(p.b) / 2}([^\\d.]|$)`).test(l.raw) || /s/.test(l.raw.replace(/sqrt|sin/gi, ''))) ? 'Heron’s formula needs no height, so nothing is missing.' : area && /sin/i.test(l.raw) ? 'Two sides and the angle between them are enough, so nothing is missing.' : undefined
@@ -636,6 +644,8 @@ function linear(p: Ref['p']): Page {
       [/side|subtract|take|add|move/, 'An equation is a balance. Whatever you do to one side, do to the other, and it stays level.'],
     ],
     terms: [[/\bx\b/, 'x is the number you are looking for. Every line has to stay true for it.'], [/bracket/, 'A number in front of a bracket multiplies everything inside.']],
+    // 4(x + 3) = 20 can be divided by 4 first, and then no bracket has to be opened.
+    instead: (text) => { const inside = tight(eq).match(/^-?\d+\(([^()]+)\)=-?[\d.]+$|^-?[\d.]+=-?\d+\(([^()]+)\)$/); const [u, v] = tight(text).split('='); return inside && [u, v].some((t) => t?.replace(/^\(|\)$/g, '') === (inside[1] ?? inside[2])) ? 'open' : undefined },
     answer: `x = ${whole.replace('-', '−')}`,
     moves,
     hint: (q) => {
@@ -800,6 +810,8 @@ function quadratic(p: Ref['p']): Page {
       [/root|formula/, 'Taking a root works once x appears only inside one square. Completing the square gets you there, and the formula does it for you.'],
     ],
     way: (q) => (q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' && bare(w.a).k !== 'var' }) && roots[0] !== roots[1] ? 'Completing the square is a full method, so nothing is missing.' : undefined),
+    skips: ['split'],
+    instead: (text) => (roots[0] !== roots[1] && /√|sqrt|±|\+\/?-|\([a-z][-+][\d./]+\)(\^2|²)/.test(tight(text)) ? 'split' : undefined),
     first: [[/discriminant/, 'The discriminant is b² − 4ac, the part under the root in the quadratic formula. Its sign tells you how many answers there are.'], [/complet\w* the square/, 'Completing the square means writing x² + bx as (x + b/2)² minus the extra (b/2)².'], [/formula/, 'For ax² + bx + c = 0 the formula gives x = (−b ± √(b² − 4ac)) / (2a). It only works when one side is 0. Factoring works too, and I check both.'], [/how many (answers|solutions|roots)/, 'A quadratic has two answers, one or none.']],
     terms: [[/\bx\b/, 'x is the number you are looking for. A quadratic can have two.'], [/factor/, 'Factors are things that multiply together. 3 and 4 are factors of 12, and a whole bracket can be a factor too.'], [/root|solution/, 'A root is a value of x that makes the equation true.']],
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),
@@ -884,7 +896,8 @@ function percent(p: Ref['p']): Page {
       [/100|whole/, 'The price before is the whole, so it counts as 100%.'],
     ],
     partly: (l) => (relates(l, 'p') ? unused : undefined),
-    way: (l) => (/\d ?%? ?=/.test(l.raw) && l.parts[0].some((n) => [100, 20, 10, 5].some((d) => same(value(n, {}), was / d, 0.0002))) ? 'Finding a small percent first is a full method, so nothing is missing.' : undefined),
+    skips: ['setup'],
+    way: (l) => (/\d ?%? ?(?:p ?)?=/.test(l.raw) && l.parts[0].some((n) => [100, 20, 10, 5].some((d) => same(value(n, {}), was / d, 0.0002))) ? 'Finding a small percent first is a full method, so nothing is missing.' : undefined),
     terms: [[/\bp\b|price/, 'p is the price before anything changed.'], [/percent|%/, 'A percent is a part of 100, and it is always a percent of something.']],
   }
 }
@@ -961,6 +974,14 @@ function system(p: Ref['p']): Page {
         if (one && one !== keep) return { ...next, idea: `Collect the ${one} terms and the plain numbers, then divide.`, ink: `${one} = ${val(one)}`, why: `That is the only number for ${one} that makes your line true.` }
       }
       return next
+    },
+    // Substitution: one letter is left, inside a bracket and outside it, or in two terms next to a number.
+    instead: (text) => {
+      const t = tight(text), [letter, ...more] = new Set(t.match(/[a-z]/g) ?? [])
+      if (!letter || more.length) return
+      const inside = t.match(/\([^()]*\)/)?.[0]
+      const put = inside ? /[a-z]/.test(inside) && /.[-+]/.test(inside.slice(1)) && t.replace(inside, '').includes(letter) : t.split('=').some((q) => q.split(letter).length > 2 && /(^|[-+])[\d.]+($|[-+])/.test(q))
+      return put ? 'combine' : undefined
     },
     answer: nice(`x = ${val('x')}, y = ${val('y')}`),
     facts: [
@@ -1039,6 +1060,8 @@ function right(p: Ref['p']): Page {
     loose: Number.isInteger(x) ? 0 : 0.0015,
     keys: ['x', '(', ')'],
     figure: { kind: 'right', a: [0, 0], b: [w, 0], c: [w, h], labels: leg ? ['x', `${a}`, `${k}`] : [`${w}`, `${h}`, 'x'] },
+    // 5, 12, 13 is a triangle that many people know by heart.
+    instead: (text) => (/^\(?[\d.]+[,:-][\d.]+[,:-][\d.]+\)?$/.test(tight(text)) ? 'setup' : undefined),
     answer: `${show(x)} cm`,
     facts: [
       [/add|\+|plus|sum|just|subtract|minus/, 'Lengths do not add up around a corner. Walking two sides is always longer than going straight across.'],
@@ -1243,6 +1266,7 @@ function slope(p: Ref['p']): Page {
     ],
     terms: [[/slope|gradient|\bm\b/, 'm is the slope: how far up the line goes for each step across.'], [/intercept|\bb\b/, 'b is the height of the line where x is 0.'], [/\bx\b/, 'x is how far across a point is. It is the first number in (x, y).'], [/\by\b/, 'y is how far up a point is. It is the second number in (x, y).']],
     moves,
+    skips: ['place'],
     way: (l) => (/\(\s*x|x\s*[-+−]\s*\d+\s*\)/.test(l.raw) && mentions(l.parts[0], 'y') && !has(l, 'b', 'm') ? 'This form uses the slope and one point, so it needs no b.' : undefined),
     partly: (l) => (has(l, 'x', 'y') && !has(l, 'b', 'm') ? 'True for this line. The problem asks for it as y = mx + b, so get y on its own and tidy up the other side.' : has(l, 'b') && has(l, 'x', 'y') ? 'True. Now put one of the two points in for x and y.' : has(l, 'b') && has(l, 'm') ? 'True. One point gives one equation. The slope, or the other point, gives you the next one.' : relates(l, 'm') || relates(l, 'b') ? unused : undefined),
   }
