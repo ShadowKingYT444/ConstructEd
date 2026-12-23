@@ -90,6 +90,9 @@ function lineRef(text: string): { ref?: Ref; why?: string } | null {
 
 /** "2x + y = 11 and x − y = 1", on one line or two. */
 export function systemRef(text: string): { ref?: Ref; why?: string } | null {
+  // "3a + 2b = 12 and a − b = −1" is a pair as well, only with letters this page does not have.
+  const pair = text.split(/\band\b|[;,\n]/i).filter((t) => /=/.test(t)).map((t) => [...new Set(t.replace(/\b[a-z]{2,}\b/gi, '').match(/[a-z]/gi)?.map((c) => c.toLowerCase()))].sort().join(''))
+  if (pair.length === 2 && pair[0].length === 2 && pair[0] === pair[1] && pair[0] !== 'xy') return { why: `I can check pairs of equations in x and y so far. Use x for ${pair[0][0]} and y for ${pair[0][1]}, and I can take it.` }
   const eqs = text.replace(/[−–]/g, '-').split(/\band\b|[,;&]|\n/i).map((t) => t.replace(/^.*?:/, '').replace(/^\s*(solve|find x and y|the system|simultaneous\w*|if|when|given|for x|equations?|of|\s)*/i, '').replace(/[.?]\s*$/, '').trim()).filter((t) => t.includes('='))
   if (eqs.length !== 2 || !eqs.every((t) => /[a-z]/i.test(t)) || !/x/i.test(eqs.join()) || !/y/i.test(eqs.join())) return null
   try {

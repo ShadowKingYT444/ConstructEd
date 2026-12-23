@@ -340,3 +340,8 @@ test('acceleration from rest is read, and an equation without one answer gets a 
   assert.match(readGuide('Solve 2x + 3 = 2x + 5')[0].why, /two different numbers are left/)
   assert.match(readGuide('Solve 2(x+1) = 2x + 2')[0].why, /the same number is left on both sides/)
 })
+
+test('two equations in other letters get the true reason', () => {
+  assert.match(readGuide('Solve 3a + 2b = 12 and a - b = -1')[0].why, /in x and y so far/)
+  assert.equal(readGuide('Solve 3x + 2y = 12 and x - y = -1')[0].ref.family, 'system')
+})
