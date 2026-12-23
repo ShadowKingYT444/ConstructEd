@@ -262,6 +262,7 @@ const reach = (n: Node, env: Env): number => {
 export function holds(sides: Node[], env: Env, loose = 0) {
   if (sides.length < 2) return false
   const v = sides.map((s) => value(s, env))
+  if (!v.every(Number.isFinite)) return false
   const slack = Math.max(rounding(sides), loose && loose * Math.max(...sides.map((s) => reach(s, env))))
   return v.every((x) => same(x, v[0], loose) || Math.abs(x - v[0]) <= slack)
 }

@@ -98,6 +98,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .lent .ink:has(.frac) { line-height: 1.5; }
 .ink .tk { display: inline-block; }
 .ink .op { margin: 0 0.28em; }
+.ink .comma { margin-right: 0.45em; }
+.tick small { font: 500 13px/1 var(--type); color: var(--soft, #55636b); }
 .ink .unit { font-size: 0.86em; }
 .ink sup, .ink sub { font-size: 0.66em; line-height: 0; }
 .ink .over { border-top: 2px solid currentColor; padding: 0 3px; margin-left: -3px; }
@@ -363,4 +365,9 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 @media print {
   .top nav, .loan-card footer, .loan-card td:last-child { display: none; }
   :root { background: #fff; }
+}
+
+/* A short window has no room for a panel that follows the page. */
+@media (max-width: 820px) and (max-height: 640px) {
+  .owes .rail, .is-lifted .rail { position: static; }
 }

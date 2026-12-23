@@ -14,7 +14,7 @@ const cases = {
   triangle: [
     ['h^2 + 5^2 = 13^2', 'ok:setup'], ['13² − 5² = h²', 'ok:setup'], ['h = sqrt(169 - 25)', 'ok:setup'], ['h = 12 cm', 'ok:solve'], ['12', 'ok:solve'], ['h = 13 sin 67.4', 'ok:setup'], ['cos(67.38°) = 5/13', 'work'],
     ['A = 1/2 * 10 * 12 = 60', 'ok:area'], ['area = 60 cm^2', 'ok:area'], ['60', 'ok:area'], ['A = sqrt(18*5*5*8)', 'work'], ['A = sqrt(18*5*5*8) = 60', 'ok:area'], ['A = 1/2 * 10 * 12', 'work'], ['1/2*13*12 = 78', 'no'], ['10 * 12 = 120', 'work'],
-    ['10/2 = 5', 'work'], ['5 x 12 = 60', 'ok:area'], ['h^2 + 10^2 = 13^2', 'no'], ['h = 13', 'no'], ['A = 1/2*10*13', 'no'], ['A = 120', 'no'], ['h^2 + ', 'huh'], ['k = 4', 'huh'], ['A = bh/2', 'work'], ['A = 1/2bh', 'work'], ['s = 18', 'work'], ['h = ±12', 'ok:solve'], ['altitude = 12', 'ok:solve'],
+    ['10/2 = 5', 'work'], ['5 x 12 = 60', 'ok:area'], ['h^2 + 10^2 = 13^2', 'no'], ['h = 13', 'no'], ['A = 1/2*10*13', 'no'], ['A = 120', 'no'], ['h^2 + ', 'huh'], ['k = 4', 'huh'], ['A = bh/2', 'work'], ['A = 1/2bh', 'work'], ['s = 18', 'work'], ['h = ±12', 'no'], ['altitude = 12', 'ok:solve'],
   ],
   launch: [
     ['vy = 20 sin 35', 'ok:part'], ['vy = 20sin(35°) = 11.5 m/s', 'ok:part'], ['0 = 11.5 - 9.8t', 'work'], ['t = vy/g', 'work'], ['0 = 11.5t - 4.9t^2', 'ok:time'], ['t = 0 or t = 2.34', 'ok:total'], ['t = 2*11.5/9.8', 'ok:time'],
@@ -176,4 +176,32 @@ test('a claim about the wrong quantity is corrected, and a question about a move
   assert.doesNotMatch(answer(page('linear'), 'can i divide by 3 first', undefined, page('linear').moves[0]).say, /^No/)
   assert.match(answer(page('percent'), 'why is it not 57.6?', undefined, page('percent').moves[0]).say, /price now/)
   assert.match(answer(page('right'), 'why not 18', undefined, page('right').moves[0]).say, /corner/)
+})
+
+test('an empty statement never counts as a step, on any page', () => {
+  for (const [f, ...lines] of [['triangle', 'h = h', 'A = A', 'h - h = 0', 'h/h = 1', '0*h = 0'], ['percent', 'p = p', 'p*1 = p'], ['launch', 't = t', 'vy = vy', 'vy + t = t + vy'], ['tangent', "y' = y'", 'm = m', 'y + x = x + y'], ['ladder', 'h = h', 'h/5 = h/5'], ['linear', 'x = x', '3x - 12 = 3x - 12', '3(x - 4) = 3x - 12'], ['quadratic', '0*(x - 1)(x - 5) = 0', 'x = 2 or x = x', '(x-2)(x-3) = x^2 - 5x + 6'], ['right', 'x = x'], ['system', 'x = x', 'x + y = y + x']])
+    for (const line of lines) assert.equal(judgeLine(page(f), line).move, undefined, `${f}: ${line}`)
+})
+table('every value after "or"', page('quadratic'), [['x=2 or -3', 'no'], ['x=2 or 3 or 4', 'no'], ['x = 2 or 3', 'ok:roots'], ['2 or 3', 'ok:roots'], ['2 or 4', 'no'], ['x = 2*1 or x = 2*1', 'work']])
+table('only one value fits', page('linear'), [['x=9 or 10', 'no'], ['x = ±9', 'no'], ['3x = x - 6', 'no']])
+table('a length has one sign', page('right'), [['x = ±12', 'no'], ['x = ±√144', 'no'], ['x^2 = 144', 'ok:setup'], ['a^2+b^2=c^2', 'huh']])
+test('slips in trigonometry, physics and calculus are named', () => {
+  const note = (f, line, done) => judgeLine(page(f), line, done).note
+  assert.match(judgeLine(page('triangle'), 'A=60 or 65').status, /no/)
+  assert.match(note('ladder', 'h=5 tan 65'), /Tangent compares/)
+  assert.match(note('ladder', 'h = 5/sin 65'), /longer than/)
+  assert.match(note('launch', 'vy = 20 tan 35'), /Tangent compares/)
+  assert.match(note('launch', 't = 2*9.8/11.5'), /upside down/)
+  assert.match(note('tangent', "y'=2x"), /slope of its own/)
+  assert.match(note('tangent', "y' = 2x - 4 + 3"), /flat/)
+  assert.match(note('tangent', "y' = x - 4"), /in front/)
+  assert.match(note('tangent', "y' = 2x^2 - 4x"), /go down by one/)
+  assert.match(note('linear', '3x = x - 6', ['open']), /kept its sign/)
+  assert.match(note('linear', '3x - 4 = x + 6'), /every term inside/)
+  assert.match(note('quadratic', 'x = (-b ± sqrt(b^2-4ac))/2a'), /own numbers/)
+})
+
+test('nothing passes without an equals sign, by dividing by zero, or by only restating the answer', () => {
+  for (const [f, ...lines] of [['launch', 'vy', 'vy + 3', 'vy = 11.47/0', 't = 2.34/0', 't - 2.34 = 0', '2.34 or 7.34'], ['tangent', 'm', "f'(x)", 'y'], ['percent', 'p = 60/0', '60 or 65', 'p - 60 = 0', 'p = 67 - 7'], ['triangle', '60 or 65', 'h + 0 = 12', 'h - 12 = 0', 'h = 19 - 7'], ['ladder', 'h = 4.53/0', 'h - 4.53 = 0'], ['right', 'x - 12 = 0', 'x + 0 = 12', 'x = 19 - 7']])
+    for (const line of lines) assert.equal(judgeLine(page(f), line).move, undefined, `${f}: ${line}`)
 })

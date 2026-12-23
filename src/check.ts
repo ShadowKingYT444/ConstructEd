@@ -1,6 +1,6 @@
 // The marker. It reads a line or a stroke, decides if it is true on this page, and finds which step it takes.
 import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
-import type { Line } from './math.ts'
+import type { Env, Line, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
@@ -12,14 +12,24 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
   return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
 }
 
+/** Made-up values for every letter on the page. Only an empty statement stays true with all of them. */
+const anywhere = (page: Page, k: number): Env => Object.fromEntries([...page.names.map(([, n]) => n), 'x'].map((n, i) => [n, k * (i + 1.3) + i * i * 0.17]))
+
 function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   let line: Line
   try {
     line = readLine(page.read?.(raw) ?? raw, page.names, page.units)
   } catch (error) {
+    const said = raw.replace(/\s/g, '').replace(/²/g, '^2')
+    if (/a\^2\+b\^2=c\^2|c\^2=a\^2\+b\^2/i.test(said)) return { status: 'huh', note: 'That is Pythagoras for any triangle. Put this problem’s own sides in.' }
+    if (/4ac/i.test(said)) return { status: 'huh', note: 'That is the formula for any quadratic. Put this equation’s own numbers in.' }
     if (error instanceof Unreadable) return { status: 'huh', note: error.message }
     throw error
   }
+  // "x = 2 or 3" says x = 3 as well, so every number after the first has to be checked too.
+  const lead = line.parts[0].length > 1 ? line.parts[0].find((n) => page.names.some(([, x]) => isName(n, x))) : undefined
+  const unknown: Node | undefined = lead ?? (line.parts.length > 1 && new Set(page.names.map(([, n]) => n)).size === 1 ? { k: 'var', n: page.names[0][1], s: '' } : undefined)
+  if (line.parts.length > 1 && unknown) line = { ...line, parts: line.parts.map((p) => (p.length === 1 && Number.isFinite(value(p[0], {})) ? [unknown, p[0]] : p)) }
   // Angles and sines are nearly always rounded, so 13 sin 67.4 has to count as 12.
   const loose = /sin|cos|tan/i.test(raw) ? Math.max(page.loose, 0.003) : page.loose
   const truth = (sides: Line['parts'][0]) => {
@@ -29,21 +39,21 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     const curved = page.ref.family === 'quadratic' && sides.map((n) => poly(n)).some((q, _, all) => !q || !all[0] || !same(q[0], all[0][0]))
     return curved ? met === page.cases.length : met > 0
   }
-  // "h = ±12" on a page where only one sign makes sense keeps the sign that does.
-  if (line.both && page.cases.length === 1 && line.parts.some(truth)) line = { ...line, parts: line.parts.filter(truth) }
+  if (line.parts.length > 1 && line.parts.every((p) => p.length === 1)) return { status: 'huh', note: 'Say what each number stands for, with an equals sign.' }
   const claims = line.parts.filter((p) => p.length > 1)
   const move = [...page.moves].reverse().find((m) => m.match?.(line, seen))
   if (claims.length && !claims.every(truth)) {
-    const why = page.trap?.(line) ?? page.wrong?.(line)
+    if (line.both && page.cases.length === 1 && line.parts.some(truth)) return { status: 'no', line, note: page.figure && page.figure.kind !== 'graph' ? 'It cannot be negative here. Keep the value that makes sense.' : 'Only one of those two signs fits. Which one?' }
+    const why = page.trap?.(line) ?? page.wrong?.(line, done)
     const [a, b] = claims.find((c) => !truth(c))!.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
     return { status: 'no', line, note: why ?? (sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : 'Not true here. With this problem’s real numbers, the two sides come out different.') }
   }
-  if (claims.length && page.names.length === 1) {
-    const [, n] = page.names[0]
-    if (claims.every((c) => mentions(c, n) && [0.37, 5.21, -8.4].every((x) => holds(c, { [n]: x }))))
-      return { status: 'work', line, note: `True for every ${n}, so it does not narrow anything down.` }
-  }
+  // h = h is true, and so is 3(x − 4) = 3x − 12, but neither says anything about this problem.
+  const hollow = claims.some((c) => page.names.some(([, n]) => mentions(c, n) || mentions(c, 'x')) && [0.37, 1.91, 2.83].every((k) => holds(c, anywhere(page, k))))
+  const text = raw.replace(/\s/g, '').toLowerCase().split('=')
+  if (hollow && text.every((t) => t === text[0])) return { status: 'huh', note: 'That is always true, so it says nothing about this problem.' }
+  if (hollow) return { status: 'work', line, note: 'True whatever the numbers are, so it says nothing about this problem yet.' }
   if (!claims.length && !move) {
     const why = page.trap?.(line)
     if (why) return { status: 'no', line, note: why }

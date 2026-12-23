@@ -47,7 +47,7 @@ export function Ink({ text, page }: { text: string; page: Page }) {
       <span className="ink">
         {line.parts.map((sides, p) => (
           <span key={p}>
-            {p > 0 && t('or', 'op')}
+            {p > 0 && (/\bor\b|±/.test(text) ? t('or', 'op') : /\band\b/.test(text) ? t('and', 'op') : <span className="comma">{t(',')}</span>)}
             {sides.map((s, k) => (
               <span key={k}>
                 {k > 0 && t('=', 'op')}

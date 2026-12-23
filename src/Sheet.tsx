@@ -133,6 +133,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
     setNote(null)
     if (level === 'nudge') return update((s) => ({ ...s, nudges: [...s.nudges, { t: Date.now(), move: next.id }] }))
     if (level === 'idea') return edit((b) => borrow(b, sheet, next.id, 'idea', 'tutor'))
+    setDraft('')
     const snap = next.ink === 'draw' ? tutorStroke(page) : undefined
     add([entry({ by: 'tutor', kind: snap ? 'stroke' : 'line', text: snap ? next.name : next.ink, pts: snap, snap, status: 'ok', move: next.id, note: next.why })], (b) => borrow(b, sheet, next.id, 'ink', 'tutor'))
   }
@@ -181,7 +182,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
                     {isPaid && e.by !== 'you' && e.kind === 'line' ? <Slip loan={loan} /> : e.kind === 'stroke' ? <span className="ink">{e.text.split(' ').map((w, i) => <span key={i} className="tk" style={{ '--i': i } as React.CSSProperties}>{w}&nbsp;</span>)}</span> : <Ink text={e.text} page={page} />}
                     {e.by !== 'you' && !lifted && !isPaid && e.note && <p className="why">{e.note}</p>}
                   </div>
-                  <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : '·'}</span>
+                  <span className="tick" aria-label={e.status === 'ok' ? 'checked, true' : 'true, kept as working'}>{e.status === 'ok' ? '✓' : <small>true</small>}</span>
                 </li>
               )
             })}
