@@ -17,8 +17,8 @@ function frame(page: Page) {
     box = [f.x - 4.2, f.x + 4.2, y - 3.1, y + 3.1]
   } else if (f.kind === 'launch') box = [0, Math.max(f.tip[0], 0.62), 0, f.tip[1]]
   else {
-    const r = (f.angle * Math.PI) / 180
-    box = [0, Math.cos(r), 0, Math.sin(r)]
+    const r = ((f.kind === 'ladder' ? f.angle : 0) * Math.PI) / 180
+    box = f.kind === 'right' ? [f.a[0], f.b[0], f.a[1], f.c[1]] : [0, Math.cos(r), 0, Math.sin(r)]
   }
   const pad = f.kind === 'graph' ? 0 : 48
   const k = Math.min((W - 2 * pad) / (box[1] - box[0]), (H - 2 * pad) / (box[3] - box[2]))
@@ -158,6 +158,18 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
           {text([Math.cos(r) / 2, Math.sin(r) / 2], `${f.length} m`, -16, -14, 'end')}
           {f.want === 'top' ? text([top[0], top[1] / 2], 'h', 20) : text([top[0] / 2, 0], 'h', 0, 22)}
           <circle cx={p[0]} cy={p[1]} r="4" className="fig-dot" />
+        </>
+      )
+    }
+    if (f.kind === 'right') {
+      const q = to(f.b)
+      return (
+        <>
+          <path d={path([f.a, f.b, f.c].map(to)) + 'Z'} className="fig-line" />
+          <path d={`M${q[0] - 14} ${q[1]}v-14h14`} className="fig-thin" />
+          {out(f.a, f.b, f.c, f.labels[0])}
+          {out(f.b, f.c, f.a, f.labels[1])}
+          {out(f.a, f.c, f.b, f.labels[2])}
         </>
       )
     }

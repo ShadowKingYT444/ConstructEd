@@ -1,12 +1,18 @@
 // The marker. It reads a line or a stroke, decides if it is true on this page, and finds which step it takes.
 import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadable, value } from './math.ts'
 import type { Line } from './math.ts'
-import type { Page, Pt } from './pages.ts'
+import type { Move, Page, Pt } from './pages.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
 export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line }
 
-export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
+/** `done` holds the steps already on the page and `seen` its lines, for steps that depend on what came before. */
+export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
+  const mark = judge(page, raw, done, seen)
+  return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
+}
+
+function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   let line: Line
   try {
     line = readLine(page.read?.(raw) ?? raw, page.names, page.units)
@@ -26,7 +32,7 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
   // "h = ±12" on a page where only one sign makes sense keeps the sign that does.
   if (line.both && page.cases.length === 1 && line.parts.some(truth)) line = { ...line, parts: line.parts.filter(truth) }
   const claims = line.parts.filter((p) => p.length > 1)
-  const move = [...page.moves].reverse().find((m) => m.match?.(line))
+  const move = [...page.moves].reverse().find((m) => m.match?.(line, seen))
   if (claims.length && !claims.every(truth)) {
     const why = page.trap?.(line) ?? page.wrong?.(line)
     const [a, b] = claims.find((c) => !truth(c))!.map((n) => value(n, page.cases[0][0]))
@@ -42,6 +48,8 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
     const why = page.trap?.(line)
     if (why) return { status: 'no', line, note: why }
     const v = value(line.parts[0][0], {})
+    // Half a line stays in the box, so the other half can be added.
+    if (!Number.isFinite(v)) return { status: 'huh', note: page.half?.(line) ?? 'This is half a line. Add an equals sign and the other side, so there is something to check.' }
     return { status: 'work', line, note: Number.isFinite(v) ? `Comes to ${show(v)}. Say what it stands for to use it.` : 'Kept as a note. Add an equals sign to have it checked.' }
   }
   if (!move) {
@@ -74,7 +82,7 @@ export function judgeStroke(page: Page, pts: Pt[]): Stroke {
   const long = size(dir)
   const note = (text: string): Stroke => ({ status: 'work', note: text })
   const no = (text: string): Stroke => ({ status: 'no', note: text })
-  if (!f || f.kind === 'ladder') return note('')
+  if (!f || f.kind === 'ladder' || f.kind === 'right') return note('')
   const scale = f.kind === 'triangle' ? Math.max(f.side, f.base) : f.kind === 'launch' ? 1 : 6
   if (long < scale * 0.12) return note('')
   if (Math.max(...pts.map((p) => offLine(p, start, end))) > long * 0.16) return note('')
@@ -128,10 +136,23 @@ const words: [RegExp, string][] = [
   [/\bdrag\b/i, 'Drag is the push of the air against something moving through it. This page ignores it.'],
   [/isosceles/i, 'An isosceles triangle has two equal sides.'],
 ]
+const shapes = /circle|sphere|cylinder|cone\b|rectangle|pentagon|hexagon|trapez|cube|volume|integral|matrix|vector/
 const worlds: Record<string, number> = { moon: 1.62, mars: 3.72, jupiter: 24.8, venus: 8.87 }
 
-export function answer(page: Page, question: string, lastDone?: string): Reply {
-  const q = question.trim().toLowerCase()
+/** Finds "13 as the height", "is h 12?" or "why is x not 4", and turns it into a line that can be checked. */
+function claimIn(page: Page, q: string) {
+  const number = q.match(/(?<![\w.^])-?\d+(?:\.\d+)?(?:\/\d+)?(?![\w^]|\.\d)/)?.[0]
+  if (!number || (q.match(/\d+(\.\d+)?/g) ?? []).length > 1) return null
+  const name = q.replace(number, ' ').split(/[^a-z'_]+/).find((w) => !/^(a|i|s|as|is|t|m|does|the|it|why|how|because|be|can|by|to|of|that|this|triangle|base|both)$/.test(w) && page.names.some(([p]) => w.match(p)?.[0].length === w.length))
+  return { number, name: name ?? (/\b(t|m)\b/.test(q) ? q.match(/\b(t|m)\b/)![0] : undefined) }
+}
+
+export function answer(page: Page, question: string, lastDone?: string, next?: Move): Reply {
+  const reply = respond(page, question.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/−/g, '-'), lastDone, next)
+  return page.say ? { ...reply, say: page.say(reply.say) } : reply
+}
+
+function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (/^(ok(ay)?|thanks?|thank you|thx|ty|cool|nice|got it|great|yes|yep|no|hi|hey|hello|lol|sure|alright|i see|oh)\b/.test(q) && q.split(/\s+/).length <= 5 && !/how|what|why|\?/.test(q))
     return { say: 'You are welcome. Nothing borrowed.' }
   const world = Object.keys(worlds).find((w) => q.includes(w))
@@ -140,22 +161,39 @@ export function answer(page: Page, question: string, lastDone?: string): Reply {
     return { say: `On ${world === 'moon' ? 'the Moon' : world[0].toUpperCase() + world.slice(1)} g is ${worlds[world]} m/s². The launch arrow stays the same, and the ball stays up ${show(ratio, 1)} times as long.` }
   }
   if (/what if|happens (if|when)|double|twice/.test(q) && page.figure?.kind === 'launch' && /speed|fast|v\b/.test(q)) return { say: 'Double the launch speed and the upward part doubles too, so the time in the air doubles.' }
-  // "is h 12?" is a claim, and checking a claim is free.
-  const claim = question.trim().match(/^is (?:the )?([\w']+) (?:equal to |= ?)?(-?[\d./]+)\s*\??$/i)
-  if (claim) {
-    const mark = judgeLine(page, `${claim[1]} = ${claim[2]}`)
-    if (mark.status !== 'huh') return { say: mark.status === 'no' ? `No. ${mark.note}` : `Yes. ${claim[1]} = ${claim[2]} is true here.` }
+  const off = q.match(shapes)?.[0]
+  if (off && !page.prompt.toLowerCase().includes(off)) return { say: 'That is not part of this problem, and I only answer what I can check here.' }
+  const why = /\bwhy\b|how come|reason/.test(q)
+  // "should I use sine or cosine?" asks for the decision itself. A question back is free, the decision is a loan.
+  if (next && !why && /\b(should|do|can|could|shall) i\b.*\b(or|use|add|subtract|divide|multiply|square)\b|\bwhich\b|^(sin|cos|add|subtract).* or /.test(q) && !/\d/.test(q)) return { say: `Let this decide it: ${next.nudge}` }
+  const fact = page.facts.find(([p]) => p.test(q))?.[1]
+  // "is h 12?" and "why can't I use 13 as the height?" are claims, and checking a claim is free.
+  const claim = claimIn(page, q)
+  if (claim && /\b(is|are|be|can|can't|cannot|could|isn't|not|use|equal|equals|right|correct|get|got|answer)\b|=/.test(q) && !/^(what|how)\b/.test(q)) {
+    const said = claim.name ? `${claim.name} = ${claim.number}` : claim.number
+    const mark = judgeLine(page, said)
+    const yes = mark.status === 'ok' || (claim.name && mark.status === 'work')
+    if (yes && !why) return { say: `Yes, ${claim.name ? said : `${claim.number} fits`}. Write it as a line to put it on the page.` }
+    if (yes) return { say: page.moves.find((m) => m.id === mark.move)?.why ?? 'Because it makes the line you started from true.' }
+    if (mark.status !== 'huh') {
+      const because = fact ?? (claim.name && mark.note && !/^(Not true|Put your value)/.test(mark.note) ? mark.note : 'With this problem’s numbers it does not come out true.')
+      return { say: why ? because : `No. ${because}` }
+    }
   }
-  if (/(is|am|are).*(right|correct|true|ok)\b|check/.test(q)) return { say: 'Every line gets checked as you write it. A tick means it is true. A question mark means it is not.' }
-  if (/what('?s| is| does| are|s)\b|mean|define|remind/.test(q)) {
+  if (/(is|am|are).*(right|correct|true|ok)\b|check/.test(q)) return { say: 'Every line gets checked as you write it. A tick means it is true, and a false line never gets on the page.' }
+  const asksHow = /formula|\bhow (do|can|should|would|to)\b/.test(q)
+  if (!asksHow && !why && /what('?s| is| does| are|s)?\b|mean|define|remind/.test(q)) {
     const term = page.terms.find(([p]) => p.test(q)) ?? words.find(([p]) => p.test(q))
     if (term) return { say: term[1] }
   }
-  if (/^why\b|how come|explain|(does|did) (that|this|it) work/.test(q)) {
+  if (why || /explain|(does|did) (that|this|it) work|\bcan'?t i\b|\bnot\b/.test(q)) {
+    if (fact) return { say: fact }
     const m = page.moves.find((x) => x.id === lastDone)
-    return m ? { say: `About “${m.name.toLowerCase()}”: ${m.why}` } : { say: 'Write a line first, then ask why it works.' }
+    if (m) return { say: `About “${m.name.toLowerCase()}”: ${m.why}` }
+    if (next) return { say: `This question gets at it: ${next.nudge}` }
   }
-  if (/help|hint|stuck|how (do|can|should|would)|next|what (do|should|now)|don'?t (know|get|understand)|idk|solve|answer|show me|start|explain|formula/.test(q))
+  if (/help|hint|stuck|how (do|can|should|would|to)|next|what (do|should|now)|don'?t (know|get|understand)|idk|solve|answer|show me|start|explain|formula/.test(q))
     return { say: 'I can help with this step. Pick how much, and it goes on your loan card.', offer: true }
+  if (fact) return { say: fact }
   return { say: 'I cannot answer that one reliably, so I will not guess. I can help with the next step, or explain a line you wrote.', offer: true }
 }

@@ -41,6 +41,19 @@ export function nextMove(s: Sheet) {
   return moves[last + 1]
 }
 
+/** Steps nobody wrote down, but which a later line could not be right without. A bare answer proves none of them. */
+export function inHead(s: Sheet): string[] {
+  const { moves } = build(s.ref)
+  const done = doneMoves(s)
+  const last = moves[moves.length - 1].id
+  const working = s.entries.some((e) => (e.kind === 'line' && !e.move) || (e.move === last && /=.*=|\d ?[*/·+] ?[\d(]|sqrt|√|sin|cos/i.test(e.text)))
+  const out = new Set<string>()
+  const dig = (id: string) => moves.find((m) => m.id === id)!.needs.forEach((n) => { if (!done.includes(n)) out.add(n); dig(n) })
+  done.filter((id) => id !== last || working).forEach(dig)
+  if (moves[0].ink === 'draw' && !done.includes(moves[0].id) && done.some((id) => id !== last)) out.add(moves[0].id)
+  return [...out]
+}
+
 export type Step = { id: string; name: string; state: 'you' | 'idea' | 'ink' | 'paid'; loan?: Loan }
 export function steps(book: Book, s: Sheet): Step[] {
   const loans = loansOn(book, s)

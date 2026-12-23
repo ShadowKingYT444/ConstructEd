@@ -94,6 +94,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .ink { display: inline-block; font-family: var(--hand-you); font-size: 28px; line-height: 1.3; color: var(--you); overflow-wrap: anywhere; }
 .lent .ink, .margin-note .ink { font-family: var(--hand-lent); font-weight: 700; font-size: 33px; line-height: 1.1; color: var(--lent); }
 .line.lent .ink { animation: write 0.8s ease-out both; }
+.ink:has(.frac) { line-height: 1.75; }
+.lent .ink:has(.frac) { line-height: 1.5; }
 .ink .tk { display: inline-block; }
 .ink .op { margin: 0 0.28em; }
 .ink .unit { font-size: 0.86em; }
@@ -188,6 +190,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .blocks li { flex: 1; height: 38px; border: 2px solid var(--print); background: #ffffff59; transition: transform 0.5s, background 0.3s; }
 .blocks .you, .blocks .paid { background: var(--you); border-color: var(--you); }
 .blocks .paid::after { content: '✓'; display: grid; place-items: center; height: 100%; color: #fff; font-weight: 700; }
+.blocks .head { background: #1b3fb83d; border-color: var(--you); }
 .blocks .red { background: var(--lent); border-color: var(--lent); }
 .blocks .idea { background: linear-gradient(var(--you) 62%, var(--lent) 62%); border: 0; }
 .blocks .hole { background: none; border: 2px dashed var(--lent); }

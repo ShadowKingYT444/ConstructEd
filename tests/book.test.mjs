@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { borrow, day, doneMoves, isDue, newSheet, nextMove, paid, settle, shaky, steps } from '../src/book.ts'
+import { borrow, day, doneMoves, inHead, isDue, newSheet, nextMove, paid, settle, shaky, steps } from '../src/book.ts'
 import { readAnswer, readGuide } from '../src/bring.ts'
 import { build, starters } from '../src/pages.ts'
 
@@ -64,4 +64,18 @@ test('a study guide becomes problems, with a reason for every line that does not
   assert.equal(got[4].ref.p.item, 'coat')
   assert.deepEqual(readGuide('An isosceles triangle has two sides of 10 cm and a base of 16 cm. Find its area.')[0].ref.p, { s: 10, b: 16 })
   assert.ok(readGuide('A ball is kicked at 18 m/s at 50°. How far does it go?')[0].why)
+})
+
+test('homework in other letters, pairs of equations and right triangles become pages', () => {
+  const got = readGuide('Solve 3n - 7 = 11.\n2x + y = 11\nx - y = 1\nSolve 3x + 2y = 16 and x + 2y = 8.\nA right triangle has legs of 6 cm and 8 cm. Find the hypotenuse.\nThe hypotenuse of a right triangle is 13 cm and one leg is 5 cm. Find the other leg.\nFind the area of a right triangle with legs 3 and 4.\n2a + 3b = 6')
+  assert.deepEqual(got.map((f) => (f.ref ? f.ref.family : 'refused')), ['linear', 'system', 'system', 'right', 'right', 'refused', 'refused'])
+  assert.deepEqual(got[3].ref.p, { a: 6, b: 8 })
+  assert.deepEqual(got[4].ref.p, { a: 5, c: 13 })
+  assert.match(build(got[0].ref).prompt, /3n/)
+})
+test('steps done in the head are told apart from a bare answer', () => {
+  const sheet = (lines, ref = starters[0]) => ({ ...newSheet(ref), entries: lines.map(([text, move], i) => ({ id: `${i}`, t: 0, by: 'you', kind: 'line', text, move, status: 'ok', note: '' })) })
+  assert.deepEqual(inHead(sheet([['A = 60', 'area']])), [])
+  assert.deepEqual(inHead(sheet([['h^2 = 144', 'setup'], ['h = 12', 'solve']])), ['draw'])
+  assert.deepEqual(inHead(sheet([['A = 1/2*10*12 = 60', 'area']])).sort(), ['draw', 'setup', 'solve'])
 })

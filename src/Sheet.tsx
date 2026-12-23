@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { readLine } from './math.ts'
 import { build } from './pages.ts'
 import type { Pt } from './pages.ts'
 import { answer, judgeLine, judgeStroke } from './check.ts'
 import type { Reply } from './check.ts'
 import { readAnswer } from './bring.ts'
-import { borrow, date, doneMoves, loansOn, nextMove, paid, shaky, steps, uid } from './book.ts'
+import { borrow, date, doneMoves, inHead, loansOn, nextMove, paid, shaky, steps, uid } from './book.ts'
 import type { Book, Entry, From, Loan, Sheet } from './book.ts'
 import { Figure, tutorStroke } from './Figure.tsx'
 import type { Mark } from './Figure.tsx'
@@ -26,7 +27,7 @@ function Slip({ loan }: { loan: Loan }) {
   )
 }
 
-export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone: (loan: Loan) => void; newPage: () => void; example?: () => void; readOnly?: boolean }) {
+export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone?: (loan: Loan) => void; newPage: () => void; example?: () => void; readOnly?: boolean }) {
   const page = useMemo(() => build(sheet.ref), [sheet.ref])
   const [draft, setDraft] = useState('')
   const [note, setNote] = useState<{ bad?: boolean; text: string } | null>(null)
@@ -48,6 +49,16 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const lifted = sheet.lifted && onPage.length > 0
   const { owed: owedMoves, falls } = shaky(book, sheet)
   const taken = steps(book, sheet)
+  const head = inHead(sheet).filter((id) => !taken.some((x) => x.id === id))
+  const way = useMemo(() => {
+    for (const e of sheet.entries.filter((x) => x.kind === 'line'))
+      try {
+        const said = page.way?.(readLine(page.read?.(e.text) ?? e.text, page.names, page.units))
+        if (said) return said
+      } catch {
+        /* a sketch or an old line that no longer reads */
+      }
+  }, [sheet.entries, page])
   const loanFor = (move?: string) => loans.find((l) => l.move === move)
   const nudged = next && sheet.nudges.some((n) => n.move === next.id)
   const idea = next && loanFor(next.id)
@@ -96,7 +107,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
 
   const write = (text: string, by: 'you' | From = helper ? 'helper' : 'you') => {
-    const mark = judgeLine(page, text, doneMoves(sheet))
+    const mark = judgeLine(page, text, doneMoves(sheet), sheet.entries.map((e) => e.text))
     if (mark.status === 'huh' || mark.status === 'no') return setNote({ bad: true, text: mark.note })
     add([entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? borrow(b, sheet, mark.move, 'ink', by) : b))
     setPasted(false)
@@ -150,9 +161,9 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
         </header>
         {page.figure && (
           <div className="fig-wrap">
-            <Figure page={page} marks={marks} onStroke={readOnly || lifted || page.figure.kind === 'ladder' ? undefined : stroke} />
+            <Figure page={page} marks={marks} onStroke={readOnly || lifted || page.moves[0].ink !== 'draw' ? undefined : stroke} />
             {drawLoan && paid(drawLoan) && upTo === null && <div className={`taped ${page.figure.kind}`}><Slip loan={drawLoan} /></div>}
-            {!readOnly && !lifted && page.figure.kind !== 'ladder' && !doneMoves(sheet).includes('draw') && <p className="caption">Draw on the figure. Drag, or tap two points.</p>}
+            {!readOnly && !lifted && page.moves[0].ink === 'draw' && !doneMoves(sheet).includes('draw') && <p className="caption">Draw on the figure. Drag, or tap two points.</p>}
           </div>
         )}
         <div className="work">
@@ -220,7 +231,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
                   onSubmit={(e) => {
                     e.preventDefault()
                     if (!question.trim()) return
-                    setReply(answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move))
+                    setReply(answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move, next))
                     setQuestion('')
                   }}
                 >
@@ -244,8 +255,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
         <ol className="blocks">
           {page.moves.map((m) => {
             const s = taken.find((x) => x.id === m.id)
-            const state = !s ? 'blank' : lifted && owedMoves.has(m.id) ? 'hole' : lifted && falls.has(m.id) ? 'drop' : s.state === 'ink' ? 'red' : s.state
-            return <li key={m.id} className={state} title={s ? `${m.name}: ${state === 'you' || state === 'paid' ? 'yours' : 'borrowed'}` : 'Not done yet'} />
+            const state = !s ? (head.includes(m.id) || (way && !next) ? 'head' : 'blank') : lifted && owedMoves.has(m.id) ? 'hole' : lifted && falls.has(m.id) ? 'drop' : s.state === 'ink' ? 'red' : s.state
+            return <li key={m.id} className={state} title={s ? `${m.name}: ${state === 'you' || state === 'paid' ? 'yours' : 'borrowed'}` : state === 'head' ? 'Done in your head' : 'Not done yet'} />
           })}
         </ol>
         {!taken.length && (
@@ -258,7 +269,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
         {!taken.length && example && <button className="solid big" onClick={example}>See it on an example</button>}
         {!lifted && taken.length > 0 && (
           <p className="tally">
-            {!onPage.length ? (next ? `${mine} of ${page.moves.length} steps so far, all yours.` : taken.length < page.moves.length ? `Finished. ${page.moves.length - taken.length} of ${page.moves.length} steps are not on the page, so it cannot show whose they were.` : 'Finished, and every step is yours. There is nothing to lift.')
+            {!onPage.length ? (next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
+            : way ? `Finished, and every line is yours. ${way}`
+            : taken.length + head.length < page.moves.length ? 'Finished, and the answer is yours. The page cannot show how you got it, so add a line if someone will read this.'
+            : head.length ? `Finished, and every line is yours. You did ${head.length} ${head.length === 1 ? 'step' : 'steps'} in your head.`
+            : 'Finished, and every step is yours. There is nothing to lift.')
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`}
           </p>
         )}
@@ -268,7 +283,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
           <ul className="owed">
             {onPage.map((l, i) => (
               <li key={l.id}>
-                {readOnly ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className={i ? 'quiet big' : 'solid big'} onClick={() => alone(l)}>Do step {page.moves.findIndex((m) => m.id === l.move) + 1} alone</button>}
+                {!alone ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className={i ? 'quiet big' : 'solid big'} onClick={() => alone(l)}>Do step {page.moves.findIndex((m) => m.id === l.move) + 1} alone</button>}
               </li>
             ))}
           </ul>

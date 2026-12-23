@@ -5,7 +5,7 @@ export type Node =
   | { k: 'num'; v: number; s: string }
   | { k: 'var'; n: string; s: string }
   | { k: 'bin'; op: '+' | '-' | '*' | '/' | '^'; a: Node; b: Node; s: string }
-  | { k: 'neg'; a: Node }
+  | { k: 'neg'; a: Node; s?: string }
   | { k: 'fn'; n: 'sin' | 'cos' | 'tan' | 'sqrt'; a: Node }
   | { k: 'par'; a: Node }
   | { k: 'unit'; a: Node; s: string }
@@ -32,6 +32,7 @@ export function tidy(raw: string) {
     .replace(/³/g, '^3')
     .replace(/½/g, '1/2')
     .replace(/≈|≃|~=/g, '=')
+    .replace(/(?<=\d) x (?=\d)/gi, ' · ')
     .replace(/\+\/-|(?<=[=( ])\+-(?= ?[\d(√s])/g, '±')
     .replace(/(?<=[\d%)]) of (?=[a-z\d$(])/gi, ' · ')
     .replace(/\s+/g, ' ')
@@ -84,6 +85,7 @@ class Reader {
     for (;;) {
       if (this.eat('+')) a = { k: 'bin', op: '+', a, b: this.product(), s: '+' }
       else if (this.eat('-')) a = { k: 'bin', op: '-', a, b: this.product(), s: '−' }
+      else if (this.eat('±')) a = { k: 'bin', op: '+', a, b: this.product(), s: '±' }
       else return a
     }
   }
@@ -102,6 +104,7 @@ class Reader {
   }
   signed(): Node {
     if (this.eat('-')) return { k: 'neg', a: this.signed() }
+    if (this.eat('±')) return { k: 'neg', a: this.signed(), s: '±' }
     if (this.eat('+')) return this.signed()
     return this.power()
   }
@@ -131,6 +134,7 @@ class Reader {
       return { k: 'par', a }
     }
     const run = this.rest.match(/^[a-zθ']+/i)?.[0]
+    if (run && !this.known(run) && /^(mm|cm|km|m|ft|in|s|sec|h|kg|g)$/i.test(run) && /\d\s*$/.test(this.src.slice(0, this.i))) throw new Unreadable(`This page does not use the unit “${run}”.`)
     if (run && !this.known(run)) throw new Unreadable(`“${run}” is not on this page.`)
     const fn = this.take(fns)
     if (fn) {
@@ -152,7 +156,8 @@ class Reader {
 
 const num = (v: number, s = String(v)): Node => ({ k: 'num', v, s })
 
-export function readLine(raw: string, names: Names, shortUnits: string[] = []): Line {
+/** With `typed`, a ± stays one statement, the way it was written. */
+export function readLine(raw: string, names: Names, shortUnits: string[] = [], typed = false): Line {
   const parts: Node[][] = []
   // On a page with no x of its own, "5 x 12" is a multiplication.
   const times = names.some(([p]) => p.test('x')) ? '$&' : '·'
@@ -161,7 +166,7 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = []): 
     .split(/\s*(?:\bor\b|\band\b|;|,(?=\s*[a-z]\s*=)|,(?=\s*-?\d{1,2}(?!\d)))\s*/i)) {
     if (!piece) continue
     // "x = (5 ± 1)/2" is two statements written as one.
-    if (piece.includes('±')) {
+    if (piece.includes('±') && !typed) {
       for (const sign of ['+', '-']) parts.push(readLine(piece.replace(/= ?±/, sign === '+' ? '= ' : '= -').replace('±', sign), names, shortUnits).parts[0])
       continue
     }

@@ -18,7 +18,7 @@ const cases = {
   ],
   launch: [
     ['vy = 20 sin 35', 'ok:part'], ['vy = 20sin(35°) = 11.5 m/s', 'ok:part'], ['0 = 11.5 - 9.8t', 'work'], ['t = vy/g', 'work'], ['0 = 11.5t - 4.9t^2', 'ok:time'], ['t = 0 or t = 2.34', 'ok:total'], ['t = 2*11.5/9.8', 'ok:time'],
-    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'work'], ['v sin(35)', 'ok:part'], ['vy = 20 sin(35) m/s', 'ok:part'], ['total time = 2.34 s', 'ok:total'], ['vsin35', 'ok:part'], ['v cos(35)', 'work'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
+    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'work'], ['v sin(35)', 'ok:part'], ['vy = 20 sin(35) m/s', 'ok:part'], ['total time = 2.34 s', 'ok:total'], ['vsin35', 'ok:part'], ['v cos(35)', 'huh'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
   ],
   tangent: [
     ["f'(x) = 2x - 4", 'ok:derive'], ['dy/dx = 2x − 4', 'ok:derive'], ['m = 2(3) - 4 = 2', 'ok:slope'], ["f'(3) = 2", 'ok:slope'],
@@ -111,10 +111,58 @@ test('the wrong verdicts the first judge found stay fixed', () => {
 })
 
 test('the crash and the wrong verdicts the third judge found stay fixed', () => {
-  for (const half of ['3x-12', 'x+6']) assert.equal(judgeLine(page('linear'), half).status, 'work', half)
+  for (const half of ['3x-12', 'x+6']) assert.match(judgeLine(page('linear'), half).note, /^That is the (left|right) side/)
   assert.equal(judgeLine(page('linear'), 'x^2 = 81').move, undefined)
   assert.equal(judgeLine(page('percent'), '0.8 x p = 48').move, 'setup')
   assert.equal(judgeLine(page('percent'), 'p x 0.8 = 48').move, 'setup')
   assert.equal(judgeLine(page('tangent'), 'c = -6').status, 'work')
   assert.equal(judgeLine(page('tangent'), 'y = 2x + c').status, 'work')
+})
+
+const eq = (text) => build(equationRef(text).ref)
+const table = (name, p, rows) => {
+  for (const [line, want, ...seen] of rows)
+    test(`${name}: ${line} is ${want}`, () => {
+      const m = judgeLine(p, line, [], seen)
+      assert.equal(m.move ? `${m.status}:${m.move}` : m.status, want, m.note)
+    })
+}
+table('system', page('system'), [
+  ['3x = 12', 'ok:combine'], ['2x + x = 11 + 1', 'ok:combine'], ['2(y + 1) + y = 11', 'ok:combine'], ['x = 12/3', 'ok:combine'],
+  ['x = 4', 'ok:first'], ['y = 3', 'ok:first'], ['x = 4, y = 3', 'ok:both'], ['y = 3', 'ok:both', 'x = 4'], ['x = 4', 'ok:both', 'y = 3'], ['x = 4', 'ok:first', 'x = 4'],
+  ['y = 11 - 2x', 'work'], ['x = y + 1', 'work'], ['2*4 + y = 11', 'ok:combine'], ['3x = 10', 'no'], ['x = 10', 'no'], ['x = 3', 'no'], ['y = 4', 'no'], ['x = 4, y = 2', 'no'], ['x = y - 1', 'no'], ['4 - 3 = 1', 'work'], ['3x', 'huh'],
+])
+table('right', page('right'), [
+  ['x^2 + 5^2 = 13^2', 'ok:setup'], ['x^2 = 169 - 25', 'ok:setup'], ['x² = 144', 'ok:setup'], ['5^2 + b^2 = 13^2', 'ok:setup'], ['x = sqrt(144)', 'ok:setup'], ['x = 12', 'ok:solve'], ['x = 12 cm', 'ok:solve'], ['12', 'ok:solve'], ['x = √144 = 12', 'ok:solve'],
+  ['x = 8', 'no'], ['x^2 = 13^2 + 5^2', 'no'], ['x = 144', 'no'], ['x = 72', 'no'], ['x = 18', 'no'], ['169 - 25 = 144', 'work'],
+])
+table('right, longest side', build({ family: 'right', p: { a: 6, b: 8 } }), [['x^2 = 6^2 + 8^2', 'ok:setup'], ['c^2 = 36 + 64', 'ok:setup'], ['hypotenuse = 10', 'ok:solve'], ['x = 14', 'no'], ['x = 100', 'no'], ['x^2 + 6^2 = 8^2', 'no'], ['x = 5.29', 'no']])
+table('fractions', eq('x/3 + 2 = 7'), [['x/3 = 5', 'ok:gather'], ['x = 15', 'ok:value'], ['x = 5*3 = 15', 'ok:value'], ['x + 6 = 21', 'work'], ['x/3 = 9', 'no'], ['x = 5/3', 'no']])
+table('fraction over a bracket', eq('(x + 1)/2 = 4'), [['x + 1 = 8', 'ok:open'], ['x = 8 - 1', 'ok:gather'], ['x = 7', 'ok:value'], ['x + 1 = 4', 'no'], ['x + 1 = 2', 'no']])
+table('another letter', eq('6 = 2(n + 1)'), [['6 = 2n + 2', 'ok:open'], ['2n = 4', 'ok:gather'], ['n = 2', 'ok:value'], ['n = 3', 'no'], ['x = 2', 'huh'], ['2n + 2', 'huh']])
+table('already factored', eq('(x+1)(x+2) = 0'), [['x = -1 or x = -2', 'ok:roots'], ['x = 1 or x = 2', 'no'], ['x + 1 = 0', 'work']])
+table('tangent, at the point', page('tangent'), [['y=3²-4*3+3=0', 'work'], ['dy/dx = 2', 'ok:slope'], ["f'(x) = 2x - 4 = 2", 'no'], ['c = 3', 'no'], ['m = 2 x 3 - 4', 'ok:slope'], ['y = 2(3) + b', 'work'], ['dy/dx = 6', 'no']])
+
+test('no page ever shows a rounded third, and each speaks in its own letter', () => {
+  for (const text of ['x/3 + 2 = 7', 'x/7 = 2x/3 - 11', '2x/3 + 1 = 5', '(2x + 1)/3 = x - 4', '3n - 7 = 11', '5 - t = 2t + 1/2'])
+    for (const m of eq(text).moves) {
+      assert.doesNotMatch(m.ink + m.ask + m.idea, /\d\.\d{3}/, text)
+      if (/n/.test(text)) assert.doesNotMatch(m.ink + m.ask + m.idea + m.why + m.nudge, /(?<![a-z])x(?![a-z])/, text)
+    }
+})
+test('a question with a claim in it gets checked, and a why gets a reason', () => {
+  const ask = (f, q, next) => answer(page(f), q, undefined, page(f).moves[next ?? 0]).say
+  assert.match(ask('triangle', 'why can i not use 13 as the height?'), /slanted side/)
+  assert.match(ask('triangle', "why can't h be 13"), /slanted side/)
+  assert.match(ask('triangle', 'is the height 13?'), /^No.*slanted/)
+  assert.match(ask('triangle', 'is the height 12?'), /^Yes/)
+  assert.match(ask('triangle', 'is it 60?', 3), /^Yes/)
+  assert.match(ask('triangle', 'why do we divide by 2?'), /half of that box/)
+  assert.match(ask('triangle', 'what is the area of a circle?'), /not part of this problem/)
+  assert.match(ask('launch', 'should i use sin or cos?', 1), /Let this decide it/)
+  assert.match(ask('launch', 'why sin and not cos?', 1), /./)
+  assert.match(ask('percent', 'why cant i just add 20% back?'), /different number/)
+  assert.match(ask('linear', 'why does the sign change?'), /does not jump/)
+  assert.match(ask('system', 'why can i add the equations?'), /keeps the result true/)
+  assert.match(ask('right', 'why cant i just add the sides?'), /around a corner/)
 })

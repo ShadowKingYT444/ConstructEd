@@ -40,7 +40,7 @@ export function Alone({ loan, save, leave }: { loan: Loan; save: (l: Loan) => vo
     save(settle(loan, attempt))
   }
   const line = (text: string) => {
-    const mark = judgeLine(page, text, before.map((m) => m.id))
+    const mark = judgeLine(page, text, before.map((m) => m.id), before.map((m) => m.ink))
     if (mark.status === 'huh') return setNote(mark.note)
     if (mark.status === 'no') return hand(false, mark.note, text)
     const reached = page.moves.findIndex((m) => m.id === mark.move)

@@ -33,13 +33,14 @@ function App() {
   }, [])
   const leave = (sheetId: string) => {
     setTest(null)
-    show(sheetId)
+    if (!demo) show(sheetId)
     scrollTo(0, 0)
     if (history.state?.exam) history.back()
   }
 
   const sheet = book.sheets.find((s) => s.id === book.open)!
-  const loan = book.loans.find((l) => l.id === test)
+  const loan = (demo ?? book).loans.find((l) => l.id === test)
+  const back = demo && paid(demo.loans[0])
   const open = book.loans.filter((l) => !paid(l) || isDue(l)).length
   const alone = (l: Loan) => {
     setTest(l.id)
@@ -71,22 +72,33 @@ function App() {
         )}
       </header>
       {!kept && <p className="warn">This browser is not saving your pages. They will be gone when you close it.</p>}
-      {demo ? (
-        <main>
-          <div className="example"><p><b>An example written by the app.</b> Two lines are blue, one is borrowed. Lift the red ink and watch the blue lines.</p><button className="quiet" onClick={() => setDemo(null)}>Now let me try</button></div>
-          <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={() => {}} newPage={() => {}} readOnly />
-        </main>
-      ) : loan ? (
+      {loan ? (
         <Alone
           key={loan.id}
           loan={loan}
-          save={(l) => setBook((b) => ({ ...b, loans: b.loans.map((x) => (x.id === l.id ? l : x)) }))}
+          save={(l) => {
+            const put = (b: Book) => ({ ...b, loans: b.loans.map((x) => (x.id === l.id ? l : x)) })
+            if (demo) setDemo(put(demo))
+            else setBook(put)
+          }}
           leave={() => leave(loan.sheet)}
         />
+      ) : demo ? (
+        <main>
+          <div className="example">
+            <p>
+              {back ? <><b>That is the whole idea.</b> You did the missing step with no help, so the page stands again. Your own pages work the same way.</>
+              : demo.sheets[0].lifted ? <><b>One borrowed line was holding up two of yours.</b> Now do that step yourself, on new numbers.</>
+              : <><b>An example written by the app.</b> Two lines are blue, one is borrowed. Lift the red ink and watch the blue lines.</>}
+            </p>
+            <button className={back ? 'solid' : 'quiet'} onClick={() => setDemo(null)}>Now let me try</button>
+          </div>
+          <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={alone} newPage={() => {}} readOnly />
+        </main>
       ) : view === 'card' ? (
         <LoanCard book={book} alone={alone} open={show} close={() => setView('page')} />
       ) : (
-        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={alone} newPage={() => setBring(true)} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
+        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={shared ? undefined : alone} newPage={() => setBring(true)} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
       )}
       {bring && (
         <Bring

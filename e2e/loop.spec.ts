@@ -155,6 +155,14 @@ test('the example falls apart in one tap, says what it is, and leaves the loan c
   await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
   await expect(page.locator('.line.falls')).toHaveCount(2)
   await expect(page.getByRole('heading', { name: 'No step is left standing' })).toBeVisible()
+  // The visitor pays the example back with their own line, on new numbers.
+  await page.getByRole('button', { name: 'Do step 1 alone' }).click()
+  const [, k, sign, d, c, e] = (await page.locator('.exam .prompt').innerText()).match(/Solve (\d+)\(x ([+−]) (\d+)\) = (\d+)x [+−] (\d+)/)!
+  await page.getByLabel('Your line').fill(`${k}x ${sign} ${Number(k) * Number(d)} = ${c}x ${(await page.locator('.exam .prompt').innerText()).match(/x ([+−]) \d+$/)![1]} ${e}`)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.stamp')).toContainText('Paid back')
+  await page.getByRole('button', { name: 'Tape it into my page' }).click()
+  await expect(page.getByText('That is the whole idea.')).toBeVisible()
   await page.getByRole('button', { name: 'Now let me try' }).click()
   await expect(page.locator('.line.you.now')).toBeVisible()
   await expect(page.locator('.card-tab b')).toHaveCount(0)

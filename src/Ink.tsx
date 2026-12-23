@@ -18,7 +18,7 @@ export function Ink({ text, page }: { text: string; page: Page }) {
       case 'var':
         return /^v_?[xy]0?$/i.test(n.s) ? [t(n.s[0]), <sub key={`s${i}`}>{t(n.s.replace(/^v_?/i, ''))}</sub>] : t(n.s.replace(/'/g, '′'))
       case 'neg':
-        return [t('−'), draw(n.a)]
+        return [t(n.s ?? '−'), draw(n.a)]
       case 'par':
         return [t('('), draw(n.a), t(')')]
       case 'unit':
@@ -41,7 +41,8 @@ export function Ink({ text, page }: { text: string; page: Page }) {
     }
   }
   try {
-    const line = readLine(text, page.names, page.units)
+    // "0.8 x p" is a multiplication on a page whose unknown is p.
+    const line = readLine(page.ref.family === 'percent' ? text.replace(/([\dp%)]) x (?=[\dp$(])/gi, '$1 · ') : text, page.names, page.units, true)
     return (
       <span className="ink">
         {line.parts.map((sides, p) => (

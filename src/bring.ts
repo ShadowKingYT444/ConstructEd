@@ -2,7 +2,7 @@
 import { isName, isPlain, mentions, poly, readLine } from './math.ts'
 import { judgeLine } from './check.ts'
 import type { Mark } from './check.ts'
-import { xNames } from './pages.ts'
+import { plane, xNames } from './pages.ts'
 import type { Page, Ref } from './pages.ts'
 
 export function plain(text: string) {
@@ -28,19 +28,40 @@ const find = (text: string, ...patterns: string[]) => {
 }
 
 export function equationRef(text: string): { ref?: Ref; why?: string } {
-  const eq = text.replace(/[−–]/g, '-').replace(/²/g, '^2').trim()
+  let eq = text.replace(/[−–]/g, '-').replace(/²/g, '^2').trim()
+  // Homework about n, t or y is the same equation. The page gives the letter back when it speaks.
+  const letters = [...new Set((eq.replace(/sqrt|sin|cos|tan/gi, '').match(/(?<![a-z])[a-z](?![a-z])/gi) ?? []).map((c) => c.toLowerCase()))]
+  const v: Record<string, string> = letters.length === 1 && letters[0] !== 'x' ? { v: letters[0] } : {}
+  if (letters.length > 1) return { why: 'There is more than one letter in this equation. With two letters I need two equations.' }
+  if ('v' in v) eq = eq.replace(new RegExp(`(?<![a-z])${letters[0]}(?![a-z])`, 'gi'), 'x')
   try {
     const { parts } = readLine(eq, xNames)
     if (parts.length !== 1 || parts[0].length !== 2) return { why: 'Needs one equals sign.' }
-    if (!mentions(parts[0], 'x')) return { why: 'There is no x to solve for.' }
+    if (!mentions(parts[0], 'x')) return { why: 'There is no letter to solve for.' }
     const [l, r] = parts[0].map((s) => poly(s))
     if (!l || !r) return { why: 'I can check linear and quadratic equations so far.' }
     const [a, b, c] = l.map((v, i) => v - r[i])
     if (parts[0].some((n) => isName(n, 'x')) && parts[0].some(isPlain)) return { why: 'This one is already solved.' }
-    if (a === 0) return b === 0 ? { why: 'x cancels out of this one.' } : { ref: { family: 'linear', p: { eq } } }
-    return b * b - 4 * a * c < 0 ? { why: 'This one has no real answer.' } : { ref: { family: 'quadratic', p: { eq } } }
+    if (a === 0) return b === 0 ? { why: 'x cancels out of this one.' } : { ref: { family: 'linear', p: { eq, ...v } } }
+    return b * b - 4 * a * c < 0 ? { why: 'This one has no real answer.' } : { ref: { family: 'quadratic', p: { eq, ...v } } }
   } catch (error) {
     return { why: error instanceof Error ? error.message : 'I cannot read this.' }
+  }
+}
+
+/** "2x + y = 11 and x − y = 1", on one line or two. */
+export function systemRef(text: string): { ref?: Ref; why?: string } | null {
+  const eqs = text.replace(/[−–]/g, '-').split(/\band\b|[,;&]|\n/i).map((t) => t.replace(/^.*?:/, '').replace(/^\s*(solve|find x and y|the system|simultaneous\w*|if|when|given|for x|equations?|of|\s)*/i, '').replace(/[.?]\s*$/, '').trim()).filter((t) => t.includes('='))
+  if (eqs.length !== 2 || !eqs.every((t) => /[a-z]/i.test(t)) || !/x/i.test(eqs.join()) || !/y/i.test(eqs.join())) return null
+  try {
+    const [p, q] = eqs.map(plane)
+    if (!p || !q) return { why: 'I can check pairs of straight-line equations in x and y so far.' }
+    if ([...p, ...q].some((v) => !Number.isInteger(Number(v.toFixed(9))))) return { why: 'I can check pairs of equations with whole numbers so far.' }
+    if ([p, q].some((r) => !r[0] || !r[1])) return { why: 'One of these lines has only one letter, so it can be solved on its own.' }
+    if (Math.abs(p[0] * q[1] - q[0] * p[1]) < 1e-9) return { why: 'These two lines never cross at a single point, so there is no one answer.' }
+    return { ref: { family: 'system', p: { e1: eqs[0], e2: eqs[1] } } }
+  } catch {
+    return null
   }
 }
 
@@ -56,6 +77,15 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   }
   const ladder = find(text, `${n} ?(?:m|ft|foot|feet|metre|meter)[^.]*ladder[^.]*?${n} ?(?:°|deg)`, `ladder[^.]*?${n} ?(?:m|ft|foot|feet)[^.]*?${n} ?(?:°|deg)`)
   if (ladder) return { ref: { family: 'ladder', p: { length: ladder[0], angle: ladder[1], want: /far|foot of|base/i.test(text) ? 'foot' : 'top' } } }
+  if (/right[- ](?:angled )?triangle|hypotenuse/i.test(text)) {
+    if (/area|perimeter|\bangles?\b.*(find|what)|(find|what)[^.?]*\bangles?\b/i.test(text)) return { why: 'I can check the missing side of a right triangle so far, not its area or angles.' }
+    const nums = (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+    const long = find(text, `(?:hypotenuse|longest side)\\D{0,24}?${n}`, `${n} ?(?:cm|m|in|ft)?\\s*(?:long )?hypotenuse`)?.[0]
+    if (nums.length !== 2) return { why: 'I need exactly two sides of this right triangle.' }
+    if (long === undefined || /(find|what|how long|length of)[^.?]*(hypotenuse|longest)/i.test(text) && /legs?|short|sides/i.test(text)) return { ref: { family: 'right', p: { a: nums[0], b: nums[1] } } }
+    const leg = nums[0] === long ? nums[1] : nums[0]
+    return leg < long ? { ref: { family: 'right', p: { a: leg, c: long } } } : { why: 'The hypotenuse has to be the longest side.' }
+  }
   if (/triangle/i.test(text)) {
     const two = find(text, `two[^.]*?${n}[^.]*?(?:base|third)[^.\\d]*?${n}`, `base[^.\\d]*?${n}[^.]*?(?:two|equal)[^.\\d]*?(?:sides|legs)[^.\\d]*?${n}`)
     const s = two ? (/two[^.]*?\d[^.]*?(base|third)/i.test(text) ? [two[0], two[0], two[1]] : [two[1], two[1], two[0]]) : find(text, `${n}\\D{1,14}${n}\\D{1,24}${n}`)
@@ -81,15 +111,19 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
 /** Every line of a study guide, with the page it became or the reason it did not. */
 export function readGuide(text: string): Found[] {
   const out: Found[] = []
-  for (const chunk of plain(text).split(/\n+|(?<=[.?!])\s+(?=\(?\d+[.)]\s)/)) {
+  const rows = plain(text).split(/\n+|(?<=[.?!])\s+(?=\(?\d+[.)]\s)/)
+  // Two equations in x and y written under each other are one problem.
+  const pair = (t = '') => /=/.test(t) && /x/i.test(t) && /y/i.test(t) && !/tangent|curve|f\(/i.test(t) && !/\band\b|;/.test(t)
+  for (let i = 0; i + 1 < rows.length; i++) if (pair(rows[i]) && pair(rows[i + 1])) rows.splice(i, 2, `${rows[i].trim()} and ${rows[i + 1].replace(/^\s*(?:\(?\d+[.)]|[-•*])\s+/, '').trim()}`)
+  for (const chunk of rows) {
     const line = chunk.replace(/^\s*(?:\(?\d+[.)]|[-•*]|[a-h][.)])\s*/i, '').replace(/\s+/g, ' ').trim()
     if (line.length < 5 || !/\d/.test(line)) continue
-    const story = sentenceRef(line)
+    const story = systemRef(line) ?? sentenceRef(line)
     if (story) {
       out.push({ text: line, ...story })
       continue
     }
-    const eq = line.replace(/^(solve|find x|solve for x|factor and solve)( for x)?( if| when)?\s*[:.]?\s*/i, '').replace(/[.?]$/, '')
+    const eq = line.replace(/^(solve|find [a-z]|solve for [a-z]|factor and solve)( for [a-z])?( if| when)?\s*[:.]?\s*/i, '').replace(/[.?]$/, '')
     if (!eq.includes('=')) {
       if (/[?]|find|solve|calculate/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
       continue
@@ -114,7 +148,7 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
       for (let j = words.length; j > i; j--) {
         const bit = words.slice(i, j).join(' ').replace(/[.,;:]$/, '')
         if (!bit.includes('=') || (best && bit.length <= best.text.length)) continue
-        const mark = judgeLine(page, bit, done)
+        const mark = judgeLine(page, bit, done, lines.map((l) => l.text))
         if (mark.status !== 'huh') best = { text: bit, mark }
       }
     if (best) {
