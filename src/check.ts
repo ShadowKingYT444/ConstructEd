@@ -20,6 +20,7 @@ function plainly(page: Page, raw: string) {
 }
 
 export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
+  if (raw.length > 400) return { status: 'huh', note: 'That is too long for one line. Write one step on each line.' }
   let mark = judge(page, plainly(page, raw), done, seen)
   if (mark.status === 'no' && page.turned) mark = { ...mark, note: page.turned(raw, mark.note) }
   return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
@@ -219,6 +220,7 @@ function claimIn(page: Page, q: string) {
 
 /** `refused` is the line that is still in the box because it was not true. */
 export function answer(page: Page, question: string, lastDone?: string, next?: Move, refused?: { line: string; note: string }): Reply {
+  question = question.slice(0, 300)
   const asked = question.trim().toLowerCase()
   if (/\bwrong\b|mistake|\berror\b|\bwhy (?:not|isn.?t|is (?:it|that|this) not)\b/.test(asked) && !/\d/.test(asked)) return { say: refused ? `You wrote ${refused.line.replace(/-/g, '−')}. ${refused.note}` : 'Nothing on the page is wrong. A line that is not true stays in the box, with the reason under it.' }
   const reply = respond(page, question.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/−/g, '-'), lastDone, next)

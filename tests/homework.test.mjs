@@ -83,6 +83,34 @@ for (const [text, answer] of Object.entries(sentences))
 
 test('a question without numbers is refused out loud', () => assert.match(readGuide('What is the capital of France?')[0].why, /no numbers/))
 
+// Numbers that cannot happen are refused with the reason, and never opened as a page.
+const impossible = {
+  'Find the area of a circle with radius -5 cm': /negative/,
+  'Find the area of a circle with radius 0 cm': /0 in it/,
+  'A car travels 180 km in 0 hours. Find its speed.': /0 in it/,
+  'What percent of 0 is 20?': /0 in it/,
+  'A price goes up from $0 to $60. What is the percent increase?': /starts at 0/,
+  'A 5 m ladder makes an angle of 95° with the ground. How high up the wall does it reach?': /between 0° and 90°/,
+  'A shirt costs $40 and is on sale for 120% off. What is the sale price?': /drop by all/,
+  'Find the slope of the line through (2, 3) and (2, 3)': /same point/,
+  'Differentiate y = 5': /derivative is 0/,
+}
+for (const [text, why] of Object.entries(impossible))
+  test(`refused: ${text}`, () => {
+    const [found] = readGuide(text)
+    assert.equal(found.ref, undefined)
+    assert.match(found.why, why)
+  })
+test('endless lines are refused quickly and nothing breaks', () => {
+  const page = build(readGuide('Solve 5x + 3 = 28')[0].ref)
+  const deep = `${'('.repeat(3000)}x${')'.repeat(3000)} = 5`
+  assert.match(judgeLine(page, deep).note, /too long/)
+  assert.match(readGuide(deep)[0].why, /too long/)
+  const started = performance.now()
+  readAnswer(page, `${'word '.repeat(300)}x = 5 ${'word '.repeat(300)}`)
+  assert.ok(performance.now() - started < 1000)
+})
+
 const lines = (text, rows) =>
   test(`lines for: ${text}`, () => {
     const page = build(readGuide(text)[0].ref)

@@ -57,6 +57,7 @@ export function expressionRef(text: string): Read {
     if (got.terms && (splits(got.node!) || collect(got.terms).length < got.terms.length)) return expressionRef(`expand ${t}`)
     return { why: got.why ?? 'Say what to do with this one: factor it, differentiate it, or set it equal to something.' }
   }
+  if (/^(?:differentiate|derive)\s+(?:y ?= ?|f\(x\) ?= ?)?-?\d+(?:\.\d+)?\s*\.?$/i.test(t)) return { why: 'A number on its own never changes, so its derivative is 0. There is no step in it to check.' }
   const der = t.match(/^(?:differentiate|derive|(?:find|what is) (?:the )?(?:derivative|gradient|slope|dy\/dx|f'\(x\)|y')(?: of| for| if| when)?)\s*:?\s*(?:the (?:curve|function|graph)(?: of)? )?(?:(?:y|f\(x\)) ?= ?)?(.+)$/i)
   if (der && /[a-z]/i.test(der[1]) && !/\bline\b|through|points?\b/i.test(t)) {
     const [, e, x] = der[1].match(/^(.*?)(?:,? (?:at|when|where) (?:the point where )?x ?= ?(-?\d+))?$/i)!
@@ -118,7 +119,7 @@ export function formulaRef(text: string): Read {
     // "to 60 from 50" names the new value first.
     const turned = /\bto \$? ?\d[\d,.]*[^.?]{0,12}? from \$? ?\d/i.test(t)
     const [W, N] = turned ? [amounts[1], amounts[0]] : amounts
-    return W === N || !W ? { why: 'These two values are the same, so nothing changed.' } : { ref: { family: 'formula', p: { k: N > W ? 'grow' : 'drop', W, N } } }
+    return !W ? { why: 'It starts at 0, and nothing can be compared with 0.' } : W === N ? { why: 'These two values are the same, so nothing changed.' } : { ref: { family: 'formula', p: { k: N > W ? 'grow' : 'drop', W, N } } }
   }
   const k = newton ? 'force' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
   if (!k) return null

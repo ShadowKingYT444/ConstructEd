@@ -3,7 +3,7 @@ import { isName, isPlain, mentions, poly, readLine } from './math.ts'
 import { judgeLine } from './check.ts'
 import type { Mark } from './check.ts'
 import type { Node } from './math.ts'
-import { plane, xNames } from './pages.ts'
+import { build, plane, xNames } from './pages.ts'
 import { region } from './unequal.ts'
 import type { Page, Ref } from './pages.ts'
 
@@ -81,6 +81,7 @@ function lineRef(text: string): { ref?: Ref; why?: string } | null {
   const points = [...text.matchAll(/\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/g)].map((m) => [Number(m[1]), Number(m[2])])
   if (points.length !== 2 || !/line|slope|gradient|equation/i.test(text) || /distance|midpoint|perpendicular|parallel/i.test(text)) return null
   const [[x1, y1], [x2, y2]] = points
+  if (x1 === x2 && y1 === y2) return { why: 'These are two times the same point, so many lines go through it.' }
   if (x1 === x2) return { why: 'This line goes straight up, so it has no slope.' }
   return { ref: { family: 'slope', p: { x1, y1, x2, y2, ...(/equation|y ?= ?mx/i.test(text) ? {} : { want: 'slope' }) } } }
 }
@@ -240,7 +241,30 @@ export function readGuide(text: string): Found[] {
     out.push({ text: line, ...(whole.ref || !/is not on this page|cannot read/.test(whole.why ?? '') ? whole : (equationIn(eq) ?? whole)) })
   }
   const seen = new Set<string>()
-  return out.filter((f) => !seen.has(f.text) && seen.add(f.text)).slice(0, 40)
+  return out.filter((f) => !seen.has(f.text) && seen.add(f.text)).slice(0, 40).map((f) => {
+    const why = f.ref ? impossible(f.ref, f.text) : /call stack/.test(f.why ?? '') ? tooLong : undefined
+    return why ? { text: f.text, why } : f
+  })
+}
+
+const tooLong = 'This one is too long for me to check.'
+/** Numbers that cannot happen, such as a circle with no radius or a price that drops by more than all of it. */
+function impossible(ref: Ref, text: string): string | undefined {
+  if (text.length > 400) return tooLong
+  const [k, p] = [String(ref.p.k ?? ''), ref.p]
+  const shape = /^(tri|rect|per|trap|circle|round|box|tube)$/.test(k) || /^(triangle|right|ladder)$/.test(ref.family)
+  if (ref.family === 'formula' || shape || ref.family === 'launch') {
+    if (/(?:^|[\s=(])(?<!\d )[-−](?=\d)/.test(text)) return shape ? 'A length cannot be negative.' : 'I can only check this with positive numbers so far.'
+    const zero = Object.entries(p).some(([l, v]) => !/^(k|u|du|tu|want)$/.test(l) && Number(v) === 0)
+    if (zero && ref.family !== 'launch' && !(k === 'part' && Number(p.W ?? 1) !== 0)) return shape ? 'With a 0 in it there is no shape left to measure.' : 'With a 0 in it there is nothing to work out here.'
+  }
+  if (/^(ladder|launch)$/.test(ref.family) && !(Number(p.angle) > 0 && Number(p.angle) < 90)) return 'I can check angles between 0° and 90° here.'
+  if (k === 'off' && Number(p.p) >= 100) return 'A price cannot drop by all of it or more.'
+  try {
+    if (/Infinity|NaN/.test(build(ref).answer)) return 'These numbers do not lead to an answer.'
+  } catch {
+    return 'I cannot read this one.'
+  }
 }
 
 export type Pasted = { text: string; mark: Mark }
@@ -255,7 +279,7 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
     let best: { text: string; from: number; to: number } | null = null
     // The longest run of words that reads as maths wins, so sentences around an equation fall away.
     for (let i = 0; i < words.length; i++)
-      for (let j = words.length; j > i; j--) {
+      for (let j = Math.min(words.length, i + 40); j > i; j--) {
         const bit = words.slice(i, j).join(' ').replace(/[\s.,;:]+$/, '')
         // "At x = 2" must not turn into "= 2".
         if (!signs.test(bit) || (i && /^[=<>≤≥]/.test(bit)) || (best && bit.length <= best.text.length)) continue
