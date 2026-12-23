@@ -196,7 +196,7 @@ test('a line pasted into the blue pen asks who wrote it, and Back closes the exa
   await page.keyboard.press('Control+V')
   await page.keyboard.press('Enter')
   await expect(page.locator('.line.lent')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Someone else' }).click()
+  await page.getByRole('button', { name: 'Someone else', exact: true }).click()
   // The line uses the height, so the drawing it leans on is borrowed with it.
   await expect(page.locator('.line.lent')).toHaveCount(2)
   await expect(page.getByText('That skips a step.')).toBeVisible()

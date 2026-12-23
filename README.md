@@ -15,11 +15,11 @@ npm ci
 npm run dev
 ```
 
-`npm run build` writes a static site to `dist/`.
+`npm run build` writes a static site to `dist/`. `vercel.json` tells Vercel to do the same.
 
 ## The loop in 30 seconds
 
-1. On the triangle, press **Draw it for me**. The height appears in red and step 1 is on loan.
+1. Pick **Area of a triangle** and press **Draw it for me**. The height appears in red and step 1 is on loan.
 2. Write `h^2 + 5^2 = 13^2` and `h = 12`. Each line is checked and stays blue.
 3. Press **Lift the borrowed ink**. The red line leaves the page and your own lines fall, because they stood on it. A line that never used the red one stays.
 4. Press **Do line 1 alone**. The triangle has new sides and is turned. Draw the line that helps.
@@ -35,7 +35,10 @@ npm run dev
 | **Any helper** | Paste a chatbot's answer: every line is checked, wrong lines are left out, and the rest goes on your page in red. Reading a pasted answer, closing it and typing the line yourself still counts as borrowed. A step the answer skips goes on your card too, because the answer leans on it. A complete other method, such as Heron's formula, is paid back with a whole new problem. Or pass the pen to a person sitting next to you. |
 | **The exam book** | One borrowed step, new numbers, no help. The question does not name the step. A miss explains the error and shows the step, then gives you another problem. |
 | **The loan card** | Every borrowed step, each attempt at it alone, and the date it comes back: 1, 3, 7 and 21 days after each success. It comes back in another setting where it can, so a kite string takes the place of the ladder. A miss puts it back on loan. |
-| **Your homework** | Type an equation, paste a worksheet, or open a study guide as PDF or text. An instruction such as “Factor each expression” counts for every question under it, and columns, powers and stacked fractions in a PDF are read. It lists the problems it can check, gives a reason for each one it cannot, and keeps the sheet, so the next question is one press away. |
+| **Your homework** | Type a problem, or drop in a PDF, a Word file, slides, text or a photo. Everything is read in the browser and nothing is uploaded. A photo is shown next to what was read, so you can fix a misread power. An instruction such as “Factor each expression” counts for every question under it. It lists the problems it can check and gives a reason for each one it can't. |
+| **Threads** | Every problem is a thread with its lines, your questions and its checks. Search, rename, pin and delete them, with undo. |
+| **Checks for understanding** | Fifteen figures you can move, two of them in 3D. You say what you expect, move the figure to meet a target, and the code measures what you made. |
+| **Exam prep** | Set a date and tick the topics. Each day gets a short list: borrowed steps first, then topics that come back after a gap. Practice tests use new numbers and give no help, and a question you miss opens as a thread. It only counts what you did. It never predicts a grade. |
 | **For a tutor** | A link holds the whole page with both inks. The tutor can replay it in order and lift the ink too. No server is involved. |
 
 Seventeen kinds of problem:
@@ -59,13 +62,14 @@ No language model is used. [`math.ts`](src/math.ts) parses a typed line and puts
 npm run check
 ```
 
-This builds the app, runs the maths tests, then plays the full loop in Chrome at 390 and 1440 px. The tutor's lines on more than 1,000 generated problems go through the same code that checks students, and thousands of lines taken from a different problem have to be refused.
+This builds the app, runs the maths tests, then plays the full loop, the files, the checks and the exam plan in Chrome at 390 and 1440 px. The tutor's lines on more than 1,000 generated problems go through the same code that checks students, and thousands of lines taken from a different problem have to be refused.
 
 ## Limits
 
 - It checks the seventeen kinds of problem above, with one letter in an expression. Triangle area needs two equal sides, and pairs of equations need whole numbers.
 - It sees what happens on the page. Help taken elsewhere is only recorded if you paste it or pass the pen.
 - It has not been tested with students yet, so it makes no claim about learning gains. The [ConstructEd write-up](docs/constructed.md) has the evidence behind the idea and the plan to test it.
-- Pages are saved in this browser only.
+- Threads are saved in this browser only.
+- Photos have to be printed text. Handwriting is not read reliably.
 
 Built with AI assistance for code, tests and text. Fonts: Libre Franklin, Besley, Mynerve and Caveat, all under the Open Font License.

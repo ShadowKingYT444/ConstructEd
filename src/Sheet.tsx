@@ -352,7 +352,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                   <div>
                     <h3>Help from somewhere else</h3>
                     <button className="quiet chatbot" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
-                    <button className="quiet" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone’s helping me, so hand them the pen'}</button>
+                    <button className="quiet" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Hand someone else the pen'}</button>
                   </div>
                   {sheet.entries.some((e) => e.by === 'you') && <button className="link" onClick={undo}>Undo my last line</button>}
                 </div>
