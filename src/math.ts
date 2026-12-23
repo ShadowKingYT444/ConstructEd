@@ -155,7 +155,7 @@ class Reader {
       return { k: 'par', a }
     }
     const run = this.rest.match(/^[a-zθπ']+/i)?.[0]
-    if (run && !this.known(run) && /^(mm|cm|km|m|ft|in|s|sec|h|kg|g)$/i.test(run) && /\d\s*$/.test(this.src.slice(0, this.i))) throw new Unreadable(`This page does not use the unit “${run}”.`)
+    if (run && !this.known(run) && /^(mm|cm|km|m|ft|in|s|sec|h|kg|g)$/i.test(run) && /\d\s*$/.test(this.src.slice(0, this.i))) throw new Unreadable(`This page doesn’t use the unit “${run}”.`)
     if (run && !this.known(run)) throw new Unreadable(`“${run}” is not on this page.`)
     const fn = this.take(fns)
     if (fn) {
@@ -170,8 +170,8 @@ class Reader {
       const s = this.take(pattern)
       if (s) return { k: 'var', n, s }
     }
-    if (!this.rest) throw new Unreadable('This line is not finished.')
-    throw new Unreadable(`I cannot read “${this.rest[0]}”.`)
+    if (!this.rest) throw new Unreadable('This line isn’t finished.')
+    throw new Unreadable(`I can’t read “${this.rest[0]}”.`)
   }
 }
 
@@ -206,7 +206,7 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = [], t
       sides.push(reader.sum())
     }
     reader.space()
-    if (reader.rest.replace(/[.,]$/, '')) throw new Unreadable(`I cannot read “${reader.rest}”.`)
+    if (reader.rest.replace(/[.,]$/, '')) throw new Unreadable(`I can’t read “${reader.rest}”.`)
     parts.push(sides)
     rel.push(signs)
   }

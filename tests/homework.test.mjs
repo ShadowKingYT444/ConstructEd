@@ -127,7 +127,7 @@ lines('How far does a car go in 90 minutes at 40 mph?', { 'd = 40*1.5': /^ok/, '
 lines('A price goes up from $50 to $60. What is the percent increase?', { '20%': /^ok:value/, 'p = 10/60*100': /^no .*old one/, 'p = 10': /^no .*how much it changed/, 'p = 0.2': /^work .*as a percent/, '0.2': /^work/ })
 lines('Find the area of a circle with diameter 10 cm', { 'A = 79': /^ok:value/, 'A = 78': /^no/, 'A = 80': /^no/ })
 lines('What percent of 80 is 20?', { '20/80': /^work .*decimal/, '20/80 = 0.25': /^work/ })
-lines('A shirt costs $40 and is on sale for 25% off. What is the sale price?', { 30: /^ok:value/, 32: /^huh .*undoes a rise/, 10: /^huh .*taken off/, '40*0.25 = 10': /^work/, '40-0.25=39.75': /^no .*not money/, '40*0.75 = 30': /^ok|^work/ })
+lines('A shirt costs $40 and is on sale for 25% off. What is the sale price?', { 30: /^ok:value/, 32: /^huh .*undoes a rise/, 10: /^huh .*taken off/, '40*0.25 = 10': /^work/, '40-0.25=39.75': /^no .*isn’t money/, '40*0.75 = 30': /^ok|^work/ })
 lines('A 5 m ladder makes an angle of 65° with the ground. How high up the wall does it reach?', { 'h=453 cm': /^ok:value/, 'h = 453': /^no/ })
 lines('Work out 3/4 + 2/5', { '1 and 3/20': /^ok/ })
 lines('Solve 7 - 2x > 1', { 'x = 3': /^huh .*edge/ })
@@ -232,7 +232,7 @@ test('a price that moved in no known direction, or takes two steps, is refused w
 })
 lines('What percent of 80 is 12?', { '12 = p*80': /^ok:put/, 'p = 0.15': /^work .*as a percent/, 'p = 12/80 = 0.15': /^ok:alone/, 'p = 15': /^ok:value/, 'p = 0.51': /^no/ })
 lines('Find the voltage when the current is 2 A and the resistance is 2 ohms', { 'V = 2 + 2': /^work .*by luck/, 'V = 2 * 2': /^ok/, 'V = 4': /^ok:value/ })
-lines('Find the force on a 15 kg box with an acceleration of 8 m/s^2', { 'F = 15 + 105': /^work .*105 is not in the problem/, 'F = 15 * 8': /^ok:put/, 'F = 15*8 = 120': /^ok:value/ })
+lines('Find the force on a 15 kg box with an acceleration of 8 m/s^2', { 'F = 15 + 105': /^work .*105 isn’t in the problem/, 'F = 15 * 8': /^ok:put/, 'F = 15*8 = 120': /^ok:value/ })
 lines('Work out 2/3 + 1/4', { '22/24': /^work .*simpler/, '8/12 + 3/12': /^ok:common/, '11/12': /^ok:work/ })
 
 // Judge 14: lists of questions, and an answer that only repeats itself.
@@ -315,7 +315,7 @@ test('a printed page with two columns and powers is read in order', () => {
   const stacked = [['1.', 25.5, 558.4, 10.5, 7.9], [' ', 33.4, 558.4, 10.5, 2.6], ['𝑥', 37.1, 561.4, 7.4, 3.6], ['3', 36.7, 554.7, 7.4, 3.8], [' ', 40.5, 554.7, 7.4, 2], ['+ 2 = 5', 43.6, 558.4, 10.5, 34]]
   assert.equal(printed(stacked.map(([str, x, y, size, width]) => ({ str, width, transform: [size, 0, 0, size, x, y] }))), '1. x/3 + 2 = 5')
 })
-test('a numbered question that cannot be read is never dropped in silence', () => {
+test('a numbered question that can’t be read is never dropped in silence', () => {
   const found = readGuide('Convert each fraction to a decimal.\n1) 3/4\n2) 2/5')
   assert.equal(found.length, 2)
   assert.ok(found.every((f) => !f.ref && f.why))

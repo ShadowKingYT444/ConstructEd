@@ -37,7 +37,7 @@ export function bends(n: Node): [string, Node][] {
     const [k, s] = isSum(bare(b.b)) ? [b.a, bare(b.b)] : [b.b, bare(b.a)]
     if (isSum(s) && !isSum(bare(k))) {
       if (n.op === '-') out.push([minus, bin(s.op as '+', bin('-', n.a, bin('*', k, s.a)), bin('*', k, s.b))])
-      if (!mentions([a, k], 'x') && !isSum(a)) out.push([`Multiplying comes before ${n.op === '+' ? 'adding' : 'subtracting'}. The ${show(value(k, {}))} belongs to the bracket, so it cannot be joined with the ${show(value(a, {}))} first.`, bin('*', bin(n.op, n.a, k), s)])
+      if (!mentions([a, k], 'x') && !isSum(a)) out.push([`Multiplying comes before ${n.op === '+' ? 'adding' : 'subtracting'}. The ${show(value(k, {}))} belongs to the bracket, so it can’t be joined with the ${show(value(a, {}))} first.`, bin('*', bin(n.op, n.a, k), s)])
     }
   }
   return out

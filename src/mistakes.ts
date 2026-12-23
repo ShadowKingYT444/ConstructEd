@@ -39,7 +39,7 @@ export function linearHint(v: number, [a1, b1, a2, b2]: Sides, solved: boolean, 
   if (b1 && b2) says((b1 + b2) / k, kept)
   if (b1 && !b2) says(b1 / k, kept)
   if (a1 && a2) says(c / (a1 + a2), keptX)
-  if (a1 && b1 && !a2) says(b2 / (a1 + b1), `${show(b1)} and ${term(a1)} are not alike, so they cannot be joined into one term.`)
+  if (a1 && b1 && !a2) says(b2 / (a1 + b1), `${show(b1)} and ${term(a1)} aren’t alike, so they can’t be joined into one term.`)
   says(-c / k, 'One sign has flipped on the way.')
   if (b1 && !a2 && Math.abs(k) !== 1) says(b2 / k - b1, `Dividing by ${show(k)} has to reach every term, the ${show(Math.abs(b1))} as well.`)
   if (eq) { const [p, q] = eq.map(skipped); if (p || q) says((c - p + q) / k, bracketRule) }
@@ -68,7 +68,7 @@ export function leftOut(now: Sides, ref: Sides, eq?: [Node, Node]): string | und
   // 2(x + 3) + 4 = 20 turned into x + 3 + 4 = 10.
   if (eq) for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12]) for (const f of [1 / n, n]) for (const i of [1, 3]) for (const v of loners(eq[(i - 1) / 2])) {
     if (!v || same(v, ref[i]) || !ref.every((r, j) => same(now[j], j === i ? r * f + v * (1 - f) : r * f))) continue
-    return `You ${f > 1 ? 'multiplied' : 'divided'} by ${n}, but the ${show(Math.abs(v))} did not change. Every term on both sides has to be ${f > 1 ? 'multiplied' : 'divided'}.`
+    return `You ${f > 1 ? 'multiplied' : 'divided'} by ${n}, but the ${show(Math.abs(v))} didn’t change. Every term on both sides has to be ${f > 1 ? 'multiplied' : 'divided'}.`
   }
   const live = [0, 1, 2, 3].filter((i) => ref[i])
   for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20]) for (const f of [n, 1 / n, -n, -1 / n]) {
@@ -78,7 +78,7 @@ export function leftOut(now: Sides, ref: Sides, eq?: [Node, Node]): string | und
     const say = (list: number[]) => list.map((i) => (i % 2 ? show(Math.abs(ref[i])) : term(ref[i]).replace('0.33x', 'x/3').replace('0.5x', 'x/2').replace('0.25x', 'x/4').replace('0.2x', 'x/5'))).join(' and the ')
     const did = Math.abs(f) > 1 ? 'multiplied' : 'divided'
     const by = show(Math.abs(f) > 1 ? f : 1 / f)
-    return hit.length >= miss.length ? `You ${did} by ${by}, but the ${say(miss)} did not change. Every term on both sides has to be ${did}.` : `Only the ${say(hit)} was ${did} by ${by}. Every term on both sides has to be.`
+    return hit.length >= miss.length ? `You ${did} by ${by}, but the ${say(miss)} didn’t change. Every term on both sides has to be ${did}.` : `Only the ${say(hit)} was ${did} by ${by}. Every term on both sides has to be.`
   }
 }
 
@@ -94,7 +94,7 @@ export function badFraction(n: Node, got: number, times?: number): string | unde
   const under = parts.reduce((s, [, d]) => s + d, 0)
   const tops = parts.reduce((s, [t]) => s + t, 0)
   if (times) return same(got, tops) && !same(got, times * parts.reduce((s, [t, d]) => s + t / d, 0)) ? `You multiplied the right side by ${show(times)}. On the left only the bottoms went away. What is ${show(times)} times ${term(parts[0][0])}/${show(parts[0][1])}?` : undefined
-  return same(got, tops / under) || same(got, 1 / under) ? 'Fractions with different bottoms do not add up by adding the bottoms. Halves and thirds have to become the same kind of piece first.' : undefined
+  return same(got, tops / under) || same(got, 1 / under) ? 'Fractions with different bottoms don’t add up by adding the bottoms. Halves and thirds have to become the same kind of piece first.' : undefined
 }
 
 export type Curve = { l: Node; r: Node; a: number; b: number; c: number; roots: number[]; names: Names }
@@ -141,7 +141,7 @@ export function quadraticSlip(q: Line, { l, r, a, b, c, roots, names }: Curve, z
       const list: [number[], string][] = [
         [pair(-b, Math.sqrt(b * b + 4 * a * c), 2 * a), `Look under the root again. It is b² − 4ac, and here 4ac is ${show(4 * a * c)}.`],
         [[-b - Math.sqrt(D) / (2 * a), -b + Math.sqrt(D) / (2 * a)], 'The whole top is divided by 2a, and that includes −b.'],
-        [pair(-b, Math.sqrt(D), 1), 'That is only the top of the formula. All of it is divided by 2a.'],
+        [pair(-b, Math.sqrt(D), 1), 'That’s only the top of the formula. All of it is divided by 2a.'],
         ...(a !== 1 ? [[pair(-b, Math.sqrt(D), 2), `The bottom of the formula is 2a, and a is ${show(a)} here.`], [pair(-b, Math.sqrt(D), a), `The bottom of the formula is 2a, and a is ${show(a)} here.`]] as [number[], string][] : []),
         ...(D > 1 ? [[pair(-b, D, 2 * a), 'The formula takes the square root of b² − 4ac. That root is missing here.']] as [number[], string][] : []),
         [pair(b, Math.sqrt(b * b + 4 * a * c), 2 * a), `The formula starts with −b, and under the root it is b² − 4ac. Look at both signs again. Here b is ${show(b)} and c is ${show(c)}.`],
@@ -172,7 +172,7 @@ export function quadraticSlip(q: Line, { l, r, a, b, c, roots, names }: Curve, z
     const [B, C, H] = [b / a, c / a, inner[2]]
     const K = H * H - all[2]
     if (B && same(2 * H, B)) {
-      if (same(K, -C)) return `The bracket is right, but (x ${H < 0 ? '−' : '+'} ${show(Math.abs(H))})² also makes a ${show(H * H)} that was not there before. What keeps the two sides equal?`
+      if (same(K, -C)) return `The bracket is right, but (x ${H < 0 ? '−' : '+'} ${show(Math.abs(H))})² also makes a ${show(H * H)} that wasn’t there before. What keeps the two sides equal?`
       if (same(K, H * H + C)) return `The bracket is right. The ${show(Math.abs(C))} changed sides and kept its sign.`
     }
     if (B && same(H, B)) return `Multiply that bracket out. It has ${term(2 * B)} in the middle, and the problem has ${term(B)}.`
@@ -199,7 +199,7 @@ export function joined(q: Line, { a, b, c }: Curve): string | undefined {
   if (!u || !w || u[0] || w[0]) return
   const [B, C] = [u[1] - w[1], u[2] - w[2]]
   if (!same(Math.abs(B), Math.abs(a + b)) || !same(Math.abs(C), Math.abs(c)) || a + b === 0 || Math.abs(B) === 1) return
-  return `${term(a, 'x²')} and ${term(b)} are not alike, so they cannot be joined into one term.`
+  return `${term(a, 'x²')} and ${term(b)} aren’t alike, so they can’t be joined into one term.`
 }
 
 const flat = (l: Line): [number, number, number] | undefined => {

@@ -122,7 +122,7 @@ export const uses = (line: Line, ...given: number[]) => {
 /** At least one of the statements on the line ends with the finished value. */
 export const reaches = (line: Line, name: string) => line.parts.some((p) => either(p, (n) => isName(n, name)) && either(p, isPlain))
 const squared = (line: Line) => /\^|²/.test(line.raw)
-const unused = 'True, but it does not use the numbers in the problem, so it does not show where the answer comes from.'
+const unused = 'True, but it doesn’t use the numbers in the problem, so it doesn’t show where the answer comes from.'
 /** This number on its own, so 13 is not found inside 130 or 1.13. */
 const digit = (v: number) => new RegExp(`(?<![\\d.])${String(v).replace('.', '\\.')}(?!\\.?\\d)`)
 export const letter = (l: string, also = ''): [RegExp, string] => [new RegExp(`^(${also ? also + '|' : ''}${l})`, 'i'), l]
@@ -204,8 +204,8 @@ function triangle(p: Ref['p']): Page {
     ],
     aside: (seen) => {
       const text = seen.join(' ; ')
-      if (/(^|[^a-z])s ?=|\bs ?\(/i.test(text)) return 'You are using Heron’s formula. It needs no height, and each line of it gets checked. The help here goes by the height instead, so only borrow it if you want to change route.'
-      if (/cos|sin/i.test(text)) return 'You are using an angle. That works without a height, and each line gets checked. The help here goes by the height instead, so only borrow it if you want to change route.'
+      if (/(^|[^a-z])s ?=|\bs ?\(/i.test(text)) return 'You’re using Heron’s formula. It needs no height, and each line of it gets checked. The help here goes by the height instead, so only borrow it if you want to change route.'
+      if (/cos|sin/i.test(text)) return 'You’re using an angle. That works without a height, and each line gets checked. The help here goes by the height instead, so only borrow it if you want to change route.'
     },
     skips: ['draw', 'setup', 'solve'],
     way: (l) => {
@@ -225,7 +225,7 @@ function triangle(p: Ref['p']): Page {
         return `That uses the whole ${b} cm side. The height splits it, so each half has less.`
       if (mentions(l.parts[0], 'h') && holds(l.parts[0], { h: Math.sqrt(s * s + (b * b) / 4) }, 0.01))
         return `${s} is the longest side of the half triangle, so its square stands alone.`
-      if (either(l.parts[0], (n) => same(value(n, { h, b }), b * h, 0.006)) && /a|\d/i.test(text)) return 'That is the whole box around the triangle. The triangle fills part of it.'
+      if (either(l.parts[0], (n) => same(value(n, { h, b }), b * h, 0.006)) && /a|\d/i.test(text)) return 'That’s the whole box around the triangle. The triangle fills part of it.'
     },
   }
 }
@@ -277,14 +277,14 @@ function launch(p: Ref['p']): Page {
       [digit(v), `${v} m/s is the speed along the slanted arrow. Only part of it points up.`],
       [/cos/, 'Cosine gives the side next to the angle. Here that is the sideways part, and gravity leaves it alone.'],
       [/\bsin/, 'Sine gives the side across from the angle. Here that is the upward part.'],
-      [/mass|heav|weigh|light/, 'Mass does not matter here. Without drag, gravity changes the speed of everything by the same amount each second.'],
+      [/mass|heav|weigh|light/, 'Mass doesn’t matter here. Without drag, gravity changes the speed of everything by the same amount each second.'],
       [/twice|double|\b2\b|two|down/, 'Falling from the top takes exactly as long as rising to it, so the time to the top counts twice.'],
       [/top|zero|\b0\b/, 'At the very top the ball is neither rising nor falling, so its upward speed is 0 for an instant.'],
       [/gravity|9\.8|\bg\b|divid/, `Gravity takes ${g} m/s from the upward speed every second. Dividing by it counts how many seconds that lasts.`],
-      [/sideways|horizontal/, 'Gravity only pulls down, so the sideways speed never changes and does not decide the time.'],
+      [/sideways|horizontal/, 'Gravity only pulls down, so the sideways speed never changes and doesn’t decide the time.'],
     ],
     first: [[/how far|distance|\brange\b/, 'The question only asks for the time. How far it goes would need the sideways speed as well.']],
-    terms: [[/v_?y|vertical|upward/, 'vy is the upward part of the launch speed. It is the part gravity works against.'], [/v_?x|horizontal|sideways/, 'vx is the sideways part of the launch speed. Nothing changes it during the flight.'], [/\bt\b|time/, 't is time in seconds, counted from the launch.'], [/\bg\b|gravity/, `g is how much speed gravity takes away each second: ${g} m/s every second.`], [/sine?\b/, 'The sine of an angle is the side across from it divided by the longest side.']],
+    terms: [[/v_?y|vertical|upward/, 'vy is the upward part of the launch speed. It’s the part gravity works against.'], [/v_?x|horizontal|sideways/, 'vx is the sideways part of the launch speed. Nothing changes it during the flight.'], [/\bt\b|time/, 't is time in seconds, counted from the launch.'], [/\bg\b|gravity/, `g is how much speed gravity takes away each second: ${g} m/s every second.`], [/sine?\b/, 'The sine of an angle is the side across from it divided by the longest side.']],
     figure: { kind: 'launch', speed: v, angle, tail: [0, 0], tip },
     answer: `${show(2 * up)} s`,
     moves: [
@@ -336,11 +336,11 @@ function launch(p: Ref['p']): Page {
       const c = v * tip[0]
       if (l.parts[0].some((n) => isName(n, 'v'))) return `v is the speed along the arrow, ${v} m/s. Call the part that points up vy.`
       if (/-|−/.test(l.raw) && fits(l, 't', env(vy - g), 0.02)) return 'One is a speed, and the other is how much speed goes away each second. Taking one from the other gives no time.'
-      if (fits(l, 'y', { ...env(up), y: c }, 0.011) || fits(l, 't', env((2 * c) / g), 0.011) || fits(l, 't', env(c / g), 0.011)) return 'That is the sideways part. Cosine goes with the side next to the angle.'
-      if (l.parts[0].some((n) => isName(n, 'vx')) && l.parts[0].some((n) => same(value(n, {}), vy, 0.02))) return 'That is the part that points up. Sine goes with the side across from the angle.'
+      if (fits(l, 'y', { ...env(up), y: c }, 0.011) || fits(l, 't', env((2 * c) / g), 0.011) || fits(l, 't', env(c / g), 0.011)) return 'That’s the sideways part. Cosine goes with the side next to the angle.'
+      if (l.parts[0].some((n) => isName(n, 'vx')) && l.parts[0].some((n) => same(value(n, {}), vy, 0.02))) return 'That’s the part that points up. Sine goes with the side across from the angle.'
       const tan = v * Math.tan((angle * Math.PI) / 180)
-      if (fits(l, 'y', { ...env(up), y: tan }, 0.004)) return 'Tangent compares the two short sides. The speed is along the longest side, so tangent cannot use it.'
-      if (fits(l, 't', env(g / vy), 0.011) || fits(l, 't', env((2 * g) / vy), 0.011)) return `That is upside down. Gravity takes ${g} m/s each second, so ask how many times ${g} fits into the upward speed.`
+      if (fits(l, 'y', { ...env(up), y: tan }, 0.004)) return 'Tangent compares the two short sides. The speed is along the longest side, so tangent can’t use it.'
+      if (fits(l, 't', env(g / vy), 0.011) || fits(l, 't', env((2 * g) / vy), 0.011)) return `That’s upside down. Gravity takes ${g} m/s each second, so ask how many times ${g} fits into the upward speed.`
       if (fits(l, 't', env((2 * v) / g), 0.011) || fits(l, 't', env(v / g), 0.011)) return `${v} m/s is the speed along the slanted arrow. Only part of it points up.`
     },
   }
@@ -386,7 +386,7 @@ function tangent(p: Ref['p']): Page {
     },
     facts: [
       [/deriv|differentiat|f'/, 'A curve has a different steepness at every x. The derivative gives the steepness for whichever x you put in.'],
-      [/constant|disappear|vanish|plain number/, 'Moving a curve up or down does not make it steeper, so the plain number leaves nothing behind in the derivative.'],
+      [/constant|disappear|vanish|plain number/, 'Moving a curve up or down doesn’t make it steeper, so the plain number leaves nothing behind in the derivative.'],
       [/point|height|y.?value|f\(|both/, 'Many parallel lines share one slope. The point picks out the one that touches the curve.'],
       [/two points|rise|secant/, 'Two points on the curve give the slope of a line that cuts through it. The tangent needs the slope at a single point.'],
     ],
@@ -448,10 +448,10 @@ function tangent(p: Ref['p']): Page {
       if (c && is(0, 2 * a, b + c)) return 'A plain number is flat, so nothing is left of it in the derivative.'
       if (is(0, a, b)) return 'When the power goes down by one, it also comes down in front as a multiplier.'
       if (is(2 * a, b, 0) || is(2 * a, b, c) || is(a, b, 0)) return 'The power has to go down by one in every term.'
-      if (mentions(l.parts[0], 'D') && holds(l.parts[0], at(x0))) return `That is only true at x = ${show(x0)}. Once you put the number in, write f′(${show(x0)}) or m.`
+      if (mentions(l.parts[0], 'D') && holds(l.parts[0], at(x0))) return `That’s only true at x = ${show(x0)}. Once you put the number in, write f′(${show(x0)}) or m.`
       if (mentions(l.parts[0], 'i') && holds(l.parts[0], { ...at(x0), i: c })) return 'That number belongs to the curve. Here it stands for where the straight line crosses the y-axis.'
       if (mentions(l.parts[0], 'm') && holds(l.parts[0], { m: y0 })) return 'That is the height of the curve at that point. The slope comes from the derivative.'
-      if (mentions(l.parts[0], 'y') && [0.4, 2.2].every((x) => holds(l.parts[0], { ...at(x), y: f(x) }))) return 'That is the curve itself. Here y stands for the straight line that touches it.'
+      if (mentions(l.parts[0], 'y') && [0.4, 2.2].every((x) => holds(l.parts[0], { ...at(x), y: f(x) }))) return 'That’s the curve itself. Here y stands for the straight line that touches it.'
       if (mentions(l.parts[0], 'y') && [0.4, 2.2].every((x) => holds(l.parts[0], { ...at(x), y: m * x + y0 }))) return `The slope is right, but that line misses the point (${show(x0)}, ${show(y0)}).`
     },
   }
@@ -511,7 +511,7 @@ function ladder(p: Ref['p']): Page {
     wrong: (l) => {
       const o = length * (foot ? Math.sin((angle * Math.PI) / 180) : Math.cos((angle * Math.PI) / 180))
       const rad = (angle * Math.PI) / 180
-      if ([Math.tan(rad), 1 / Math.tan(rad)].some((k) => fits(l, 'h', { h: length * k }, 0.004))) return 'Tangent compares the two short sides. The ladder is the longest side, so tangent cannot use it.'
+      if ([Math.tan(rad), 1 / Math.tan(rad)].some((k) => fits(l, 'h', { h: length * k }, 0.004))) return 'Tangent compares the two short sides. The ladder is the longest side, so tangent can’t use it.'
       if ([Math.sin(rad), Math.cos(rad)].some((k) => fits(l, 'h', { h: length / k }, 0.004))) return `That makes h longer than the ${length} m ladder. Check what is divided by what.`
       if (fits(l, 'h', { h: o }, 0.006)) return `That finds the ${foot ? 'height on the wall' : 'distance along the ground'}. Look at where h sits compared with the angle.`
     },
@@ -571,7 +571,7 @@ const halfOf = (l: Node, r: Node) => (q: Line) => {
   const u = poly(q.parts[0][0])
   const is = (n: Node) => !!u && u.every((k, i) => same(k, poly(n)![i]))
   const side = is(l) ? ['left', 'right'] : is(r) ? ['right', 'left'] : null
-  return side ? `That is the ${side[0]} side. Write the ${side[1]} side too, with an equals sign between them.` : 'This is half a line. Add an equals sign and the other side, so there is something to check.'
+  return side ? `That’s the ${side[0]} side. Write the ${side[1]} side too, with an equals sign between them.` : 'This is half a line. Add an equals sign and the other side, so there is something to check.'
 }
 
 function linear(p: Ref['p']): Page {
@@ -656,7 +656,7 @@ function linear(p: Ref['p']): Page {
     half: halfOf(l, r),
     facts: [
       [bracket && !over ? /bracket|every|distribut|inside|both terms|expand|multipl|\btoo\b|\balso\b/ : /bracket|every|distribut|inside|both terms|expand|\btoo\b|\balso\b/, 'A number in front of a bracket means that many copies of everything inside, so it multiplies each term.'],
-      [/sign|minus|plus|negative|flip|positive/, 'A term does not jump across. You take it away from both sides, so it vanishes on one side and shows up on the other with the opposite sign.'],
+      [/sign|minus|plus|negative|flip|positive/, 'A term doesn’t jump across. You take it away from both sides, so it vanishes on one side and shows up on the other with the opposite sign.'],
       [/divid|multipl/, 'Dividing undoes multiplying. Do it to the whole of both sides and they stay equal.'],
       [/side|subtract|take|add|move/, 'An equation is a balance. Whatever you do to one side, do to the other, and it stays level.'],
     ],
@@ -700,7 +700,7 @@ function linear(p: Ref['p']): Page {
             const rest = n === l ? is(w, t2) : is(u, t1)
             const [dx, dn] = [Math.abs(u[1] - w[1]), Math.abs(u[2] - w[2])]
             if (!rest && ((same(dx, Math.abs(t1[1] - t2[1])) && same(dn, Math.abs(t1[2] + t2[2]))) || (same(dx, Math.abs(t1[1] + t2[1])) && same(dn, Math.abs(t1[2] - t2[2]))))) continue
-            if (is(q, wrong) && !is(q, poly(n)!)) return inside.k === 'par' ? `Multiplying comes before ${m.op === '+' ? 'adding' : 'subtracting'}. The ${show(times)} belongs to the bracket, so it cannot be joined with the ${show(plain)} first.` : `${show(plain)} and ${sum(times, 0).replace('-', '−')} are not alike. One has an x and the other has none, so they cannot be joined.`
+            if (is(q, wrong) && !is(q, poly(n)!)) return inside.k === 'par' ? `Multiplying comes before ${m.op === '+' ? 'adding' : 'subtracting'}. The ${show(times)} belongs to the bracket, so it can’t be joined with the ${show(plain)} first.` : `${show(plain)} and ${sum(times, 0).replace('-', '−')} aren’t alike. One has an x and the other has none, so they can’t be joined.`
           }
         }
         // A number that stayed where it was, but lost or gained its minus sign.
@@ -730,7 +730,7 @@ function linear(p: Ref['p']): Page {
           return lost ? `The x terms are right. Look at the signs, both in front of the bracket and inside it. ${lost}` : 'The x terms are right. The number in front of a bracket has to reach every term inside it, including the plain one.'
         }
         const [lone, plain] = q.parts[0].length === 2 ? [q.parts[0].some((n) => { const m = poly(n); return m && m[1] && !m[2] }), q.parts[0].some(isPlain)] : [false, false]
-        if (lone && plain && same(sides[0], -sides[1])) return solved ? 'One sign has flipped. Check what happens to a minus when a term changes sides.' : 'One side changed its sign and the other side did not.'
+        if (lone && plain && same(sides[0], -sides[1])) return solved ? 'One sign has flipped. Check what happens to a minus when a term changes sides.' : 'One side changed its sign and the other side didn’t.'
         if (xRight) return 'The x terms are right. Check what happened to the plain numbers on each side.'
         if (solved) return
         if (same(Math.abs(u[2] - w[2]), Math.abs(b2 - b1)) && a1 && a2 && same(Math.abs(xs), Math.abs(a1 + a2))) return 'The plain numbers are right. An x term changed sides and kept its sign.'
@@ -779,7 +779,7 @@ function quadratic(p: Ref['p']): Page {
     nudge: neat ? `You need two numbers that multiply to ${show(c / a)}. What must they add up to?` : 'Do any two whole numbers multiply and add to fit? If none do, which method always works?',
     idea: neat ? `Find two numbers that multiply to ${show(c / a)} and add to ${show(b / a)}, then write two brackets.` : 'Put the three coefficients into the quadratic formula.',
     ink: neat ? `${a === 1 ? '' : fixed(a)}${roots[0] === roots[1] ? `${factor(roots[0])}^2` : factor(roots[0]) + factor(roots[1])} = 0` : surd('±'),
-    why: neat ? 'If the brackets multiply to zero, one of them is zero.' : 'The formula solves every quadratic, including the ones that do not factor.',
+    why: neat ? 'If the brackets multiply to zero, one of them is zero.' : 'The formula solves every quadratic, including the ones that don’t factor.',
     needs: zeroed ? [] : ['zero'],
     match: (q) => (q.parts[0].some(product) && (q.parts[0].some((n) => bare(n).k === 'num' && value(n, {}) === 0) || q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' }))) || (q.parts.length > 1 && roots.every((x) => q.parts.some((y) => holds(y, { x }, 0.004))) && !q.parts.every((x) => x.some((n) => isPlain(n) && value(n, {}) !== 0))),
   })
@@ -821,7 +821,7 @@ function quadratic(p: Ref['p']): Page {
     keys: ['x', '(', ')', '±', 'or'],
     half: halfOf(l, r),
     facts: [
-      [/zero|= ?0|\b0\b/, 'If two things multiply to 0, one of them has to be 0. With any other number you cannot tell what each one is.'],
+      [/zero|= ?0|\b0\b/, 'If two things multiply to 0, one of them has to be 0. With any other number you can’t tell what each one is.'],
       [/two|both|second|another|2 answers/, 'A square hides a sign, so two different numbers can make the same equation true.'],
       [/divid/, 'x could be 0, and dividing by it would throw that answer away.'],
       [/root|formula/, 'Taking a root works once x appears only inside one square. Completing the square gets you there, and the formula does it for you.'],
@@ -845,7 +845,7 @@ function quadratic(p: Ref['p']): Page {
       const one = roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].length === 2 && !q.parts[0].some((n) => isName(n, 'x')) ? q.parts[0].map((n) => poly(n)) : []
       if (one.length && one.every((m) => m && !m[0]) && one[0]![1] !== one[1]![1]) {
         const x = (one[1]![2] - one[0]![2]) / (one[0]![1] - one[1]![1])
-        if (q.parts[0].some((n) => isPlain(n) && !value(n, {}))) return done.includes('split') ? undefined : x && roots.includes(0) ? 'True, but x = 0 solves the problem too. Dividing both sides by x loses it.' : 'True for one of the answers. There is another one.'
+        if (q.parts[0].some((n) => isPlain(n) && !value(n, {}))) return done.includes('split') ? undefined : x && roots.includes(0) ? 'True, but x = 0 solves the problem too. Dividing both sides by x loses it.' : 'True for one of the answers. There’s another one.'
         return 'True, but this keeps only one of the two answers. A square can come from a positive or a negative number.'
       }
       return q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? 'True, but this equation has another answer too. Write that one as well.' : undefined)
@@ -854,7 +854,7 @@ function quadratic(p: Ref['p']): Page {
       const slip = joined(q, page) ?? quadraticSlip(q, page, done.includes('zero') || zeroed, seen)
       if (slip) return slip
       if (q.parts.length === 1 && roots.some((x) => !roots.includes(-x) && holds(q.parts[0], { x: -x }))) return 'The sign is the wrong way round. Put your value back into the bracket and see if it makes zero.'
-      if (q.parts[0].some(product)) return done.includes('zero') || zeroed ? `Multiply your brackets out again. They do not give ${curve(a, b, c)}.` : 'Multiply your brackets out again. They do not give the equation you started from.'
+      if (q.parts[0].some(product)) return done.includes('zero') || zeroed ? `Multiply your brackets out again. They don’t give ${curve(a, b, c)}.` : 'Multiply your brackets out again. They don’t give the equation you started from.'
     },
   }, p.v)
 }
@@ -909,7 +909,7 @@ function percent(p: Ref['p']): Page {
     trap: (l) => (either(l.parts[0], (n) => same(value(n, {}), after * (up ? 1 - rate / 100 : 1 + rate / 100), 0.0002)) ? `That takes ${rate}% of the price now. The story took ${rate}% of the price before.` : undefined),
     facts: [
       [/divid/, `The price before was multiplied to get $${show(after)}. Dividing undoes that.`],
-      [/add|subtract|minus|plus|back|just|\d+ ?%/, `${rate}% of $${show(after)} is not the amount that ${up ? 'was added' : 'came off'}. That was ${rate}% of the price before, which is a different number.`],
+      [/add|subtract|minus|plus|back|just|\d+ ?%/, `${rate}% of $${show(after)} isn’t the amount that ${up ? 'was added' : 'came off'}. That was ${rate}% of the price before, which is a different number.`],
       [/100|whole/, 'The price before is the whole, so it counts as 100%.'],
     ],
     partly: (l) => (relates(l, 'p') ? unused : undefined),
@@ -988,7 +988,7 @@ function system(p: Ref['p']): Page {
       if (next.id === 'first') {
         const q = [...lines].reverse().find((n) => n.length > 1 && mentions(n, 'x') !== mentions(n, 'y'))
         const one = q && (mentions(q, 'x') ? 'x' : 'y')
-        if (one && one !== keep) return { ...next, idea: `Collect the ${one} terms and the plain numbers, then divide.`, ink: `${one} = ${val(one)}`, why: `That is the only number for ${one} that makes your line true.` }
+        if (one && one !== keep) return { ...next, idea: `Collect the ${one} terms and the plain numbers, then divide.`, ink: `${one} = ${val(one)}`, why: `That’s the only number for ${one} that makes your line true.` }
       }
       return next
     },
@@ -1050,8 +1050,8 @@ function system(p: Ref['p']): Page {
       const early = ['x', 'y'].some((n) => (l.raw.match(new RegExp(n, 'g')) ?? []).length > 1) ? systemSlip(l, [[a1, b1, c1], [a2, b2, c2]]) : undefined
       if (early) return early
       if (twist(k1 * g1 + s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Do the same thing on both sides: if you ${add ? 'add' : 'subtract'} the left sides, ${add ? 'add' : 'subtract'} the right sides too.`
-      if (twist(k1 * g1 - s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Look at the ${drop} terms again. ${add ? 'Subtracting' : 'Adding'} the lines does not make them cancel.`
-      if (scaled && (twist(g1 + g2, c1 + c2)(l) || twist(g1 - g2, c1 - c2)(l))) return `The ${drop} terms do not cancel yet. The numbers in front of them have to match first.`
+      if (twist(k1 * g1 - s2 * k2 * g2, k1 * c1 - s2 * k2 * c2)(l)) return `Look at the ${drop} terms again. ${add ? 'Subtracting' : 'Adding'} the lines doesn’t make them cancel.`
+      if (scaled && (twist(g1 + g2, c1 + c2)(l) || twist(g1 - g2, c1 - c2)(l))) return `The ${drop} terms don’t cancel yet. The numbers in front of them have to match first.`
       const slip = systemSlip(l, [[a1, b1, c1], [a2, b2, c2]])
       if (slip) return slip
       if (at.x !== at.y && l.parts.some((q) => holds(q, { x: at.y, y: at.x })) && settled(l).length) return 'Right number, wrong letter. Check which one you solved for.'
@@ -1081,7 +1081,7 @@ function right(p: Ref['p']): Page {
     instead: (text) => (/^\(?[\d.]+[,:-][\d.]+[,:-][\d.]+\)?$/.test(tight(text)) ? 'setup' : undefined),
     answer: `${show(x)} cm`,
     facts: [
-      [/add|\+|plus|sum|just|subtract|minus/, 'Lengths do not add up around a corner. Walking two sides is always longer than going straight across.'],
+      [/add|\+|plus|sum|just|subtract|minus/, 'Lengths don’t add up around a corner. Walking two sides is always longer than going straight across.'],
       [digit(k), leg ? `${k} is the longest side. It sits across from the right angle.` : `${k} is one of the two sides that meet at the right angle.`],
       [/square|root|pythag/, 'The squares built on the two short sides fill the square on the longest side exactly. The root turns that square back into a length.'],
     ],
@@ -1114,15 +1114,15 @@ function right(p: Ref['p']): Page {
     trap: (l) =>
       either(l.parts[0], (n) => !isPlain(n) && same(value(n, {}), leg ? k - a : a + k, 1e-6))
         ? leg
-          ? `The sum is right, but the missing side is not one length minus the other. What does Pythagoras do to each side before it subtracts?`
+          ? `The sum is right, but the missing side isn’t one length minus the other. What does Pythagoras do to each side before it subtracts?`
           : `${show(a + k)} is how far you walk along both short sides. Going straight across is shorter. What does Pythagoras do to each side before it adds?`
         : undefined,
     partly: (l) => (relates(l, 'x') ? unused : undefined),
     wrong: (l) => {
-      if ([a + k, Math.abs(k - a)].some((v) => fits(l, 'x', { x: v }, 0.0015))) return 'Lengths do not add or subtract around a corner. Their squares do.'
+      if ([a + k, Math.abs(k - a)].some((v) => fits(l, 'x', { x: v }, 0.0015))) return 'Lengths don’t add or subtract around a corner. Their squares do.'
       if (fits(l, 'x', { x: leg ? Math.hypot(a, k) : Math.sqrt(Math.abs(k * k - a * a)) }, 0.0015)) return leg ? `${k} is the longest side, so its square is the total and not one of the parts.` : 'x is the longest side here, so its square is the total and not one of the parts.'
-      if (fits(l, 'x', { x: x * x }, 0.0015)) return 'That is x², the square built on that side. One more step turns it into a length.'
-      if (fits(l, 'x', { x: (x * x) / 2 }, 0.0015)) return 'Halving does not undo a square. Which number times itself gives it?'
+      if (fits(l, 'x', { x: x * x }, 0.0015)) return 'That’s x², the square built on that side. One more step turns it into a length.'
+      if (fits(l, 'x', { x: (x * x) / 2 }, 0.0015)) return 'Halving doesn’t undo a square. Which number times itself gives it?'
     },
   }
 }
@@ -1288,7 +1288,7 @@ function slope(p: Ref['p']): Page {
       [/point|put|plug|substitut/, 'A point is on a line when its two numbers make the equation true.'],
       [/minus|negative|sign/, 'Taking away a negative number is the same as adding it. A line that goes down to the right has a negative slope.'],
     ],
-    terms: [[/slope|gradient|\bm\b/, 'm is the slope: how far up the line goes for each step across.'], [/intercept|\bb\b/, 'b is the height of the line where x is 0.'], [/\bx\b/, 'x is how far across a point is. It is the first number in (x, y).'], [/\by\b/, 'y is how far up a point is. It is the second number in (x, y).']],
+    terms: [[/slope|gradient|\bm\b/, 'm is the slope: how far up the line goes for each step across.'], [/intercept|\bb\b/, 'b is the height of the line where x is 0.'], [/\bx\b/, 'x is how far across a point is. It’s the first number in (x, y).'], [/\by\b/, 'y is how far up a point is. It’s the second number in (x, y).']],
     moves,
     skips: ['place'],
     way: (l) => (/\(\s*x|x\s*[-+−]\s*\d+\s*\)/.test(l.raw) && mentions(l.parts[0], 'y') && !has(l, 'b', 'm') ? 'This form uses the slope and one point, so it needs no b.' : undefined),

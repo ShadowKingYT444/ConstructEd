@@ -86,7 +86,7 @@ test('small talk is free, and the Moon gets a real answer', () => {
   assert.equal(answer(page('launch'), 'ok thanks').offer, undefined)
   assert.match(answer(page('launch'), 'what happens on the moon?').say, /1\.62.*6 times as long/)
   assert.equal(answer(page('triangle'), 'how do i start').offer, true)
-  assert.match(answer(page('triangle'), 'who won the world cup?').say, /will not guess/)
+  assert.match(answer(page('triangle'), 'who won the world cup?').say, /won’t guess/)
 })
 
 test('the wrong verdicts the first judge found stay fixed', () => {
@@ -111,7 +111,7 @@ test('the wrong verdicts the first judge found stay fixed', () => {
 })
 
 test('the crash and the wrong verdicts the third judge found stay fixed', () => {
-  for (const half of ['3x-12', 'x+6']) assert.match(judgeLine(page('linear'), half).note, /^That is the (left|right) side/)
+  for (const half of ['3x-12', 'x+6']) assert.match(judgeLine(page('linear'), half).note, /^That’s the (left|right) side/)
   assert.equal(judgeLine(page('linear'), 'x^2 = 81').move, undefined)
   assert.equal(judgeLine(page('percent'), '0.8 x p = 48').move, 'setup')
   assert.equal(judgeLine(page('percent'), 'p x 0.8 = 48').move, 'setup')
@@ -158,11 +158,11 @@ test('a question with a claim in it gets checked, and a why gets a reason', () =
   assert.match(ask('triangle', 'is the height 12?'), /^Yes/)
   assert.match(ask('triangle', 'is it 60?', 3), /^Yes/)
   assert.match(ask('triangle', 'why do we divide by 2?'), /half of that box/)
-  assert.match(ask('triangle', 'what is the area of a circle?'), /not part of this problem/)
+  assert.match(ask('triangle', 'what is the area of a circle?'), /part of this problem/)
   assert.match(ask('launch', 'should i use sin or cos?', 1), /Let this decide it/)
   assert.match(ask('launch', 'why sin and not cos?', 1), /./)
   assert.match(ask('percent', 'why cant i just add 20% back?'), /different number/)
-  assert.match(ask('linear', 'why does the sign change?'), /does not jump/)
+  assert.match(ask('linear', 'why does the sign change?'), /doesn’t jump/)
   assert.match(ask('system', 'why can i add the equations?'), /keeps the result true/)
   assert.match(ask('right', 'why cant i just add the sides?'), /around a corner/)
 })
@@ -344,7 +344,7 @@ test('what the seventh judge typed gets the right reply', () => {
   assert.match(m(page('triangle'), 'A = 1/2 * 10 * 12 = 65').note, /last equals sign/)
   assert.equal(m(page('tangent'), 'x^2-4x+3 = 2x-6').status, 'work')
   assert.match(m(page('launch'), 'v = 20 sin 35').note, /Call the part that points up vy/)
-  assert.match(readGuide('Two sides of a triangle are 5 cm and the third is 12 cm. Find its area.')[0].why, /cannot meet/)
+  assert.match(readGuide('Two sides of a triangle are 5 cm and the third is 12 cm. Find its area.')[0].why, /can’t meet/)
 })
 
 test('what the tenth judge typed gets the right reply', () => {

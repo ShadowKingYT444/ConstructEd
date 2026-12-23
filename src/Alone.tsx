@@ -55,14 +55,14 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
     const reached = page.moves.findIndex((m) => m.id === mark.move)
     // A = 25π puts the numbers in and finishes the sum at once.
     if (reached === at || (page.asks && reached > at && move.match?.(mark.line!, said))) return hand(true, '', text)
-    setNote(reached > at ? 'True, and past the step this page is about. Write the step itself.' : `${mark.note && !/Kept|already/.test(mark.note) ? mark.note : 'True, but it does not answer the question yet.'} Keep going, this is not counted.`)
+    setNote(reached > at ? 'That’s true, but you’ve jumped past the step we’re practising. Write that step down first.' : `${mark.note && !/I’ll keep|already/.test(mark.note) ? mark.note : 'That’s true, but it isn’t the answer yet.'} Keep going, this one doesn’t count against you.`)
   }
   const stroke = (pts: Pt[]) => {
     const mark = judgeStroke(page, pts)
     if (mark.status === 'ok') return hand(true, '', move.name, pts)
     if (mark.status === 'no') return hand(false, mark.note, '', pts)
     setMiss(pts)
-    setNote(mark.note || 'That line does not split the figure in a useful way. Try again, this one is not counted.')
+    setNote(mark.note || 'That line doesn’t split the figure in a way that helps. Have another go, this one doesn’t count.')
   }
   const again = () => {
     setRound(round + 1)
@@ -109,7 +109,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
               {before.filter((m) => m.ink !== 'draw').map((m) => <li key={m.id}><Ink text={m.ink} page={page} /></li>)}
             </ol>
           )}
-          <h2 className="task">{loan.whole ? 'Do the whole problem. Any method counts, and the answer has to be right.' : move.ask}</h2>
+          <h2 className="task">{loan.whole ? 'Do the whole problem, any way you like. The answer has to be right.' : move.ask}</h2>
           {!result && !drawing && (
             <>
               <form className="answer" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) line(draft) }}>
@@ -120,9 +120,9 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
               <Keys keys={page.keys} press={(k) => { setDraft((d) => d + k); input.current?.focus() }} erase={() => setDraft((d) => d.slice(0, -1))} />
             </>
           )}
-          {!result && drawing && <p className="caption">Drag on the figure, or tap two points. Your first real line counts.</p>}
+          {!result && drawing && <p className="caption">Drag on the figure, or tap two points. Your first real line is the one that counts.</p>}
           {!result && <p className="note" role="status">{note}</p>}
-          {!result && <button className="link" onClick={() => hand(false, 'Left blank.', '')}>I do not know this {loan.whole ? 'one' : 'step'} yet</button>}
+          {!result && <button className="link" onClick={() => hand(false, 'Left blank.', '')}>I don’t know this {loan.whole ? 'one' : 'step'} yet</button>}
           {result && (
             <div className={`result ${result.ok ? 'pass' : 'fail'}`} role="status">
               {!drawing && result.text && <p className="you final"><Ink text={result.text} page={page} /></p>}
@@ -130,8 +130,8 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
                 <>
                   <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
                   <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You {loan.whole ? 'did it' : 'made that decision'} with nobody in the room.</p>
-                  {after.length > 0 && <p className="rest">Your step carries the rest: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
-                  <p className="next-check">One success is not proof. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : loan.whole ? ' problem comes' : ' step comes'} back {dueText(loan.due, result.t)}, {story(page, seed) ? 'in a different setting' : 'with different numbers'}.</p>
+                  {after.length > 0 && <p className="rest">The rest follows from your step: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
+                  <p className="next-check">You’ve got it for now. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : loan.whole ? ' problem comes' : ' step comes'} back {dueText(loan.due, result.t)}, {story(page, seed) ? 'in a different setting' : 'with different numbers'}.</p>
                   <button className="solid big" onClick={leave}>Tape it into my page</button>
                 </>
               ) : (
@@ -140,7 +140,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
                   <div className="shown lent">
                     {loan.whole ? (
                       <>
-                        <p>One way to do it. {page.moves[0].ink === 'draw' && `${page.moves[0].name}.`}</p>
+                        <p>Here’s one way to do it. {page.moves[0].ink === 'draw' && `${page.moves[0].name}.`}</p>
                         {page.moves.filter((m) => m.ink !== 'draw').map((m) => <div key={m.id}><Ink text={m.ink} page={page} /></div>)}
                       </>
                     ) : (

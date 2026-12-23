@@ -163,10 +163,10 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     lines.forEach((l) => l.move && dig(l.move))
     return page.moves.filter((m) => missing.has(m.id)).map((m) => {
       const snap = m.ink === 'draw' ? tutorStroke(page) : undefined
-      return entry({ by, kind: snap ? 'stroke' : 'line', text: snap ? m.name : m.ink, pts: snap, snap, status: 'ok', move: m.id, note: wrong ? 'The answer got this step wrong or left it out.' : 'The answer skipped this step, and it leans on it.' })
+      return entry({ by, kind: snap ? 'stroke' : 'line', text: snap ? m.name : m.ink, pts: snap, snap, status: 'ok', move: m.id, note: wrong ? 'The answer you pasted got this step wrong or skipped it.' : 'The answer skipped this step, but the next line depends on it.' })
     })
   }
-  const leans = (n: number, wrong = false) => (n ? { text: `${wrong ? 'A wrong line was left out.' : `That skips ${n === 1 ? 'a step' : `${n} steps`}.`} ${wrong ? (n === 1 ? 'The right one is' : 'The right ones are') : n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
+  const leans = (n: number, wrong = false) => (n ? { text: `${wrong ? 'I left out a wrong line.' : `That skips ${n === 1 ? 'a step' : `${n} steps`}.`} ${wrong ? (n === 1 ? 'The right one is' : 'The right ones are') : n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
 
   /** Opens something to play with that tests the idea behind this page. */
   const check = () => {
@@ -188,8 +188,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     // The right answer alone proves nothing, so it waits for one line that it can come from.
     const last = page.moves[page.moves.length - 1]
     if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !holdsUp(sheet.entries, page.prompt) && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
-      if (sheet.entries.some((e) => e.waits)) return setNote({ text: 'That answer is on the page already. Show one line it comes from.' })
-      const ask = 'That is right. Now show one line it comes from, and the page is finished.'
+      if (sheet.entries.some((e) => e.waits)) return setNote({ text: 'You’ve already got that answer. Now write one line that shows where it came from.' })
+      const ask = 'That’s right! Now write one line that shows how you got it, and you’re done.'
       add([entry({ text, by, status: 'work', waits: last.id, note: '' })])
       setDraft('')
       return setNote({ text: ask })
@@ -198,7 +198,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     add([...extra, entry({ text, by, status: mark.status, move: mark.move, also: by === 'you' ? mark.also : undefined, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by, undefined, full([mark])), b) : b))
     setPasted(false)
     setDraft('')
-    setNote(told ? { text: 'The answer you pasted showed this step, so it goes in red.' } : mark.note ? { text: mark.note } : leans(extra.length))
+    setNote(told ? { text: 'The answer you pasted showed you this step, so it goes in red.' } : mark.note ? { text: mark.note } : leans(extra.length))
   }
   const stroke = (pts: Pt[]) => {
     const mark = judgeStroke(page, pts)
@@ -208,7 +208,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     }
     if (mark.status !== 'ok' || done.includes('draw')) {
       add([entry({ kind: 'stroke', text: 'Sketch', pts, status: 'work' })])
-      return setNote({ text: mark.status === 'ok' ? 'That line is already on the figure.' : mark.note || 'Kept as a sketch. It is not a step I can check.' })
+      return setNote({ text: mark.status === 'ok' ? 'You’ve already drawn that line.' : mark.note || 'I’ve kept that as a sketch. It isn’t a step I can check.' })
     }
     add([entry({ kind: 'stroke', text: page.moves[0].name, pts, snap: mark.snap, status: 'ok', move: 'draw' })], (b) => (helper ? borrow(b, sheet, 'draw', 'ink', 'helper') : b))
     setNote(null)
@@ -346,7 +346,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                   <div>
                     <h3>Help from somewhere else</h3>
                     <button className="quiet chatbot" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
-                    <button className="quiet" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone is helping me: pass the pen'}</button>
+                    <button className="quiet" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone’s helping me, so hand them the pen'}</button>
                   </div>
                   {sheet.entries.some((e) => e.by === 'you') && <button className="link" onClick={undo}>Undo my last line</button>}
                 </div>
@@ -366,21 +366,21 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           <ol className="how">
             <li>Work in <b className="you-text">blue ink.</b></li>
             <li>Stuck? Borrow one step in <b className="lent-text">red ink.</b></li>
-            <li>Lift the red ink, see what falls, and do that one step alone on a new problem.</li>
+            <li>Then lift the red ink, see which of your lines fall, and do that one step yourself on a new problem.</li>
           </ol>
         )}
         {!taken.length && example && <button className="solid big" onClick={example}>See it on an example</button>}
         {!lifted && taken.length > 0 && (
           <p className="tally">
-            {whose(!onPage.length ? (readOnly && alone ? 'Nothing on this page is borrowed any more.' : next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
-            : way ? `Finished, and every line is yours. ${way}`
-            : taken.length + head.length < page.moves.length ? 'Finished, and the answer is yours. The page cannot show how you got it, so add a line if someone will read this.'
-            : head.length ? `Finished, and every line is yours. You did ${head.length} ${head.length === 1 ? 'step' : 'steps'} in your head.`
-            : 'Finished, and every step is yours. There is nothing to lift.')
+            {whose(!onPage.length ? (readOnly && alone ? 'Nothing on this page is borrowed anymore.' : next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
+            : way ? `Done, and every line is yours. ${way}`
+            : taken.length + head.length < page.moves.length ? 'Done, and the answer is yours. The page doesn’t show how you got it, so add a line if your teacher wants to see your working.'
+            : head.length ? `Done, and every line is yours. You did ${head.length} ${head.length === 1 ? 'step' : 'steps'} in your head.`
+            : 'Done, and every step is yours. There’s no red ink to lift.')
             : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
           </p>
         )}
-        {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so none of your own had to fall.' : falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because your own method never used the borrowed line. The line is still on your card.' : 'This is the page without your tutor. The gap is the part a test would ask you for.')}</p>}
+        {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on the borrowed one. Your sums were right, but they were resting on something you didn’t work out.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key"><b>✓</b> finishes a step. <b>true</b> is right, but it does not finish a step yet.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (
@@ -398,7 +398,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
             <p className="fine upcoming">{after.count}. Next: {written(after.text)}</p>
           </>
         )}
-        {!next && !owed.length && !readOnly && !after && <button className="solid big" onClick={newPage}>Start a new page</button>}
+        {!next && !owed.length && !readOnly && !after && <button className="solid big" onClick={newPage}>Start a new problem</button>}
         {!readOnly && !lifted && sheet.checks?.at(-1)?.ok !== false && <button className={!next && !owed.length && !sheet.checks?.length ? 'quiet big' : 'quiet'} onClick={check}>{sheet.checks?.length ? 'Another check' : 'Check I get it'}</button>}
         {lifted && <button className="quiet" onClick={() => update((s) => ({ ...s, lifted: false }))}>Put the ink back</button>}
         {sheet.entries.length > 1 && !lifted && upTo !== -1 && <button className="quiet" onClick={() => setUpTo(upTo === null || upTo >= sheet.entries.length ? 0 : null)}>{upTo !== null && upTo < sheet.entries.length ? 'Stop the replay' : 'Replay this page'}</button>}
@@ -447,18 +447,18 @@ function PasteBox({ close, read, show, keep }: { close: (lines: ReturnType<typeo
   const checked = got.lines.filter((l) => l.mark.status !== 'huh')
   return (
     <Dialog title="Paste an answer you were given" close={() => close(got.lines)}>
-      <p>From a chatbot, a friend or an answer key. Every line is checked, then goes on your page in red, because you did not write it.</p>
+      <p>It can be from a chatbot, a friend or an answer key. I’ll check every line, then put it on your page in red, because you didn’t write it.</p>
       <textarea autoFocus rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-label="The answer you were given" placeholder={'h^2 + 5^2 = 13^2\nh = 12\nA = 60'} />
-      {text.trim() && !got.lines.length && <p className="note bad">I found no line of maths I can check in this. Lines need an equals sign.</p>}
+      {text.trim() && !got.lines.length && <p className="note bad">I can’t find any maths to check in there. I’m looking for lines with an equals sign.</p>}
       <ol className="pasted">
         {got.lines.map((l, i) => (
           <li key={i} className={l.mark.status === 'no' ? 'wrong' : ''}>
             <span className="lent">{show(l.text)}</span>
-            <small>{l.mark.status === 'no' ? `Wrong. ${l.mark.note}` : l.mark.status === 'huh' ? 'Not checked. I cannot read the words around it.' : 'True'}</small>
+            <small>{l.mark.status === 'no' ? `Wrong. ${l.mark.note}` : l.mark.status === 'huh' ? 'Not checked. I couldn’t make sense of the words around it.' : 'True'}</small>
           </li>
         ))}
       </ol>
-      {checked.length > 0 && wrong === checked.length && <p className="note bad">Every line here is wrong, so there is nothing to put on your page.</p>}
+      {checked.length > 0 && wrong === checked.length && <p className="note bad">Every line here is wrong, so there’s nothing worth putting on your page.</p>}
       {checked.length > wrong && <button className="solid big" onClick={() => keep(checked, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
     </Dialog>
   )

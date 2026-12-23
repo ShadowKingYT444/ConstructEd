@@ -164,7 +164,7 @@ test('the figure can be drawn on with the keyboard alone', async ({ page }) => {
 test('the example falls apart in one tap, says what it is, and leaves the loan card empty', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'See it on an example' }).click()
-  await expect(page.getByText('An example written by the app.')).toBeVisible()
+  await expect(page.getByText('Here’s an example.')).toBeVisible()
   await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
   await expect(page.locator('.line.falls')).toHaveCount(2)
   await expect(page.getByRole('heading', { name: 'No step is left standing' })).toBeVisible()
@@ -177,7 +177,7 @@ test('the example falls apart in one tap, says what it is, and leaves the loan c
   await page.keyboard.press('Enter')
   await expect(page.locator('.stamp')).toContainText('Paid back')
   await page.getByRole('button', { name: 'Tape it into my page' }).click()
-  await expect(page.getByText('That is the whole idea.')).toBeVisible()
+  await expect(page.getByText('That’s the whole idea.')).toBeVisible()
   await page.getByRole('button', { name: 'Now let me try' }).click()
   await expect(page.locator('.line.you.now')).toBeVisible()
   await expect(page.locator('.card-tab b')).toHaveCount(0)
@@ -283,7 +283,7 @@ test('a wrong line in a pasted answer is left out, and the right one lands in it
   await page.locator('textarea').first().fill('First expand: 4x + 12 = 2x + 20. Then 2x = 6. So x = 4.')
   await page.getByRole('button', { name: /Leave out 1 wrong line/ }).click()
   await expect(page.locator('.line.lent .ink')).toHaveText([/4x\s*\+\s*12\s*=/, /2x\s*=\s*8/, /x\s*=\s*4/])
-  await expect(page.getByText('A wrong line was left out.')).toBeVisible()
+  await expect(page.getByText('I left out a wrong line.')).toBeVisible()
 })
 
 test('lines that do not use the borrowed step stay on the page', async ({ page }) => {
@@ -304,7 +304,7 @@ test('a full method that was pasted is paid back with a whole new problem', asyn
   await page.getByRole('button', { name: /in red/ }).click()
   await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
   await page.locator('.owed button, .rail button').first().click()
-  await expect(page.getByText('Do the whole problem.')).toBeVisible()
+  await expect(page.getByText('Do the whole problem, any way you like.')).toBeVisible()
   const [side, base] = (await page.locator('.exam .prompt').innerText()).match(/\d+/g)!.map(Number)
   await page.getByLabel('Your line').fill(`A = ${(base * Math.sqrt(side ** 2 - (base / 2) ** 2)) / 2}`)
   await page.keyboard.press('Enter')
@@ -315,7 +315,7 @@ test('a bare right answer waits for a line it can come from', async ({ page }) =
   await page.goto('/')
   const line = page.getByLabel('Write a line of working')
   await line.fill('60'); await line.press('Enter')
-  await expect(page.getByText('Now show one line it comes from')).toBeVisible()
+  await expect(page.getByText('Now write one line that shows how you got it')).toBeVisible()
   await expect(page.getByText(/^Finished/)).toHaveCount(0)
   await line.fill('h = 12'); await line.press('Enter')
   await expect(page.getByText(/^Finished/).first()).toBeVisible()
@@ -367,7 +367,7 @@ test('an answer that was read and closed is still borrowed', async ({ page }) =>
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await page.getByLabel('Write a line of working').fill('2x = 8')
   await page.keyboard.press('Enter')
-  await expect(page.getByText('The answer you pasted showed this step, so it goes in red.')).toBeVisible()
+  await expect(page.getByText('The answer you pasted showed you this step, so it goes in red.')).toBeVisible()
   await expect(page.locator('.line.lent, .line .lent').first()).toBeVisible()
 })
 
@@ -377,7 +377,7 @@ test('an answer typed twice does not hold itself up', async ({ page }) => {
   await page.getByLabel('Type or paste a problem').fill('4(x + 3) = 2x + 20')
   await page.getByRole('button', { name: 'Start', exact: true }).click()
   const line = page.getByLabel('Write a line of working')
-  for (const says of ['Now show one line it comes from', 'That answer is on the page already']) {
+  for (const says of ['Now write one line that shows how you got it', 'You’ve already got that answer']) {
     await line.fill('x = 4')
     await page.keyboard.press('Enter')
     await expect(page.getByText(says)).toBeVisible()

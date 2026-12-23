@@ -39,13 +39,13 @@ test('on new numbers, every borrowed line is true and is the step it says it is'
 })
 const table = [
   [expand('(x + 4)(x - 3)'), { 'x^2 - 3x + 4x - 12': 'open', 'x² + x − 12': 'collect', '= x^2 + x - 12': 'collect', 'x*x - 3*x + 4*x - 12': 'open', 'x(x-3) + 4(x-3)': 'work', 'x^2 - 12': /four products/, 'x^2 + 7x - 12': /except the x term/, 'x = 3': 'huh', '2x + 1': /With x = 2/ }],
-  [expand('5 - 2(x - 3)'), { '5 - 2x + 6': 'open', '11 - 2x': 'collect', '5 - 2x - 6': /minus in front/, '3(x - 3)': /Multiplying comes before/, '9x': /not alike/ }],
-  [expand('3x + 2x - 4 + 7'), { '5x - 4 + 7': 'like', '5x + 3': 'collect', '5x^2 + 3': /does not make an x²/ }],
+  [expand('5 - 2(x - 3)'), { '5 - 2x + 6': 'open', '11 - 2x': 'collect', '5 - 2x - 6': /minus in front/, '3(x - 3)': /Multiplying comes before/, '9x': /n’t alike/ }],
+  [expand('3x + 2x - 4 + 7'), { '5x - 4 + 7': 'like', '5x + 3': 'collect', '5x^2 + 3': /doesn’t make an x²/ }],
   [expand('(x + 3)^2'), { 'x^2 + 9': /middle term/, 'x^2 + 6x + 9': 'collect' }],
   [factor(1, 7, 10), { '2 + 5 = 7': 'pair', '2*5 = 10': 'pair', '5 and 2': 'pair', '1 * 10 = 10': 'work', '2 + 5 = 8': 'no', '(x + 5)(x + 2)': 'split', '(x+1)(x+10)': /11x/, 'x^2 + 2x + 5x + 10': 'pair', 'x(x+7) + 10': 'work', '(x+2)(x+5) = 0': 'huh' }],
   [factor(2, 10, 12), { '2(x^2 + 5x + 6)': 'common', '2(x+2)(x+3)': 'split', '(2x+4)(x+3)': 'work', '(x+2)(x+3)': 'no' }],
   [derive('2x^3 - 5x^2 + 4x - 7', 2), { 'dy/dx = 6x² − 10x + 4': 'derive', '6x^2 - 10x + 4': 'derive', '3*2x^2 = 6x^2': 'power', "y' = 6x^2 - 10x + 4 - 7": /flat/, 'y = 6x² - 10x + 4': 'huh', "y' = 2x^2 - 5x + 4": /comes down in front/, "y' = 6x^3 - 10x^2 + 4x": /go down by one/, "y' = 6x^2 + 10x + 4": /keeps its own sign/, '2x^3 = 6x^2': 'huh', "y'(2) = 8": 'value', 'm = 24': /every term/, 'm = -3': 'no' }],
-  [fraction(3, 4, '+', 2, 5), { '15/20 + 8/20': 'common', '(15+8)/20': 'common', '23/20': 'work', '1 3/20': 'work', '1.15': 'work', '5/9': /do not get added/, '5/20': /tops did not change/ }],
+  [fraction(3, 4, '+', 2, 5), { '15/20 + 8/20': 'common', '(15+8)/20': 'common', '23/20': 'work', '1 3/20': 'work', '1.15': 'work', '5/9': /don’t get added/, '5/20': /tops didn’t change/ }],
   [fraction(3, 4, '/', 2, 5), { '3/4 * 5/2': 'flip', '15/8': 'work', '6/20': /turn it over/, '4/3 * 2/5': /Only the second/ }],
   [formula({ k: 'circle', dia: 10 }), { 'r = 5': 'half', '10/2 = 5': 'half', 'r = 10': /all the way across/, 'r = 999': /from the middle to the edge/, 'A = π * 5^2': 'put', '25π': 'value', 'A = 25π cm²': 'value', 'A = 7854 mm²': 'value', 'A = 78.5': 'value', 'A = 314.16': /diameter/, 'A = 31.4': /distance around/, 'A = 78.54 cm': 'huh', 'A = 78.54 cm^2': 'value' }],
   [formula({ k: 'speed', d: 150, t: 2.5 }), { 'v = 150/2.5': 'put', '150 / 2.5': 'put', '60 km/h': 'value', '150=2.5v': 'put', 'v = 16.67 m/s': 'value', 'v = 60 m/s': /60 m\/s is 216 km\/h/, 'v = 60 km': 'huh', 'v = 375': /slower/, 'v = 2.5/150': /Turn the division/, 'v = d/t': 'work' }],
@@ -106,9 +106,9 @@ test('free questions on the new pages get a check or a meaning, and never the hi
   const say = (p, q) => answer(p, q, undefined, p.moves[0]).say
   assert.doesNotMatch(say(page('formula', 'circle'), 'what is the radius?'), /5/)
   assert.match(say(page('formula', 'circle'), 'is the radius 5?'), /^Yes/)
-  assert.match(say(page('formula', 'circle'), 'is the radius 10?'), /^No\. That is the diameter/)
+  assert.match(say(page('formula', 'circle'), 'is the radius 10?'), /^No\. That’s the diameter/)
   assert.match(say(page('fraction'), 'is it 20?'), /^Yes, 4 and 5 both go into 20/)
-  assert.match(say(page('fraction'), 'is it 12?'), /^No\. 5 does not go into 12/)
+  assert.match(say(page('fraction'), 'is it 12?'), /^No\. 5 doesn’t go into 12/)
   assert.doesNotMatch(say(page('factor'), 'is 1 and 10 right?'), /^Yes/)
   assert.match(say(page('expand'), 'what does expand mean?'), /multiply out/)
   assert.match(say(page('formula', 'off'), 'what is 25% of 40?'), /I check it for free/)

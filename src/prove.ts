@@ -68,23 +68,23 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
     if (half && mentions(claim, 'A')) {
       const v = one('A', { h: env.h, b: env.b })
       if (v === undefined) return
-      if (same(v, env.A / 2, 0.004)) return 'That is the area of one half of the picture.'
-      return done.includes('solve') ? `The box around the triangle is ${p.b} by ${show(env.h)}. How much of that box does it fill?` : 'That does not fit these three sides. Which height did you use?'
+      if (same(v, env.A / 2, 0.004)) return 'That’s the area of one half of the picture.'
+      return done.includes('solve') ? `The box around the triangle is ${p.b} by ${show(env.h)}. How much of that box does it fill?` : 'That doesn’t fit these three sides. Which height did you use?'
     }
     const v = one(name)
     if (v === undefined || v <= 0) return
     const true2 = leg ? k * k - a * a : a * a + k * k
     const sign = leg ? -1 : 1
-    if (same(v, true2, 0.002)) return `That is ${name}², the square built on that side. One more step turns it into a length.`
-    if (same(v, true2 / 2, 0.002)) return 'Halving does not undo a square. Which number times itself gives it?'
+    if (same(v, true2, 0.002)) return `That’s ${name}², the square built on that side. One more step turns it into a length.`
+    if (same(v, true2 / 2, 0.002)) return 'Halving doesn’t undo a square. Which number times itself gives it?'
     if (same(v * v, k + sign * a, 0.002)) return `The other two sides have to be squared too, not only ${name}.`
     if (same(v * v, 2 * (k + sign * a), 0.002)) return `Squaring ${k} means ${k} times ${k}, not ${k} times 2.`
-    if ([k + a, k - a].some((x) => same(v, Math.abs(x), 0.002))) return 'Lengths do not add or subtract around a corner. Their squares do.'
+    if ([k + a, k - a].some((x) => same(v, Math.abs(x), 0.002))) return 'Lengths don’t add or subtract around a corner. Their squares do.'
     if (leg && v >= k) return half ? `The slanted side is ${k} cm and the height is the shortest way to the other side, so it has to be shorter than that.` : `The longest side is ${k} cm, so x has to be shorter than that.`
     if (!leg && v <= Math.max(a, k)) return `x is the longest side, so it has to be more than ${Math.max(a, k)} cm.`
     if (!leg && v >= a + k) return `Going around the corner is ${show(a + k)} cm. x goes straight across, so it has to be shorter.`
     if (done.includes('setup')) return leg ? `Try it: ${show(v)}² + ${show(a)}² is ${show(v * v + a * a)}, and ${k}² is ${k * k}.` : `Try it: ${a}² + ${k}² is ${show(true2)}, and ${show(v)}² is ${show(v * v)}.`
-    return half ? `With a height of ${show(v)} cm the slanted sides would be ${show(Math.hypot(v, a))} cm, not ${k}.` : `Sides of ${show(a)}, ${show(k)} and ${show(v)} cm do not fit around a right angle.`
+    return half ? `With a height of ${show(v)} cm the slanted sides would be ${show(Math.hypot(v, a))} cm, not ${k}.` : `Sides of ${show(a)}, ${show(k)} and ${show(v)} cm don’t fit around a right angle.`
   }
 
   if (family === 'ladder') {
@@ -93,7 +93,7 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
     if (v === undefined || v <= 0) return
     if (v >= length) return `The ladder is ${length} m long, so h has to be less than that.`
     const lean = p.want === 'foot' ? Math.acos(v / length) : Math.asin(v / length)
-    if (same(v, env.h / length, 0.004)) return `That is h for a ladder 1 m long. This one is ${length} m.`
+    if (same(v, env.h / length, 0.004)) return `That’s h for a ladder 1 m long. This one is ${length} m.`
     return `With h = ${show(v)} the ladder would lean at ${degrees(lean)}°, not ${p.angle}°.`
   }
 
@@ -104,7 +104,7 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
       const v = one('t', known)
       if (v === undefined) return
       if (v <= 0) return 'That makes the time zero or less.'
-      if (v > 3 * env.t) return `That is ${show(v, 1)} s in the air. Gravity takes ${g} m/s away every second, so a ball that starts at ${speed} m/s cannot stay up that long.`
+      if (v > 3 * env.t) return `That’s ${show(v, 1)} s in the air. Gravity takes ${g} m/s away every second, so a ball that starts at ${speed} m/s can’t stay up that long.`
       return done.includes('part') ? `In ${show(v)} s gravity changes the speed by ${show(v * g, 1)} m/s. This ball leaves going up at ${show(env.y, 1)} and lands going down at ${show(env.y, 1)}.` : `Which upward speed did you use? The ${speed} m/s arrow is slanted.`
     }
     const v = one('y', { v: speed, g, q: Number(p.angle) })
@@ -116,18 +116,18 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
   if (family === 'tangent') {
     const [a, b, c, x] = [p.a, p.b, p.c, p.x].map(Number)
     const y = a * x * x + b * x + c
-    const again = (m: number) => `A line with slope ${show(m)} at that point crosses the curve again at x = ${show((m - b) / a - x)}, so it does not only touch it.`
+    const again = (m: number) => `A line with slope ${show(m)} at that point crosses the curve again at x = ${show((m - b) / a - x)}, so it doesn’t only touch it.`
     if (mentions(claim, 'y') && mentions(claim, 'x')) {
       const at = [x, x + 1].map((q) => wants(claim, 'y', { x: q, m: env.m })?.[0])
       if (at[0] === undefined || at[1] === undefined) return
       const far = wants(claim, 'y', { x: x + 3, m: env.m })?.[0]
-      if (far !== undefined && !same(far - at[0], 3 * (at[1] - at[0]), 1e-6)) return 'That is a curve, and a tangent is a straight line. The slope in it has to be one number, not a rule with x in it.'
+      if (far !== undefined && !same(far - at[0], 3 * (at[1] - at[0]), 1e-6)) return 'That’s a curve, and a tangent is a straight line. The slope in it has to be one number, not a rule with x in it.'
       return same(at[0], y, 1e-6) ? again(at[1] - at[0]) : `At x = ${show(x)} this line is at ${show(at[0])}, and the curve is at ${show(y)}.`
     }
     for (const height of ['P', 'y'])
       if (mentions(claim, height) && !mentions(claim, 'm')) {
         const v = wants(claim, height)?.[0]
-        return v === undefined ? undefined : `Put x = ${show(x)} into the curve again. It does not come out at ${show(v)}.`
+        return v === undefined ? undefined : `Put x = ${show(x)} into the curve again. It doesn’t come out at ${show(v)}.`
       }
     const v = mentions(claim, 'D') ? wants(claim, 'D', { x })?.[0] : one('m', { x, y })
     if (v === undefined || same(v, env.m, 1e-6)) return
@@ -142,7 +142,7 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
         const v = wants(claim, 'y', { x, m, b: env.b })?.[0]
         if (v !== undefined && !same(v, y, 1e-6)) return `At x = ${show(x)} this line is at ${show(v)}, and the point is at ${show(y)}.`
       }
-      return 'It passes through both points, but it is not a straight line.'
+      return 'It passes through both points, but it isn’t a straight line.'
     }
     if (mentions(claim, 'b')) {
       const v = one('b', { m })
@@ -153,7 +153,7 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
     const v = one('m')
     if (v === undefined) return
     if (direct && !same(Math.abs(Number(p.x2) - Number(p.x1)), 1) && same(v, Number(p.y2) - Number(p.y1))) return 'That is how far up the line goes from one point to the other. Slope is how far up it goes for one step across.'
-    if (same(v, 1 / m, 0.004) && !same(Math.abs(m), 1)) return 'That is the steps across divided by the steps up. Slope says how far up the line goes for each step across.'
+    if (same(v, 1 / m, 0.004) && !same(Math.abs(m), 1)) return 'That’s the steps across divided by the steps up. Slope says how far up the line goes for each step across.'
     if (same(v, -m, 0.004)) return 'The size is right. Take the two points in the same order on top and underneath.'
     return `Start at (${show(x1)}, ${show(y1)}) and go to x = ${show(x2)} with slope ${show(v)}. You end at y = ${show(y1 + v * (x2 - x1))}, and the point is at ${show(y2)}.`
   }

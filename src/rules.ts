@@ -22,7 +22,7 @@ function oneLetter(raw: string): { why?: string; node?: Node; terms?: Term[]; e?
     if (!terms || terms.some(([, p]) => p > 6 || p < 0)) return { why: 'I can check powers of one letter so far, not letters under a fraction.' }
     return { node, terms, e: raw.replace(new RegExp(v, 'g'), 'x').trim(), ...(v === 'x' ? {} : { v }) }
   } catch {
-    return { why: 'I cannot read this expression.' }
+    return { why: 'I can’t read this expression.' }
   }
 }
 
@@ -44,8 +44,8 @@ export function expressionRef(text: string): Read {
     return { ref: { family: 'fraction', p: { a, b, op, c, d } } }
   }
   if (/tangent|=\s*0|between|through/i.test(t)) return null
-  if (/integra|∫|antiderivative/i.test(t)) return { why: 'I cannot check integrals yet.' }
-  if (/\blimit|\blim\b/i.test(t)) return { why: 'I cannot check limits yet.' }
+  if (/integra|∫|antiderivative/i.test(t)) return { why: 'I can’t check integrals yet.' }
+  if (/\blimit|\blim\b/i.test(t)) return { why: 'I can’t check limits yet.' }
   if (/^(?:evaluate|substitute)\b/i.test(t)) return { why: 'I check problems with something to work out for x. This one only puts a number in.' }
   const given = t.match(/^(?:if |given |given that |let )?(?:f\(x\)|y) ?= ?(.+?)[,;.]? (?:and |then )?(?:find|what is|work out|calculate) (?:the value of )?(?:f'|y'|dy\/dx)(?: ?\((?:x|(-?\d+))\))?(?: (?:at|when) x ?= ?(-?\d+))?$/i)
   if (given) return expressionRef(`differentiate ${given[1]}${given[2] ?? given[3] ? ` at x = ${given[2] ?? given[3]}` : ''}`)
@@ -57,13 +57,13 @@ export function expressionRef(text: string): Read {
     if (got.terms && (splits(got.node!) || collect(got.terms).length < got.terms.length)) return expressionRef(`expand ${t}`)
     return { why: got.why ?? 'Say what to do with this one: factor it, differentiate it, or set it equal to something.' }
   }
-  if (/^(?:differentiate|derive)\s+(?:y ?= ?|f\(x\) ?= ?)?-?\d+(?:\.\d+)?\s*\.?$/i.test(t)) return { why: 'A number on its own never changes, so its derivative is 0. There is no step in it to check.' }
+  if (/^(?:differentiate|derive)\s+(?:y ?= ?|f\(x\) ?= ?)?-?\d+(?:\.\d+)?\s*\.?$/i.test(t)) return { why: 'A number on its own never changes, so its derivative is 0. There’s no step in it to check.' }
   const der = t.match(/^(?:differentiate|derive|(?:find|what is) (?:the )?(?:derivative|gradient|slope|dy\/dx|f'\(x\)|y')(?: of| for| if| when)?)\s*:?\s*(?:the (?:curve|function|graph)(?: of)? )?(?:(?:y|f\(x\)) ?= ?)?(.+)$/i)
   if (der && /[a-z]/i.test(der[1]) && !/\bline\b|through|points?\b/i.test(t)) {
     const [, e, x] = der[1].match(/^(.*?)(?:,? (?:at|when|where) (?:the point where )?x ?= ?(-?\d+))?$/i)!
     const got = oneLetter(e)
     if (!got.terms) return { why: got.why }
-    if (!collect(got.terms).some(([, p]) => p)) return { why: 'There is no x left in this one.' }
+    if (!collect(got.terms).some(([, p]) => p)) return { why: 'There’s no x left in this one.' }
     if (got.v) return { why: 'I can differentiate with respect to x so far.' }
     return { ref: { family: 'derive', p: { e: got.e!, ...(x === undefined ? {} : { x: Number(x) }) } } }
   }
@@ -82,7 +82,7 @@ export function expressionRef(text: string): Read {
     const all = collect(got.terms)
     const [a, b, c] = [2, 1, 0].map((q) => all.find((m) => m[1] === q)?.[0] ?? 0)
     if (all.some(([k, q]) => q > 2 || !Number.isInteger(k))) return { why: 'I can factor whole numbers and powers up to x² so far.' }
-    if (all.length < 2) return { why: 'There is only one term here.' }
+    if (all.length < 2) return { why: 'There’s only one term here.' }
     if (a && c && !Number.isInteger(Math.sqrt(b * b - 4 * a * c))) return { why: 'This one has no factors with whole numbers in them.' }
     if (!(a && c) && !(a && b) && gcd(b, c) === 1) return { why: 'These terms share nothing that can be taken out.' }
     return { ref: { family: 'factor', p: { a, b, c, ...(got.v ? { v: got.v } : {}) } } }
@@ -136,7 +136,7 @@ export function formulaRef(text: string): Read {
     if (/discount|\boff\b|\bsale\b|reduc|sav(?:e|ing)/i.test(t) && N > W) return { why: 'A discount makes a price smaller, and here the new price is bigger. Say which price came first.' }
     return !W ? { why: 'It starts at 0, and nothing can be compared with 0.' } : W === N ? { why: 'These two values are the same, so nothing changed.' } : { ref: { family: 'formula', p: { k: N > W ? 'grow' : 'drop', W, N } } }
   }
-  if (whichPercent && amounts.length === 2 && !is(/\d ?(?:%|percent)/i)) return { why: 'I cannot tell what the percent is a part of. Ask “what percent of 80 is 12”, or say what it was before and what it is now.' }
+  if (whichPercent && amounts.length === 2 && !is(/\d ?(?:%|percent)/i)) return { why: 'I can’t tell what the percent is a part of. Ask “what percent of 80 is 12”, or say what it was before and what it is now.' }
   // The amount that comes off or goes on is a part of the first price, not the new price.
   const change = off && is(/how much (?:money )?(?:(?:do|did|does|would|will|can) \w+(?: \w+)? sav|(?:is|was) (?:the |an? )?(?:\d+(?:\.\d+)? ?(?:%|percent) )?(?:discount|tip|tax|sav))|\b(?:find|what is|what's|calculate) the (?:discount|tip|tax|saving|amount (?:saved|off|of (?:the )?(?:discount|tip|tax)))/i)
   if (change && is(/\bpaid\b|\bpays?\b|after|now cost/i)) return { why: 'That takes two steps: first the price before, then the difference. Ask for the price before, or type an equation such as 0.9p = 90.' }
@@ -161,7 +161,7 @@ export function formulaRef(text: string): Read {
     else return { why: 'I can check one percent and one amount at a time so far.' }
   } else if (units[k]) {
     const mixed = Object.values(unitsIn(t)).some((u) => u.length > 1)
-    if (mixed && k === 'speed') return { why: 'The units do not match. Change them first, so that everything is in the same unit.' }
+    if (mixed && k === 'speed') return { why: 'The units don’t match. Change them first, so that everything is in the same unit.' }
     for (const l of all) {
       const hit = t.match(new RegExp(`${num} ?${units[k][l]}(?![a-z])`, /[NVA]/.test(l) || k === 'ohm' ? '' : 'i'))
       if (hit) p[l] = read(hit[1])!
@@ -204,6 +204,6 @@ export function formulaRef(text: string): Read {
   if (want !== all[0] && !rule.back[want]) return { why: `I can check the ${rule.letters[all[0]][0]} of this so far.` }
   // "Triangle with base 10 cm and height 4 cm" asks for nothing in words, and only one thing is missing.
   const silent = !/\?|\b(?:find|what|how|calculat\w*|work|determine|estimate|which|who|when|where|why|is|are|does|can|show|prove|explain|draw|perimeter|diagonal)\b/i.test(t)
-  if (!units[k] && !/^(part|off|up)$/.test(k) && !silent && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that is not what it asks.` }
+  if (!units[k] && !/^(part|off|up)$/.test(k) && !silent && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that isn’t what it asks.` }
   return { ref: { family: 'formula', p } }
 }

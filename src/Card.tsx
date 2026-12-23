@@ -20,13 +20,13 @@ export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: 
       <article className="loan-card">
         <header>
           <h1>Loan card</h1>
-          <p>A step stays on loan until you have done it alone. After that it comes back on a later day, in a new setting or with new numbers. Open a step to see what it was. The name alone can give it away.</p>
+          <p>Every step someone helped you with is listed here. Do it once on your own and it’s paid back. A few days later it comes back with new numbers, to make sure you still know it. Step names are tucked away, because the name alone can give the answer away.</p>
         </header>
         {!loans.length ? (
-          <p className="empty">Nothing borrowed yet. When someone writes a step for you, it is listed here until you can do it yourself.</p>
+          <p className="empty">Nothing borrowed yet. When you get help with a step, it goes on this card until you can do it yourself.</p>
         ) : (
           <table>
-            <thead><tr><th>Borrowed step</th><th>Lent by</th><th>Attempts alone</th><th>Next check</th><th><span className="sr">Action</span></th></tr></thead>
+            <thead><tr><th>Borrowed step</th><th>Lent by</th><th>Tries on your own</th><th>Next check</th><th><span className="sr">Action</span></th></tr></thead>
             <tbody>
               {loans.map((l) => {
                 const page = build(l.ref)
@@ -36,8 +36,8 @@ export function LoanCard({ book, alone, open, close }: { book: Book; alone: (l: 
                   <tr key={l.id} className={paid(l) ? 'is-paid' : ''}>
                     <td><details><summary>{at ? `Line ${at}` : 'One step'}</summary>{l.whole ? 'The whole problem, because a full answer was pasted.' : page.moves.find((m) => m.id === l.move)!.name}</details><button className="link" onClick={() => open(l.sheet)}>{page.title}, {date(l.t)}</button></td>
                     <td data-th="Lent by">{{ tutor: 'Tutor', paste: 'Pasted answer', helper: 'Someone with the pen' }[l.from]}{l.level === 'idea' ? ' (idea only)' : ''}</td>
-                    <td data-th="Attempts alone">{l.tries.length ? <span className="tries">{l.tries.map((t, i) => <i key={i} className={t.ok ? 'hit' : 'out'} title={`${date(t.t)}: ${t.ok ? 'done alone' : t.note}`}>{t.ok ? '✓' : '✗'}</i>)}</span> : 'none yet'}</td>
-                    <td data-th="Next check">{!paid(l) ? <span className="stamp small open">On loan</span> : isDue(l) ? <><span className="stamp small open">Check again</span> Done alone before. Still yours?</> : <><span className="stamp small">Paid back</span> {`Comes back ${dueText(l.due)}`}</>}</td>
+                    <td data-th="Tries on your own">{l.tries.length ? <span className="tries">{l.tries.map((t, i) => <i key={i} className={t.ok ? 'hit' : 'out'} title={`${date(t.t)}: ${t.ok ? 'done alone' : t.note}`}>{t.ok ? '✓' : '✗'}</i>)}</span> : 'none yet'}</td>
+                    <td data-th="Next check">{!paid(l) ? <span className="stamp small open">On loan</span> : isDue(l) ? <><span className="stamp small open">Check again</span> You’ve done this before. Still got it?</> : <><span className="stamp small">Paid back</span> {`Comes back ${dueText(l.due)}`}</>}</td>
                     <td><button className={paid(l) && !isDue(l) ? 'quiet' : 'solid'} onClick={() => alone(l)}>{!paid(l) ? 'Do it alone' : isDue(l) ? 'Check again' : 'Practise early'}</button></td>
                   </tr>
                 )

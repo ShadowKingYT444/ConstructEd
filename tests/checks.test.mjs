@@ -25,7 +25,7 @@ test('every page has a check that starts unsolved, can be solved, and answers ev
       assert.equal(new Set(c.guess.options).size, c.guess.options.length)
       const all = c.buttons ? presses(c) : settings(c)
       const good = all.filter(c.ok)
-      assert.ok(good.length, `${c.kind} ${seed} ${c.task} cannot be done`)
+      assert.ok(good.length, `${c.kind} ${seed} ${c.task} can’t be done`)
       assert.ok(good.length < all.length / 3, `${c.kind} ${seed} is too easy to hit by chance`)
       for (const s of all) assert.doesNotMatch(c.hint(s) + c.task + c.done + c.guess.why, /NaN|undefined|Infinity/, c.kind)
     }

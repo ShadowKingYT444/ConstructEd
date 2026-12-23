@@ -53,13 +53,13 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
   const v: Record<string, string> = letters.length === 1 && letters[0] !== 'x' ? { v: letters[0] } : {}
   const joined = text.match(/(?<![a-z])([a-z])(\d)(?![\d.]*[a-z(])/i)
   if (joined && /=/.test(text)) return { why: `Is ${joined[0]} a power or a product? Write ${joined[1]}^${joined[2]} or ${joined[2]}${joined[1]}, and I can take it.` }
-  if (letters.length > 1) return { why: 'There is more than one letter in this equation. With two letters I need two equations.' }
+  if (letters.length > 1) return { why: 'There’s more than one letter in this equation. With two letters I need two equations.' }
   if ('v' in v) eq = eq.replace(new RegExp(`(?<![a-z])${letters[0]}(?![a-z])`, 'gi'), 'x')
   try {
     const { parts, rel } = readLine(eq, xNames)
     if (/[<>≤≥]/.test(rel.join(''))) return parts.length === 1 && rel[0].length === 1 ? unequalRef(eq, v, parts[0], rel[0]) : { why: 'I can check inequalities with one sign so far.' }
     if (parts.length !== 1 || parts[0].length !== 2) return { why: 'Needs one equals sign.' }
-    if (!mentions(parts[0], 'x')) return { why: 'There is no letter to solve for.' }
+    if (!mentions(parts[0], 'x')) return { why: 'There’s no letter to solve for.' }
     const [l, r] = parts[0].map((s) => poly(s))
     if (!l || !r) return { why: 'I can check linear and quadratic equations so far.' }
     const [a, b, c] = l.map((v, i) => v - r[i])
@@ -67,12 +67,12 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
     if (a === 0) return b === 0 ? { why: `x cancels out of this one, and ${c === 0 ? 'the same number is left on both sides' : 'two different numbers are left'}. What does that say about x? I can only check equations with one answer.` } : { ref: { family: 'linear', p: { eq, ...v } } }
     return b * b - 4 * a * c < 0 ? { why: 'This one has no real answer.' } : { ref: { family: 'quadratic', p: { eq, ...v } } }
   } catch (error) {
-    return { why: error instanceof Error ? error.message : 'I cannot read this.' }
+    return { why: error instanceof Error ? error.message : 'I can’t read this.' }
   }
 }
 
 function unequalRef(eq: string, v: Record<string, string>, sides: Node[], rel: string): { ref?: Ref; why?: string } {
-  if (!mentions(sides, 'x')) return { why: 'There is no letter to solve for.' }
+  if (!mentions(sides, 'x')) return { why: 'There’s no letter to solve for.' }
   const where = region(sides, rel)
   if (!where) return { why: 'I can check inequalities with x to the first power so far.' }
   if (where === 'any') return { why: 'x cancels out of this one.' }
@@ -118,7 +118,7 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   // Homework without a unit gets none invented for it.
   if (found?.ref && !u && /^(right|triangle)$/.test(found.ref.family)) found.ref.p.u = 'units'
   if (found?.ref?.family === 'formula' && !u && /^(tri|rect|per|trap|circle|round|box|tube)$/.test(String(found.ref.p.k))) found.ref.p.u = 'units'
-  if (found?.ref && /^(ladder|triangle|right|formula)$/.test(found.ref.family) && (unitsIn(clock(text)).length ?? []).length > 1) return { why: 'The units do not match. Change them first, so that everything is in the same unit.' }
+  if (found?.ref && /^(ladder|triangle|right|formula)$/.test(found.ref.family) && (unitsIn(clock(text)).length ?? []).length > 1) return { why: 'The units don’t match. Change them first, so that everything is in the same unit.' }
   const wants = found?.ref && Object.entries(unitsIn(clock(text).replace(/\bin (?=(?:square |cubic )?[a-z]+(?: ?\/ ?| per )?[a-z]*(?:\^?[23]|[²³])? ?[?.]?\s*$)/i, 'in 1 ')))
   const has = unitsIn(clock(text))
   if (wants?.some(([kind, list]) => has[kind] && list.some((u) => !has[kind].includes(u)))) return { why: 'It asks for the answer in another unit than its numbers have. Change the numbers first.' }
@@ -141,7 +141,7 @@ function cannot(text: string, { family, p }: Ref): string | undefined {
   const used = [...Object.values(p).filter((v) => typeof v === 'number').map(Math.abs), ...(family === 'launch' ? [9.8, 9.81] : family === 'right' ? [90] : [])]
   const left = (bare.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((v) => Number(v.replace(/,/g, ''))).find((v) => !used.includes(v))
   if (left === 0 && p.k === 'accel') return
-  return left === undefined ? undefined : `I would not know what to do with the ${left} in this one, so I will not guess.`
+  return left === undefined ? undefined : `I would not know what to do with the ${left} in this one, so I won’t guess.`
 }
 function storyRef(text: string): { ref?: Ref; why?: string } | null {
   const rule = formulaRef(text)
@@ -156,7 +156,7 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
   if (sale && /before|original|was the price|used to/i.test(text)) {
     const up = /increas|\bris(?:e|es|en|ing)\b|\brose\b|(?:went|goes|gone|going|go) up|rais(?:e|ed|es)\b|\btax\b|\btip\b|gain|\bgr[eo]w|\bmore\b|higher|added|mark-?up|jump|climb/i.test(text)
     const down = /\boff\b|discount|\bsale\b|reduc|decreas|drop|\bf[ea]ll|lost|los(?:e|es|ing)\b|cheaper|\bless\b|lower|\bcut\b|(?:went|goes|gone|going|go) down|mark(?:ed)?-? ?down|shr[aiu]nk/i.test(text)
-    if (up === down) return { why: 'I cannot tell if the amount went up or down. Say “10% off” or “10% more”.' }
+    if (up === down) return { why: 'I can’t tell if the amount went up or down. Say “10% off” or “10% more”.' }
     const item = text.match(/\b(?:a|an|the) (\w+) (?:costs?|is|sells|now)/i)?.[1] ?? 'item'
     return { ref: { family: 'percent', p: { after: Number(sale[1]), rate: Number(sale[2]), dir: up ? 'up' : 'down', item } } }
   }
@@ -187,7 +187,7 @@ function storyRef(text: string): { ref?: Ref; why?: string } | null {
     const [a, b, c] = s
     const [side, base] = a === b ? [a, c] : a === c ? [a, b] : [b, a]
     if ((a === b || b === c || a === c) && base < 2 * side) return { ref: { family: 'triangle', p: { s: side, b: base } } }
-    if (2 * Math.max(a, b, c) >= a + b + c) return { why: `Sides of ${a}, ${b} and ${c} cannot meet to make a triangle.` }
+    if (2 * Math.max(a, b, c) >= a + b + c) return { why: `Sides of ${a}, ${b} and ${c} can’t meet to make a triangle.` }
     return { why: 'I can check triangles with two equal sides so far.' }
   }
   const tangent = text.match(/tangent[^=]*(?:y|f\(x\)) ?= ?([^,;]*?x[^,;]*?) (?:at|when|where) (?:the point where )?x ?= ?(-?\d+)/i)
@@ -250,7 +250,7 @@ export function readGuide(text: string): Found[] {
     // "x² = 9, x > 0" wants one of the two answers, and a page that drops the x > 0 would be wrong.
     const only = /=/.test(line.replace(/[<>]=|=[<>]/g, '')) && line.match(/(?:-?\d+(?:\.\d+)? ?(?:[<>]=?|[≤≥]) ?)?(?<![a-z])[a-z] ?(?:[<>]=?|[≤≥≠∈]|!=) ?-?[\d.π]+[^,;.]*/i)?.[0]
     if (only) {
-      out.push({ text: line, why: `This one also says ${only.trim()}. I cannot keep to that yet, so I will not guess.` })
+      out.push({ text: line, why: `This one also says ${only.trim()}. I can’t keep to that yet, so I won’t guess.` })
       continue
     }
     if (/\b(?:slope|gradient|intercept)\b/i.test(line) && /\by\s*=/.test(line) && !/\(\s*-?\d|\bat\s+x\b|tangent|curve|\^|²/i.test(line)) {
@@ -274,7 +274,7 @@ export function readGuide(text: string): Found[] {
       continue
     }
     const whole = equationRef(eq)
-    out.push({ text: line, ...(whole.ref || !/is not on this page|cannot read/.test(whole.why ?? '') ? whole : (equationIn(eq) ?? whole)) })
+    out.push({ text: line, ...(whole.ref || !/is(?:n’t| not) on this page|can(?:’t|not) read/.test(whole.why ?? '') ? whole : (equationIn(eq) ?? whole)) })
   }
   const seen = new Set<string>()
   return out.filter((f) => !seen.has(f.text) && seen.add(f.text)).slice(0, 40).map((f) => {
@@ -290,16 +290,16 @@ function impossible(ref: Ref, text: string): string | undefined {
   const [k, p] = [String(ref.p.k ?? ''), ref.p]
   const shape = /^(tri|rect|per|trap|circle|round|box|tube)$/.test(k) || /^(triangle|right|ladder)$/.test(ref.family)
   if (ref.family === 'formula' || shape || ref.family === 'launch') {
-    if (/(?:^|[\s=(])(?<!\d )[-−](?=\d)/.test(text)) return shape ? 'A length cannot be negative.' : 'I can only check this with positive numbers so far.'
+    if (/(?:^|[\s=(])(?<!\d )[-−](?=\d)/.test(text)) return shape ? 'A length can’t be negative.' : 'I can only check this with positive numbers so far.'
     const zero = Object.entries(p).some(([l, v]) => !/^(k|u|du|tu|want)$/.test(l) && Number(v) === 0)
     if (zero && ref.family !== 'launch' && !(k === 'part' && Number(p.W ?? 1) !== 0)) return shape ? 'With a 0 in it there is no shape left to measure.' : 'With a 0 in it there is nothing to work out here.'
   }
   if (/^(ladder|launch)$/.test(ref.family) && !(Number(p.angle) > 0 && Number(p.angle) < 90)) return 'I can check angles between 0° and 90° here.'
-  if (k === 'off' && Number(p.p) >= 100) return 'A price cannot drop by all of it or more.'
+  if (k === 'off' && Number(p.p) >= 100) return 'A price can’t drop by all of it or more.'
   try {
-    if (/Infinity|NaN/.test(build(ref).answer)) return 'These numbers do not lead to an answer.'
+    if (/Infinity|NaN/.test(build(ref).answer)) return 'These numbers don’t lead to an answer.'
   } catch {
-    return 'I cannot read this one.'
+    return 'I can’t read this one.'
   }
 }
 
@@ -322,7 +322,7 @@ export function falseSum(text: string): string | undefined {
   const close = (a: number, b: number, typed: string) => (whole ? same(a, b, 1e-9) : same(a, b, 0.005) || Math.abs(a - b) <= 1.01 * 10 ** -(typed.match(/\.(\d+)$/)?.[1].length ?? 9))
   for (let i = 1; i < sides.length; i++) {
     const [a, b] = [worth[i - 1], worth[i]]
-    if (a && b && !a.some((x) => b.some((y) => close(x, y, sides[i])))) return `${sides[i - 1]} is not ${sides[i]}.`.replace(/\(3\.14159265\)/g, 'π')
+    if (a && b && !a.some((x) => b.some((y) => close(x, y, sides[i])))) return `${sides[i - 1]} isn’t ${sides[i]}.`.replace(/\(3\.14159265\)/g, 'π')
   }
 }
 

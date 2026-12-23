@@ -41,13 +41,13 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
   if (!mine) return { status: 'huh', note: 'I can only check lines with x to the first power here.' }
   if (mine === 'any') {
     const [a, b] = sides.map((n) => value(n, { x: 0 }))
-    if (!works(a, rel, b)) return no(mentions(sides, 'x') ? 'No number can make this line true, so something changed on the way here.' : `That is not true: ${show(a)} and ${show(b)}.`)
-    return { status: 'work', line, note: mentions(sides, 'x') ? 'True whatever x is, so it says nothing about this problem yet.' : 'True. Kept as working.' }
+    if (!works(a, rel, b)) return no(mentions(sides, 'x') ? 'No number can make this line true, so something changed on the way here.' : `That isn’t true: ${show(a)} and ${show(b)}.`)
+    return { status: 'work', line, note: mentions(sides, 'x') ? 'True whatever x is, so it says nothing about this problem yet.' : 'That’s true. I’ll keep it as working.' }
   }
   // 2.99 is not 3. Only an edge that never ends, such as 7/3, may be rounded.
   const ends = Math.abs(goal.edge * 1e4 - Math.round(goal.edge * 1e4)) < 1e-6
   const edge = same(mine.edge, goal.edge) || (!ends && Math.abs(mine.edge - goal.edge) <= 0.005)
-  if (rel === '=') return edge ? { status: 'huh', note: 'That is the edge, where both sides are equal. Which side of it makes the problem true?' } : no(`At the edge both sides are equal. With x = ${show(mine.edge)} they are ${at(mine.edge).map((v) => show(v)).join(' and ')}.`)
+  if (rel === '=') return edge ? { status: 'huh', note: 'That’s the edge, where both sides are equal. Which side of it makes the problem true?' } : no(`At the edge both sides are equal. With x = ${show(mine.edge)} they are ${at(mine.edge).map((v) => show(v)).join(' and ')}.`)
   if (!edge || mine.way !== goal.way) {
     if (edge && mine.way[0] !== goal.way[0] && /[<≤]/.test(mine.way) === /[<≤]/.test(goal.way)) {
       const both = show(at(goal.edge)[0])
@@ -69,8 +69,8 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
   }
   const plain: Line = { ...line, parts: [sides], rel: [rel] }
   const move = [...page.moves].reverse().find((m) => m.match?.(plain))
-  if (!move) return { status: 'work', line, note: sides.some((n) => !mentions([n], 'x') && !isPlain(n)) ? 'True. Now work it out to one number.' : 'True. Kept as working.' }
-  return done.includes(move.id) ? { status: 'work', line, note: 'True, and that step is already on the page.' } : { status: 'ok', line, move: move.id, note: '' }
+  if (!move) return { status: 'work', line, note: sides.some((n) => !mentions([n], 'x') && !isPlain(n)) ? 'True. Now work it out to one number.' : 'That’s true. I’ll keep it as working.' }
+  return done.includes(move.id) ? { status: 'work', line, note: 'That’s true, and you’ve already got that step.' } : { status: 'ok', line, move: move.id, note: '' }
 }
 
 /** "Can x be 2?" is answered by trying it, which is what a student should do too. */

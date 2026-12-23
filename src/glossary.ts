@@ -1,6 +1,6 @@
 // School words in plain sentences. Asking what a word means is always free, and no entry says what to do next.
 const terms: [string, string][] = [
-  ['variable|unknown', 'A variable is a letter that stands for a number you do not know yet.'],
+  ['variable|unknown', 'A variable is a letter that stands for a number you don’t know yet.'],
   ['constant', 'A constant is a number that stays the same, such as the 3 in 5x + 3.'],
   ['expression', 'An expression is numbers and letters joined by signs, with no equals sign.'],
   ['like terms?', 'Like terms have the same letter part, such as 2x and 5x. Only those can be added into one.'],
@@ -54,8 +54,8 @@ const terms: [string, string][] = [
   ['m\\/s|met(?:re|er)s per second', 'M/s means metres per second: how many metres are covered in one second.'],
   ['percent (?:increase|decrease|change)|percentage (?:increase|decrease|change)', 'It says how big a change is next to the value it started from, counted out of 100.'],
   ['percent|percentage|%', 'Percent means out of every 100.'],
-  ['discount', 'A discount is the part of the price that you do not have to pay.'],
-  ['tax|tip', 'It is an extra part of the price that is added on top.'],
+  ['discount', 'A discount is the part of the price that you don’t have to pay.'],
+  ['tax|tip', 'It’s an extra part of the price that is added on top.'],
   ['prime(?: number)?', 'A prime number can only be divided by 1 and by itself.'],
   ['integer|whole number', 'An integer is a whole number. It can be negative or 0.'],
   ['decimal', 'A decimal writes the part after the whole number in tenths and hundredths, such as 0.25.'],

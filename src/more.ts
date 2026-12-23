@@ -17,9 +17,9 @@ const part = (p: number) => (p === 0 ? 'plain number' : `${pretty(power(p))} ter
 const terms: [RegExp, string][] = [
   [/foil/, 'FOIL is a way to remember the four products of two brackets: first, outer, inner, last.'],
   [/expand|multipl(y|ied) out/, 'To expand means to multiply out, so that no bracket is left.'],
-  [/simplif|like terms|\balike\b/, 'To simplify means to join the terms that are alike. 3x and 2x are alike. 3x and 2 are not.'],
+  [/simplif|like terms|\balike\b/, 'To simplify means to join the terms that are alike. 3x and 2x are alike. 3x and 2 aren’t.'],
   [/\bx\b/, 'x stands for any number. The expression has to say the same thing for every x.'],
-  [/like terms|alike/, 'Like terms have the same letter with the same power, such as 3x and 5x. 3x and 5 are not alike.'],
+  [/like terms|alike/, 'Like terms have the same letter with the same power, such as 3x and 5x. 3x and 5 aren’t alike.'],
   [/bracket/, 'What stands in front of a bracket multiplies everything inside it.'],
 ]
 const base = (whole: Whole): Pick<Page, 'names' | 'units' | 'cases' | 'loose' | 'keys' | 'terms' | 'whole'> => ({ names: xNames, units: [], cases: [[whole.env(2), whole.env(3)]], loose: 0, keys: ['x', '(', ')'], terms, whole })
@@ -39,7 +39,7 @@ export function expand(p: Ref['p']): Page {
     moves.push({
       id: 'open',
       name: 'Multiply out the brackets',
-      ask: 'Write it without brackets. You do not have to add anything up yet.',
+      ask: 'Write it without brackets. You don’t have to add anything up yet.',
       nudge: two ? 'Each term of the first bracket meets each term of the second. How many products is that?' : 'Something stands in front of the bracket. How many terms does it have to reach?',
       idea: two ? 'Multiply every term of the first bracket by every term of the second one.' : 'Multiply every term inside the bracket by what stands in front of it, sign included.',
       ink: write(all),
@@ -82,16 +82,16 @@ export function expand(p: Ref['p']): Page {
         if (!q) return
         const is = (t: Term[] | null) => !!t && JSON.stringify(collect(t)) === JSON.stringify(q)
         for (const [note, bent] of bends(node)) if (is(pieces(bent)) && !is(all)) return note
-        if (q.length === 1 && end.length === 2 && q[0][0] === end[0][0] + end[1][0]) return 'Those terms are not alike, so they cannot be joined into one.'
+        if (q.length === 1 && end.length === 2 && q[0][0] === end[0][0] + end[1][0]) return 'Those terms aren’t alike, so they can’t be joined into one.'
         const off = [5, 4, 3, 2, 1, 0].filter((k) => !same(at(q, k), at(end, k)))
-        if (!at(end, 2) && at(q, 2) && off.length === 2 && !at(q, 1)) return 'Adding x terms does not make an x². Only multiplying them does.'
+        if (!at(end, 2) && at(q, 2) && off.length === 2 && !at(q, 1)) return 'Adding x terms doesn’t make an x². Only multiplying them does.'
         if (off.length === 1 && !splits(n)) {
           const [now, goal, plain, middle] = [at(q, off[0]), at(end, off[0]), at(end, 0), at(end, 1)]
           if (same(now, -goal)) return `Everything fits except the sign of the ${part(off[0])}.`
           if (open && at(end, 2) === 1 && end.every((t) => t[1] < 3)) {
             if (off[0] === 0 && same(now, middle)) return 'Everything fits except the plain number. It comes from multiplying, not from adding.'
             if (off[0] === 1 && same(now * 2, goal)) return 'Everything fits except the x term. It comes from two products, and only one of them is here.'
-            if (off[0] === 1 && plain < 0 && same(now * now, goal * goal - 4 * plain)) return 'Everything fits except the x term. It comes from two products, and their signs are not the same.'
+            if (off[0] === 1 && plain < 0 && same(now * now, goal * goal - 4 * plain)) return 'Everything fits except the x term. It comes from two products, and their signs aren’t the same.'
           }
         }
         if (off.length === 1) return `Everything fits except the ${part(off[0])}. ${splits(n) || open ? 'Look at the signs and products that make it.' : 'Add those up again, signs included.'}`
@@ -106,7 +106,7 @@ export function expand(p: Ref['p']): Page {
       [/sign|minus|negative/, /-\s*\d*\(/.test(given) ? 'A minus in front of a bracket is the same as −1 times the bracket, so every sign inside changes.' : 'Each term keeps the sign in front of it. A positive number times a negative one is negative, and two negatives make a positive.'],
       [/bracket|every|distribut|expand|multipl|both/, 'A bracket is one thing. Two lots of (x + 3) is two lots of x and two lots of 3.'],
       [/middle|four|cross/, 'The x of each bracket also meets the number in the other one. Those two products make the middle term.'],
-      [/like|collect|add|join|combine/, 'Terms can be added when they count the same thing. 3x + 2x is five lots of x, but 3x + 2 is not five of anything.'],
+      [/like|collect|add|join|combine/, 'Terms can be added when they count the same thing. 3x + 2x is five lots of x, but 3x + 2 isn’t five of anything.'],
       [/square|power/, 'A power says how many times something is multiplied by itself, and (x + 3)² is (x + 3)(x + 3).'],
     ],
     moves,
@@ -163,7 +163,7 @@ export function factor(p: Ref['p']): Page {
         id: 'split',
         name: 'Write the brackets',
         ask: `The two numbers are ${pretty(String(m))} and ${pretty(String(n))}. Write ${pretty(given)} as brackets multiplied together.`,
-        nudge: 'You have the two numbers. What has to stand at the front of each bracket?',
+        nudge: 'You’ve got the two numbers. What has to stand at the front of each bracket?',
         idea: A === 1 ? 'Each number goes into its own bracket next to an x.' : 'Split the middle term with your two numbers, then take out what each half shares.',
         ink: `${front}${m === n && A === 1 ? `${pair[0]}^2` : pair.join('')}`,
         why: 'Multiply the brackets out and the problem comes back.',
@@ -189,9 +189,9 @@ export function factor(p: Ref['p']): Page {
         if (!got) return { status: 'work', note: 'Kept as a note. Say what the number is for.' }
         const [add, times] = [got[0] + got[1], got[0] * got[1]]
         const [good, right] = [same(add, B), same(times, A * C)]
-        if (good && right) return done.includes('pair') ? { status: 'work', note: 'True, and that step is already on the page.' } : { status: 'ok', move: 'pair', note: '' }
+        if (good && right) return done.includes('pair') ? { status: 'work', note: 'That’s true, and you’ve already got that step.' } : { status: 'ok', move: 'pair', note: '' }
         const say = (v: number) => fixed(v).replace('-', '−')
-        return { status: 'work', note: right ? `True. Those two multiply to ${say(times)}, but they add to ${say(add)}. This problem needs ${say(B)}.` : good ? `True. Those two add to ${say(add)}, but they multiply to ${say(times)}. This problem needs ${say(A * C)}.` : 'True, but those two numbers do not fit this problem.' }
+        return { status: 'work', note: right ? `True. Those two multiply to ${say(times)}, but they add to ${say(add)}. This problem needs ${say(B)}.` : good ? `True. Those two add to ${say(add)}, but they multiply to ${say(times)}. This problem needs ${say(A * C)}.` : 'True, but those two numbers don’t fit this problem.' }
       },
     }),
     ref: { family: 'factor', p },
@@ -275,7 +275,7 @@ export function derive(p: Ref['p']): Page {
         if (x0 !== null && q.length === 1 && isPlain(q[0]) && same(value(q[0], {}), of(d, x0)) && done.includes('derive')) return { status: 'ok', move: 'value', note: '' }
         const one = f.find((t) => t[1] && like(q[q.length - 1], [[t[0] * t[1], t[1] - 1]]))
         if (!one || d.length === 1 && f.length === 1) return
-        if (q.length === 2 && like(q[0], [one])) return { status: 'huh', note: 'That is the right derivative of that term. An equals sign says both sides are the same, though, so write only the new term.' }
+        if (q.length === 2 && like(q[0], [one])) return { status: 'huh', note: 'That’s the right derivative of that term. An equals sign says both sides are the same, though, so write only the new term.' }
         if (!q.every((n) => like(n, [[one[0] * one[1], one[1] - 1]])) || (d.length === 1 && q.length === 1)) return
         return one === top && !done.includes('power') ? { status: 'ok', move: 'power', note: '' } : { status: 'work', note: `True for the ${part(one[1])}. Now write the whole derivative.` }
       },
@@ -283,12 +283,12 @@ export function derive(p: Ref['p']): Page {
         const q = pieces(n) && collect(pieces(n)!)
         if (!q) return
         const is = (t: Term[]) => JSON.stringify(collect(t)) === JSON.stringify(q)
-        if (is(f)) return 'That is the curve itself. The question asks for its derivative.'
+        if (is(f)) return 'That’s the curve itself. The question asks for its derivative.'
         if (at(f, 0) && is([...d, [at(f, 0), 0]])) return 'A plain number is flat, so nothing is left of it in the derivative.'
         if (is(f.filter((t) => t[1]).map(([v, k]): Term => [v, k - 1]))) return 'When the power goes down by one, it also comes down in front as a multiplier.'
         if (is(f.filter((t) => t[1]).map(([v, k]): Term => [v * k, k]))) return 'The power has to go down by one in every term.'
         if (is(f.map(([v, k]): Term => [v / (k + 1), k + 1]))) return 'That goes the other way and gives an integral. For a derivative the power comes down.'
-        if (x0 !== null && q.length <= 1 && same(at(q, 0), of(d, x0))) return `That is only true at x = ${pretty(String(x0))}. Once the number is in, write m or f′(${pretty(String(x0))}).`
+        if (x0 !== null && q.length <= 1 && same(at(q, 0), of(d, x0))) return `That’s only true at x = ${pretty(String(x0))}. Once the number is in, write m or f′(${pretty(String(x0))}).`
         if (x0 !== null && d[0][1] && q.every((t) => !t[1])) return same(at(q, 0), of(f, x0)) ? `That is the height of the curve at x = ${pretty(String(x0))}. The slope comes from the derivative.` : `Put x = ${pretty(String(x0))} into every term of the derivative, and keep each sign.`
         const off = f.filter((t) => t[1] && !same(at(q, t[1] - 1), t[0] * t[1]))
         // 4x that stayed 4x ends up with the x terms.
@@ -312,8 +312,8 @@ export function derive(p: Ref['p']): Page {
       return x0 !== null && !/x/i.test(t.replace(/f'? ?\(x\)/gi, '')) ? t.replace(/f' ?\(x\)/gi, 'm') : t
     },
     facts: [
-      [/constant|disappear|vanish|plain number|gone|\bgo\b|happens to/, 'Moving a curve up or down does not make it steeper, so the plain number leaves nothing behind.'],
-      [/power|front|down|multipl/, 'Think of x² as a square that grows on two sides at once. That is where the 2 in 2x comes from.'],
+      [/constant|disappear|vanish|plain number|gone|\bgo\b|happens to/, 'Moving a curve up or down doesn’t make it steeper, so the plain number leaves nothing behind.'],
+      [/power|front|down|multipl/, 'Think of x² as a square that grows on two sides at once. That’s where the 2 in 2x comes from.'],
       [/deriv|differentiat|slope/, 'A curve has a different steepness at every x. The derivative gives the steepness for whichever x you put in.'],
     ],
     terms: [[/f'|y'|dy|derivative/, "y' is the derivative: a rule that gives the steepness of the curve at any x."], [/\bm\b|slope/, 'm is the slope: how far the curve rises for each step to the right.'], ...terms],
@@ -395,28 +395,28 @@ export function fraction(p: Ref['p']): Page {
       slip: (n) => {
         const w = value(n, {})
         const is = (q: number) => same(w, q, 1e-6)
-        if (adds && (is((a + sign * c) / (b + d)) || is((a + sign * c) / (b + sign * d)))) return 'The bottoms do not get added or subtracted. They only name the size of the pieces.'
-        if (adds && b !== d && (is((a + sign * c) / L) || is((a + sign * c) / (b * d)))) return 'The bottoms match now, but the tops did not change with them. Multiply each top by the same number as its bottom.'
+        if (adds && (is((a + sign * c) / (b + d)) || is((a + sign * c) / (b + sign * d)))) return 'The bottoms don’t get added or subtracted. They only name the size of the pieces.'
+        if (adds && b !== d && (is((a + sign * c) / L) || is((a + sign * c) / (b * d)))) return 'The bottoms match now, but the tops didn’t change with them. Multiply each top by the same number as its bottom.'
         if (op === '*' && is((a * d) / (b * c))) return 'Nothing gets turned over in a multiplication. Go straight across.'
         if (op === '/' && is((a * c) / (b * d))) return 'That multiplies by the second fraction. To divide by it, turn it over first.'
         if (op === '/' && is((b * c) / (a * d))) return 'The first fraction stays as it is. Only the second one gets turned over.'
-        if (op === '+' && w < Math.max(a / b, c / d)) return `That is less than ${a / b > c / d ? `${a}/${b}` : `${c}/${d}`} on its own, so it cannot be the sum.`
-        if (op === '-' && w > a / b) return `That is more than ${a}/${b}, and something was taken away.`
+        if (op === '+' && w < Math.max(a / b, c / d)) return `That’s less than ${a / b > c / d ? `${a}/${b}` : `${c}/${d}`} on its own, so it cannot be the sum.`
+        if (op === '-' && w > a / b) return `That’s more than ${a}/${b}, and something was taken away.`
         if (op === '*' && is((a + c) / (b + d))) return 'The tops and the bottoms were added here, and this is a multiplication.'
         if (op === '*' && is((a * c) / (b + d))) return 'The top is right. The bottoms get multiplied as well.'
         // 15/20 + 10/20 for 3/4 + 2/5: one of the two is still right.
         const m = bare(n)
         if (adds && m.k === 'bin' && m.op === op) {
           const [one, two] = [same(value(m.a, {}), a / b, 1e-6), same(value(m.b, {}), c / d, 1e-6)]
-          if (one !== two) return `One of the two is right. The other one is not ${one ? `${c}/${d}` : `${a}/${b}`} any more. What did its bottom get multiplied by?`
+          if (one !== two) return `One of the two is right. The other one isn’t ${one ? `${c}/${d}` : `${a}/${b}`} any more. What did its bottom get multiplied by?`
         }
-        return 'That does not come to the same as the problem. Check each multiplication.'
+        return 'That doesn’t come to the same as the problem. Check each multiplication.'
       },
     }),
     names: [],
     keys: ['(', ')'],
     ref: { family: 'fraction', p },
-    common: /[-+]/.test(String(p.op)) ? (n) => (n && n % Number(p.b) === 0 && n % Number(p.d) === 0 ? `Yes, ${p.b} and ${p.d} both go into ${n}. Write both fractions again with ${n} at the bottom.` : `No. ${n % Number(p.b) ? p.b : p.d} does not go into ${n}, so that fraction cannot be written with ${n} at the bottom.`) : undefined,
+    common: /[-+]/.test(String(p.op)) ? (n) => (n && n % Number(p.b) === 0 && n % Number(p.d) === 0 ? `Yes, ${p.b} and ${p.d} both go into ${n}. Write both fractions again with ${n} at the bottom.` : `No. ${n % Number(p.b) ? p.b : p.d} doesn’t go into ${n}, so that fraction can’t be written with ${n} at the bottom.`) : undefined,
     // 15/20 / 8/20 is one fraction over another, and not three divisions in a row.
     read: (raw) => raw.replace(/(\d+ ?\/ ?\d+)\s+\/\s+(\d+ ?\/ ?\d+)/, '($1)/($2)'),
     title: adds ? (op === '+' ? 'Add fractions' : 'Subtract fractions') : op === '*' ? 'Multiply fractions' : 'Divide fractions',
@@ -426,7 +426,7 @@ export function fraction(p: Ref['p']): Page {
     instead: (text) => { const n = text.match(/\d*\.?\d+/g) ?? []; return moves.length > 1 && /\.\d/.test(text) && [a / b, c / d].every((q) => n.some((m) => Math.abs(Number(m) - q) < 0.005 && (m.includes('.') || Number.isInteger(q)))) ? moves[0].id : undefined },
     answer: lq === 1 ? pretty(String(lp)) : pretty(`${lp}/${lq}`),
     facts: [
-      [/bottom|denominator|same|common/, 'Half a pizza and a third of a pizza are not two of anything. Cut both into sixths and you can count the pieces.'],
+      [/bottom|denominator|same|common/, 'Half a pizza and a third of a pizza aren’t two of anything. Cut both into sixths and you can count the pieces.'],
       [/turn|flip|over|invert/, 'Dividing by 1/4 asks how many quarters fit. There are 4 in every whole, so it is the same as multiplying by 4.'],
       [/lowest|simpl|reduce|cancel/, '6/8 and 3/4 are the same amount. The smaller numbers are easier to read.'],
     ],

@@ -28,12 +28,12 @@ export const wholes = (line: Line, page: Page) => line.parts.flat().filter((n) =
 
 export function judgeWhole(page: Page, line: Line, done: string[], seen: string[]): Mark {
   const w = page.whole!
-  if (line.rel.some((r) => /[<>≤≥]/.test(r))) return { status: 'huh', note: 'There is nothing to compare here. Write the expression in another way.' }
+  if (line.rel.some((r) => /[<>≤≥]/.test(r))) return { status: 'huh', note: 'There’s nothing to compare here. Write the expression in another way.' }
   const part = w.part?.(line, done)
   if (part) return { line, ...part } as Mark
   for (const p of line.parts) {
     const solves = p.length > 1 && !agree(p, page) && (p.some((n) => isPlain(n) && value(n, {}) === 0) || (p.some((n) => isName(n, 'x')) && p.some(isPlain)))
-    if (solves && page.names.some(([, n]) => n === 'x')) return { status: 'huh', note: page.say?.('The problem is not an equation, so x can be any number. Leave out the equals sign and keep the expression.') ?? 'The problem is not an equation, so x can be any number. Leave out the equals sign and keep the expression.' }
+    if (solves && page.names.some(([, n]) => n === 'x')) return { status: 'huh', note: page.say?.('The problem isn’t an equation, so x can be any number. Leave out the equals sign and keep the expression.') ?? 'The problem isn’t an equation, so x can be any number. Leave out the equals sign and keep the expression.' }
     const right = p.find((n) => isWhole(n, page))
     const bad = p.length === 1 || right ? p.find((n) => !isWhole(n, page)) : p.find((n) => !agree([p[0], n], page))
     if (!bad) continue
@@ -41,15 +41,15 @@ export function judgeWhole(page: Page, line: Line, done: string[], seen: string[
     const has = mentions(p, 'x') || mentions(p, 'D') || mentions(p, 'y')
     if (p.length > 1 && !right) {
       const [a, b] = [value(p[0], w.env(x)), value(bad, w.env(x))]
-      return { status: 'no', line, note: w.slip(bad) ?? (has ? `The two sides are not the same. With x = ${x} they come to ${show(a)} and ${show(b)}.` : `The two sides do not match: ${show(a)} and ${show(b)}.`) }
+      return { status: 'no', line, note: w.slip(bad) ?? (has ? `The two sides aren’t the same. With x = ${x} they come to ${show(a)} and ${show(b)}.` : `The two sides don’t match: ${show(a)} and ${show(b)}.`) }
     }
     return { status: 'no', line, note: w.slip(bad) ?? `Try a number. With x = ${x}, ${w.noun} comes to ${show(w.at(x))} and this comes to ${show(value(bad, w.env(x)))}.` }
   }
   const move = [...page.moves].reverse().find((m) => m.match?.(line, seen))
-  if (move) return done.includes(move.id) ? { status: 'work', line, note: 'True, and that step is already on the page.' } : { status: 'ok', line, move: move.id, note: '' }
+  if (move) return done.includes(move.id) ? { status: 'work', line, note: 'That’s true, and you’ve already got that step.' } : { status: 'ok', line, move: move.id, note: '' }
   const text = (t: string) => t.replace(/\s|\*|·/g, '').replace(/²/g, '^2').replace(/−/g, '-')
-  if (line.parts.some((p) => p.some((n) => isWhole(n, page))) && text(line.raw) === text(w.given)) return { status: 'work', line, note: 'That is the problem as it was given. Now change its form.' }
-  return { status: 'work', line, note: page.partly?.(line) ?? 'True. Kept as working.' }
+  if (line.parts.some((p) => p.some((n) => isWhole(n, page))) && text(line.raw) === text(w.given)) return { status: 'work', line, note: 'That’s the problem as it was given. Now change its form.' }
+  return { status: 'work', line, note: page.partly?.(line) ?? 'That’s true. I’ll keep it as working.' }
 }
 
 /** One term: a number in front and a power of x. */

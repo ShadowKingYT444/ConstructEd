@@ -151,12 +151,12 @@ function App() {
         )}
       </header>
       {due > 0 && !loan && !demo && !shared && view === 'thread' && (
-        <div className="example came-back"><p><b>{due === 1 ? 'A step you paid back is up for a check.' : `${due} steps you paid back are up for a check.`}</b> Can you still do {due === 1 ? 'it' : 'them'} alone?</p><button className="solid" onClick={() => setView('card')}>Open the loan card</button></div>
+        <div className="example came-back"><p><b>{due === 1 ? 'It’s been a while since you did this step.' : `${due} steps are ready for another look.`}</b> Can you still do {due === 1 ? 'it' : 'them'} alone?</p><button className="solid" onClick={() => setView('card')}>Open the loan card</button></div>
       )}
       {again === sheet.id && !loan && !demo && view === 'thread' && (
-        <div className="example came-back"><p><b>You already have this problem.</b> A step on it is still borrowed, so here is your page as you left it.</p><button className="quiet" onClick={() => setAgain('')}>OK</button></div>
+        <div className="example came-back"><p><b>You’ve already started this one.</b> There’s still a borrowed step on it, so here it is the way you left it.</p><button className="quiet" onClick={() => setAgain('')}>OK</button></div>
       )}
-      {!kept && <p className="warn">This browser is not saving your pages. They will be gone when you close it.</p>}
+      {!kept && <p className="warn">Heads up: this browser isn’t saving your work, so it’ll be gone when you close the tab.</p>}
       {loan ? (
         <Alone
           key={loan.id}
@@ -173,9 +173,9 @@ function App() {
         <main>
           <div className="example">
             <p>
-              {back ? <><b>That is the whole idea.</b> You did the missing step with no help, so the page stands again. Your own pages work the same way.</>
+              {back ? <><b>That’s the whole idea.</b> You did the missing step yourself, so the page holds together again. Your own problems work the same way.</>
               : demo.sheets[0].lifted ? <><b>One borrowed line was holding up two of yours.</b> Now do that step yourself, on new numbers.</>
-              : <><b>An example written by the app.</b> Two lines are blue, one is borrowed. Lift the red ink and watch the blue lines.</>}
+              : <><b>Here’s an example.</b> The blue lines are the student’s, and the red one was written for them. Lift the red ink and watch what happens to the blue.</>}
             </p>
             <button className={back ? 'solid' : 'quiet'} onClick={() => setDemo(null)}>Now let me try</button>
           </div>

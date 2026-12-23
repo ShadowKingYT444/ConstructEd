@@ -166,7 +166,7 @@ test('one false line in a right answer is caught', () => {
 
 test('a sum of plain numbers is checked in any sentence', () => {
   for (const t of ['√3600 = 60', '5 × 0.906 = 4.53', '3.14 × 5 × 5 = 78.5', '100% - 20% = 80%', '10/50 × 100 = 20%', '150 km ÷ 2.5 h = 60 km/h', 'π × 7² = 49π', 'x = 5', 'the total is 5']) assert.equal(falseSum(t), undefined, t)
-  for (const t of ['√3600 = 66', '169 - 25 = 145', '18 × sin 50° = 11.57', '150 km ÷ 2.5 h = 375 km/h', 'π × 7² = 14π']) assert.match(falseSum(t) ?? '', / is not /, t)
+  for (const t of ['√3600 = 66', '169 - 25 = 145', '18 × sin 50° = 11.57', '150 km ÷ 2.5 h = 375 km/h', 'π × 7² = 14π']) assert.match(falseSum(t) ?? '', / isn’t /, t)
 })
 
 test('units and percent signs in a right line do no harm', () => {
