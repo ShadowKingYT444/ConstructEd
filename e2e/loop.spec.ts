@@ -259,3 +259,16 @@ test('a pasted answer is charged for the steps it skips', async ({ page }) => {
   await expect(page.getByText('That skips 2 steps.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Loan card/ })).toContainText('3')
 })
+
+test('a wrong line in a pasted answer is left out, and the right one lands in its place', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New page', exact: true }).click()
+  await page.locator('textarea').first().fill('Solve 4(x + 3) = 2x + 20')
+  await page.locator('.found button').first().click()
+  await page.getByText('Help from somewhere else').click()
+  await page.getByRole('button', { name: /Paste an answer/ }).click()
+  await page.locator('textarea').first().fill('First expand: 4x + 12 = 2x + 20. Then 2x = 6. So x = 4.')
+  await page.getByRole('button', { name: /Leave out 1 wrong line/ }).click()
+  await expect(page.locator('.line.lent .ink')).toHaveText([/4x\s*\+\s*12\s*=/, /2x\s*=\s*8/, /x\s*=\s*4/])
+  await expect(page.getByText('A wrong line was left out.')).toBeVisible()
+})

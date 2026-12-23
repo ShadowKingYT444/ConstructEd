@@ -125,7 +125,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
 
   /** An answer that jumps ahead leans on steps it does not show. Those go on the page, and on the card, as well. */
-  const unshown = (lines: Verdict[], by: From): Entry[] => {
+  const unshown = (lines: Verdict[], by: From, wrong = false): Entry[] => {
     if (lines.some((l) => l.line && page.way?.(l.line))) return []
     const have = new Set([...doneMoves(sheet), ...lines.flatMap((l) => l.move ?? [])])
     const missing = new Set<string>()
@@ -133,10 +133,10 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
     lines.forEach((l) => l.move && dig(l.move))
     return page.moves.filter((m) => missing.has(m.id)).map((m) => {
       const snap = m.ink === 'draw' ? tutorStroke(page) : undefined
-      return entry({ by, kind: snap ? 'stroke' : 'line', text: snap ? m.name : m.ink, pts: snap, snap, status: 'ok', move: m.id, note: 'The answer skipped this step, and it leans on it.' })
+      return entry({ by, kind: snap ? 'stroke' : 'line', text: snap ? m.name : m.ink, pts: snap, snap, status: 'ok', move: m.id, note: wrong ? 'The answer got this step wrong or left it out.' : 'The answer skipped this step, and it leans on it.' })
     })
   }
-  const leans = (n: number) => (n ? { text: `That skips ${n === 1 ? 'a step' : `${n} steps`}. ${n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
+  const leans = (n: number, wrong = false) => (n ? { text: `${wrong ? 'A wrong line was left out.' : `That skips ${n === 1 ? 'a step' : `${n} steps`}.`} ${wrong ? (n === 1 ? 'The right one is' : 'The right ones are') : n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
 
   const write = (text: string, by: 'you' | From = helper ? 'helper' : 'you') => {
     const mark = judgeLine(page, text, doneMoves(sheet), sheet.entries.map((e) => e.text))
@@ -350,15 +350,23 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
           keep={(lines, told) => {
             setPaste(false)
             const have = doneMoves(sheet)
+            const wrong = lines.some((l) => l.mark.status === 'no')
             const good = lines.filter((l) => l.mark.status !== 'no' && !(l.mark.move && have.includes(l.mark.move)))
             const drew = told && page.figure?.kind === 'triangle' && !have.includes('draw')
-            const extra = unshown([...good.map((l) => l.mark), ...(drew ? [{ status: 'ok' as const, note: '', move: 'draw' }] : [])], 'paste')
+            const extra = unshown([...good.map((l) => l.mark), ...(drew ? [{ status: 'ok' as const, note: '', move: 'draw' }] : [])], 'paste', wrong)
             const snap = drew ? tutorStroke(page) : undefined
             const strokes = snap ? [entry({ by: 'paste', kind: 'stroke', text: page.moves[0].name, pts: snap, snap, status: 'ok', move: 'draw' })] : []
-            add([...strokes, ...extra, ...good.map((l) => entry({ by: 'paste', text: l.text, status: l.mark.status as 'ok', move: l.mark.move }))], (b) =>
+            // A step that was left out goes right in front of the first line that comes after it.
+            const place = (m?: string) => page.moves.findIndex((x) => x.id === m)
+            const rows = good.map((l) => entry({ by: 'paste', text: l.text, status: l.mark.status as 'ok', move: l.mark.move }))
+            for (const e of extra) {
+              const at = rows.findIndex((r) => place(r.move) > place(e.move))
+              rows.splice(at < 0 ? rows.length : at, 0, e)
+            }
+            add([...strokes, ...rows], (b) =>
               [...(drew ? ['draw'] : []), ...extra.flatMap((e) => e.move ?? []), ...good.flatMap((l) => l.mark.move ?? [])].reduce((x, m) => borrow(x, sheet, m, 'ink', 'paste'), b),
             )
-            setNote(leans(extra.length))
+            setNote(leans(extra.length, wrong))
           }}
         />
       )}
