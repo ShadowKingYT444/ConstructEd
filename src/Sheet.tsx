@@ -3,7 +3,7 @@ import { readLine } from './math.ts'
 import { build } from './pages.ts'
 import type { Pt } from './pages.ts'
 import { answer, judgeLine, judgeStroke } from './check.ts'
-import type { Reply } from './check.ts'
+import type { Mark as Verdict, Reply } from './check.ts'
 import { readAnswer } from './bring.ts'
 import { borrow, date, doneMoves, inHead, lineOf, loansOn, nextMove, paid, shaky, steps, uid } from './book.ts'
 import type { Book, Entry, From, Loan, Sheet } from './book.ts'
@@ -124,6 +124,20 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
   }
   const entry = (e: Partial<Entry> & Pick<Entry, 'text' | 'status'>): Entry => ({ id: uid(), t: Date.now(), by, kind: 'line', note: '', ...e })
 
+  /** An answer that jumps ahead leans on steps it does not show. Those go on the page, and on the card, as well. */
+  const unshown = (lines: Verdict[], by: From): Entry[] => {
+    if (lines.some((l) => l.line && page.way?.(l.line))) return []
+    const have = new Set([...doneMoves(sheet), ...lines.flatMap((l) => l.move ?? [])])
+    const missing = new Set<string>()
+    const dig = (id: string) => page.moves.find((m) => m.id === id)!.needs.forEach((n) => { if (!have.has(n)) missing.add(n); dig(n) })
+    lines.forEach((l) => l.move && dig(l.move))
+    return page.moves.filter((m) => missing.has(m.id)).map((m) => {
+      const snap = m.ink === 'draw' ? tutorStroke(page) : undefined
+      return entry({ by, kind: snap ? 'stroke' : 'line', text: snap ? m.name : m.ink, pts: snap, snap, status: 'ok', move: m.id, note: 'The answer skipped this step, and it leans on it.' })
+    })
+  }
+  const leans = (n: number) => (n ? { text: `That skips ${n === 1 ? 'a step' : `${n} steps`}. ${n === 1 ? 'It is' : 'They are'} on your page and on your card too.` } : null)
+
   const write = (text: string, by: 'you' | From = helper ? 'helper' : 'you') => {
     const mark = judgeLine(page, text, doneMoves(sheet), sheet.entries.map((e) => e.text))
     if (mark.status === 'huh' || mark.status === 'no') {
@@ -131,10 +145,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
       setMiss(mark.status === 'no' ? plot(page, text) : null)
       return setNote({ bad: true, text: mark.note })
     }
-    add([entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? borrow(b, sheet, mark.move, 'ink', by) : b))
+    const extra = by !== 'you' && mark.move ? unshown([mark], by) : []
+    add([...extra, entry({ text, by, status: mark.status, move: mark.move, note: mark.note })], (b) => (by !== 'you' && mark.move ? [...extra.flatMap((e) => e.move ?? []), mark.move].reduce((x, m) => borrow(x, sheet, m, 'ink', by), b) : b))
     setPasted(false)
     setDraft('')
-    setNote(mark.note ? { text: mark.note } : null)
+    setNote(mark.note ? { text: mark.note } : leans(extra.length))
   }
   const stroke = (pts: Pt[]) => {
     const mark = judgeStroke(page, pts)
@@ -336,12 +351,14 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
             setPaste(false)
             const have = doneMoves(sheet)
             const good = lines.filter((l) => l.mark.status !== 'no' && !(l.mark.move && have.includes(l.mark.move)))
-            const f = page.figure
-            const drew = told && f?.kind === 'triangle' && !have.includes('draw')
-            const strokes = drew ? [entry({ by: 'paste', kind: 'stroke', text: page.moves[0].name, pts: [f.a, f.foot], snap: [f.a, f.foot], status: 'ok', move: 'draw' })] : []
-            add([...strokes, ...good.map((l) => entry({ by: 'paste', text: l.text, status: l.mark.status as 'ok', move: l.mark.move }))], (b) =>
-              [...(drew ? ['draw'] : []), ...good.flatMap((l) => l.mark.move ?? [])].reduce((x, m) => borrow(x, sheet, m, 'ink', 'paste'), b),
+            const drew = told && page.figure?.kind === 'triangle' && !have.includes('draw')
+            const extra = unshown([...good.map((l) => l.mark), ...(drew ? [{ status: 'ok' as const, note: '', move: 'draw' }] : [])], 'paste')
+            const snap = drew ? tutorStroke(page) : undefined
+            const strokes = snap ? [entry({ by: 'paste', kind: 'stroke', text: page.moves[0].name, pts: snap, snap, status: 'ok', move: 'draw' })] : []
+            add([...strokes, ...extra, ...good.map((l) => entry({ by: 'paste', text: l.text, status: l.mark.status as 'ok', move: l.mark.move }))], (b) =>
+              [...(drew ? ['draw'] : []), ...extra.flatMap((e) => e.move ?? []), ...good.flatMap((l) => l.mark.move ?? [])].reduce((x, m) => borrow(x, sheet, m, 'ink', 'paste'), b),
             )
+            setNote(leans(extra.length))
           }}
         />
       )}

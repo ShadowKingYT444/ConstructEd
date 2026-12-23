@@ -126,6 +126,10 @@ export function formula(p: Ref['p']): Page {
   const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...(also[k] ? [[also[k], out] as Names[0]] : []), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l)))), ...(all.includes('x') ? [] : [[/^x/i, want] as Names[0]])]
   const at = Object.fromEntries(all.map((l) => [l, unitOf(unit(l))]))
   /** The line with every number turned into the units of this page. 150 min is 2.5 h. */
+  // Sums that are right and still mix up percent and money. The amount that comes off is a fair thing to work out.
+  const wrongSum = (w: number) => r.slips.find(([f]) => same(w, f(v)) && !same(w, (v.W * v.p) / 100))?.[1]
+  /** 0.67 is 0.6667 as people write it. One digit is not enough to tell. */
+  const rounds = (typed: string, exact: number) => typed.replace(/^[0.]+|\./g, '').length > 1 && exact.toFixed(typed.split('.')[1]?.length ?? 0) === typed
   const inPage = (typed: string) => {
     const turned: { from: string; to: string; n: number; l: string }[] = []
     const plain = (n: number) => n.toFixed(12).replace(/\.?0+$/, '')
@@ -154,7 +158,7 @@ export function formula(p: Ref['p']): Page {
           return end!
         }
         const n = Number(num.replace(/,/g, ''))
-        const to = pie ? n * times : (all.filter((q) => at[q]?.kind === got.kind).map((q) => v[q]).find((w) => same(n * times, w, 0.002)) ?? n * times)
+        const to = pie ? n * times : (all.filter((q) => at[q]?.kind === got.kind).map((q) => v[q]).find((w) => same(n * times, w, 0.002) || rounds(num, w / times)) ?? n * times)
         turned.push({ from: `${num}${pie ?? ''} ${u}`, to: `${show(to, 4)}${pie ?? ''} ${unit(l)}`, n, l })
         return `${plain(to)}${pie ?? ''}`
       })
@@ -178,7 +182,14 @@ export function formula(p: Ref['p']): Page {
     },
     // "25π" on its own is the answer to the only question here.
     read: (typed) => {
-      let raw = inPage(typed).text
+      // In "v = 60/90 = 0.667 mi/min" the unit at the end belongs to the whole line.
+      const tail = typed.match(/^([^=]*=)\s*([\d.\s/*·()]+?)\s*=\s*(\d*\.?\d+)\s*([a-z][a-z/²³ ]*)\s*$/i)
+      const sum = tail ? tail[2].replace(/·/g, '*').split(/([*/])/).map((x) => x.trim()) : []
+      const comes = sum.length === 3 && sum[1] === '/' ? Number(sum[0]) / Number(sum[2]) : NaN
+      let raw = inPage(tail && rounds(tail[3], comes) ? `${tail[1]} ${tail[3]} ${tail[4]}` : typed).text
+      // 79 for 78.54 is ordinary rounding. A price or a number that ends has to be exact.
+      const near = raw.match(/^\s*(?:([a-zρ]+)\s*[=≈]\s*)?(\d{2,})(?![\d.,]*[\d=+*/^(-])/i)
+      if (near && !/^(off|up|part)$/.test(k) && Math.abs(v[want] * 100 - Math.round(v[want] * 100)) > 1e-6 && Math.round(v[want]) === Number(near[2]) && (!near[1] || names.some(([q, l]) => l === want && near[1].match(q)?.[0] === near[1]))) raw = raw.replace(near[2], v[want].toFixed(2))
       // "15%" answers "what percent", and "10% = 8" is short for "10% of the whole is 8".
       if (k === 'part' && want === 'p') raw = raw.replace(/^\s*(?:p\s*=\s*)?([\d.]+)\s*%\s*$/, 'p = $1')
       if (k === 'part') raw = raw.replace(/^\s*([\d.]+)\s*%\s*=\s*(?=[\d.]+\s*$)/, '$1/100 * W = ')
@@ -202,7 +213,23 @@ export function formula(p: Ref['p']): Page {
     terms: [...(/^(off|up|part)$/.test(k) ? [[/%|percent/, 'Percent means out of every 100. One percent of an amount is that amount divided by 100.'] as [RegExp, string]] : []), ...(p.dia === undefined ? [] : [[/radius|\br\b/, 'The radius goes from the middle of the circle to its edge. Compare that with the distance the problem gives.'] as [RegExp, string]]), ...(/π/.test(r.rule) ? [[/\bpi\b|π/, 'π is a little more than 3.14. It says how many diameters fit around a circle.'] as [RegExp, string]] : []), ...all.map((l): [RegExp, string] => [new RegExp(`\\b${word(l)}\\b|\\b${l}\\b`), `${l} stands for the ${word(l)}${l === want ? ', which is what you are looking for' : ` here, and it is ${size(l)}`}.`])],
     moves,
     // 40 − 25 = 15 is a true sum, but the 25 was a percent and not dollars.
-    trap: (l) => (/^(off|up)$/.test(k) && !has(l, want) && uses(l, v.p) && l.parts.some((q) => q.some((n) => same(value(n, pi), r.slips[0][0](v)))) ? r.slips[0][1] : undefined),
+    bare: (w) => (k === 'part' && want === 'p' && same(w, v.p / 100, 0.001) ? 'True. That is the part as a decimal, and a percent counts out of 100.' : undefined),
+    // 40 km/h is 11.1 m/s. The number alone does not say which one is meant.
+    odd: (l) => {
+      if (k !== 'speed' || !l.parts.some((q) => q.some((n) => isName(n, want)))) return
+      const w = l.parts.flat().filter((n) => !isName(n, want)).map((n) => value(n, pi)).filter(Number.isFinite).pop()
+      if (w === undefined) return
+      const [du, tu] = [String(p.du ?? 'km'), String(p.tu ?? 'h')]
+      const [far, long] = [{ km: 1000, m: 1, cm: 0.01, mi: 1609.344, ft: 0.3048 } as Record<string, number>, { h: 3600, min: 60, s: 1 } as Record<string, number>]
+      if (!far[du] || !long[tu]) return
+      const ways: [string, number][] =
+        want === 't' ? Object.keys(long).map((b) => [b, (v.t * long[tu]) / long[b]])
+        : want === 'd' ? (/^k?m$/.test(du) ? ['km', 'm'] : []).map((a) => [a, (v.d * far[du]) / far[a]])
+        : [...Object.keys(long).filter((b) => b !== 's' || !/^(km|mi)$/.test(du)).map((b) => [du, b]), ...(/^k?m$/.test(du) ? [['km', 'h'], ['m', 's']] : [])].map(([a, b]) => [`${a}/${b}`, (((v.v * far[du]) / long[tu]) * long[b]) / far[a]])
+      const hit = ways.find(([u, x]) => u !== unit(want) && !same(x, v[want], 0.004) && (same(w, x, 0.006) || rounds(String(w), x)))
+      return hit && `That is the ${word(want)} in ${hit[0]}. Write that unit behind it, or give it in ${unit(want)}.`
+    },
+    trap: (l) => (/^(off|up)$/.test(k) && !has(l, want) && uses(l, v.p) && l.parts.some((q) => q.some((n) => !!wrongSum(value(n, pi)))) ? wrongSum(l.parts.flat().map((n) => value(n, pi)).find((w) => wrongSum(w))!) : undefined),
     wrong: (l, done = []) => {
       /** What was done with the two given numbers, when that is what went wrong. */
       const cause = (w: number) => {
@@ -222,6 +249,7 @@ export function formula(p: Ref['p']): Page {
       if (p.dia !== undefined && l.parts[0].some((n) => isName(n, 'r')) && said.some((w) => same(w, 2 * v.r))) return 'That is the diameter, all the way across. The radius stops at the middle.'
       if (p.dia !== undefined && about && /d\s*(\^\s*2|²)/i.test(l.raw) && !/\/\s*4|\/\s*2/.test(l.raw)) return 'That squares the diameter. The rule uses the radius.'
       if (want === out && about && /\+/.test(l.raw) && /[²³]/.test(unit(want)) && known.length > 1 && said.some((w) => same(w, known.reduce((t, q) => t + v[q], 0)))) return `Adding lengths gives a length. ${/³/.test(unit(want)) ? 'A volume' : 'An area'} comes from multiplying.`
+      if (k === 'speed' && want === 'd' && about && said.some((w) => same(w, v.d * 60, 0.004) || same(w, v.d * 3600, 0.004))) return `That counts the time in smaller units than the speed does. The time is ${show(v.t)} ${unit('t')}.`
       if (want === out && about) for (const [f, note] of r.slips) if (said.some((w) => same(w, f(v), 0.004))) return note
       if (want === out && p.dia !== undefined && said.some((w) => same(w, solve(k, out, { ...v, r: 2 * v.r }), 0.004))) return 'That uses the diameter where the rule needs the radius.'
       if (want !== out && about) {

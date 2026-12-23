@@ -58,6 +58,10 @@ export type Page = {
   hint?: (line: Line) => string | undefined
   /** Sums that are right in themselves but rest on a wrong decision. */
   trap?: (line: Line) => string | undefined
+  /** A right answer in another unit, or something else that is neither wrong nor finished. It stays in the box. */
+  odd?: (line: Line) => string | undefined
+  /** What a number on its own stands for, when it is a fair step on the way. */
+  bare?: (v: number) => string | undefined
   /** Plain words and symbols on this page, for "what is ...?" */
   terms: [RegExp, string][]
   /** Answered before anything else, because a word in them also means something on this page. */

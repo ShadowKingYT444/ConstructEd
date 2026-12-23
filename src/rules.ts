@@ -92,7 +92,7 @@ export function expressionRef(text: string): Read {
 const num = '(\\d+(?:,\\d{3})*(?:\\.\\d+)?)'
 const read = (t?: string) => (t === undefined ? undefined : Number(t.replace(/,/g, '')))
 const units: Record<string, Record<string, string>> = {
-  speed: { v: '(?:km ?\\/ ?h|kph|mph|mi ?\\/ ?h|m ?\\/ ?s|(?:km|kilomet\\w+|miles?|met\\w+) (?:per|an|a|each) (?:hour|second))', d: '(?:km|kilomet\\w+|miles?|mi|m|met(?:re|er)s?)(?! ?(?:\\/|per|an|a|each)\\b)(?! ?\\/)', t: '(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)' },
+  speed: { v: '(?:km ?\\/ ?h|kph|mph|mi ?\\/ ?h|c?m ?\\/ ?s|ft ?\\/ ?s|(?:km|kilomet\\w+|miles?|met\\w+|centimet\\w+|feet) (?:per|an|a|each) (?:hour|minute|second))', d: '(?:km|kilomet\\w+|miles?|mi|cm|centimet\\w+|ft|feet|m|met(?:re|er)s?)(?! ?(?:\\/|per|an|a|each)\\b)(?! ?\\/)', t: '(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)' },
   density: { D: '(?:k?g ?\\/ ?c?m(?:³|\\^?3))', m: 'k?g(?! ?\\/)', V: '(?:cubic \\w+|c?m(?:³|\\^?3))' },
   force: { F: '(?:N|newtons?)', m: 'kg', a: 'm ?\\/ ?s(?:²|\\^?2)' },
   ohm: { V: '(?:V|volts?)', I: '(?:A|amps?|amperes?)', R: '(?:Ω|ohms?)' },
@@ -101,7 +101,11 @@ const words: Record<string, string> = { A: 'area', P: 'perimeter', C: 'circumfer
 
 /** Homework that is one rule with numbers in it: an area, a volume, a speed, a force. */
 /** 2 hours 30 minutes is 2.5 hours. 20 minutes is no short decimal, so that one is left alone. */
-export const clock = (text: string) => text.replace(/(\d+) ?h(?:ou)?rs? ?(?:and )?(\d+) ?min(?:ute)?s?/i, (all, h, m) => (Number(m) % 3 ? all : `${Number(h) + Number(m) / 60} hours`))
+export const clock = (text: string) => {
+  const one = text.replace(/(\d+) ?h(?:ou)?rs? ?(?:and )?(\d+) ?min(?:ute)?s?/i, (all, h, m) => (Number(m) % 3 ? all : `${Number(h) + Number(m) / 60} hours`))
+  // Miles and kilometres go with hours: 60 miles in 90 minutes is 40 miles per hour.
+  return /\b(?:km|kilomet\w+|miles?|mi|mph|kph)\b/i.test(one) && !/(?:per|a|an|each|\/) ?min/i.test(one) ? one.replace(/(\d+) ?min(?:ute)?s?\b/i, (all, m) => (Number(m) % 3 ? all : `${Number(m) / 60} hours`)) : one
+}
 export function formulaRef(text: string): Read {
   const t = clock(text).replace(/²/g, '^2').replace(/³/g, '^3').replace(/(\d) ?ml\b/gi, '$1 cm^3')
   const is = (w: RegExp) => w.test(t)
@@ -109,7 +113,7 @@ export function formulaRef(text: string): Read {
   const right = is(/right[- ](?:angled )?triangle/i) && is(/\blegs?\b/i) && asks('area')
   const off = is(/\$ ?\d/) && is(/\d ?(?:%|percent)/i) && !is(/original|before|was the price|used to/i)
   const newton = is(/\bforce\b|\d ?N\b|newton|accelerat/i) && is(/\d ?kg\b/i)
-  const k = newton ? 'force' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
+  const k = newton ? 'force' : is(/\d ?(?:%|percent) of (?:\$? ?\d|what)|what percent/i) ? 'part' : off && is(/\boff\b|discount|sale|reduc|decreas/i) ? 'off' : off && is(/increas|rise|rose|goes up|went up|\btax\b|\btip\b|raise/i) ? 'up' : is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism|\bcube\b/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph|cm\b|centimet|ft\b|feet)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
   if (!k) return null
   const rule = rules[k]
   const all = Object.keys(rule.letters)
@@ -143,17 +147,19 @@ export function formulaRef(text: string): Read {
     const legs = right && t.match(new RegExp(`legs?\\D*${num}\\D+${num}`, 'i'))
     const sides = k === 'trap' && t.match(new RegExp(`(?:sides|bases)\\D*${num}\\D{1,14}${num}`, 'i'))
     const side = is(/\bsquare\b/i) && !is(/rectang/i) && t.match(new RegExp(`side\\D{0,14}${num}|${num} ?[a-z]* ?sides?`, 'i'))
+    const pair = k === 'rect' && t.match(new RegExp(`\\bsides\\b\\D*${num}\\D{1,14}${num}`, 'i'))
     const cube = is(/\bcube\b/i) && t.match(new RegExp(`(?:side|edge)\\D{0,14}${num}|${num} ?[a-z]* ?(?:sides?|edges?)`, 'i'))
     if (cube) p.l = p.w = p.h = read(cube[1] ?? cube[2])!
     else if (side) p.l = p.w = read(side[1] ?? side[2])!
     else if (by) [p.l, p.w, p.h] = [by[1], by[2], by[3]].map(read) as number[]
+    else if (pair) [p.w, p.l] = [read(pair[1])!, read(pair[2])!].sort((x, y) => x - y)
     else if (legs) [p.b, p.h] = [read(legs[1])!, read(legs[2])!]
     else {
       if (sides) [p.a, p.b] = [read(sides[1])!, read(sides[2])!].sort((x, y) => x - y)
       // "base 10 cm" and "10 cm base" are both common, and one text sticks to one of them.
       const named = Object.values(words).join('|')
       const after = t.search(new RegExp(`\\b(?:${named}|diameter)\\b`, 'i')) < t.search(/\d/)
-      const grab = (w: string) => read(t.match(new RegExp(after ? `\\b(?:${w})\\b[^\\d.?]{0,26}${num}` : `${num} ?(?:cm|mm|km|m|ft|feet|foot|in|inch|inches)?(?:\\^[23])?[- ]?(?:${w})\\b`, 'i'))?.[1])
+      const grab = (w: string) => read(t.match(new RegExp(after ? `\\b(?:${w})\\b(?:(?!\\b(?:${named}|diameter)\\b)[^\\d.?]){0,26}${num}` : `${num} ?(?:cm|mm|km|m|ft|feet|foot|in|inch|inches)?(?:\\^[23])?[- ]?(?:${w})\\b`, 'i'))?.[1])
       // "The area of the triangle is 30 cm²" gives the result and asks for a side.
       const whole = read(t.match(new RegExp(`\\b(?:${words[all[0]]})\\b(?: of (?:a|an|the|this) [a-z]+)? ?(?:is|=|:|of) ?${num}`, 'i'))?.[1])
       if (whole !== undefined) p[all[0]] = whole
@@ -167,6 +173,8 @@ export function formulaRef(text: string): Read {
   if (missing.length !== 1) return { why: `I need ${all.length - 1} numbers with their names to check this ${rule.title.toLowerCase()}.` }
   const want = missing[0]
   if (want !== all[0] && !rule.back[want]) return { why: `I can check the ${rule.letters[all[0]][0]} of this so far.` }
-  if (!units[k] && !/^(part|off|up)$/.test(k) && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that is not what it asks.` }
+  // "Triangle with base 10 cm and height 4 cm" asks for nothing in words, and only one thing is missing.
+  const silent = !/\?|\b(?:find|what|how|calculat\w*|work|determine|estimate|which|who|when|where|why|is|are|does|can|show|prove|explain|draw|perimeter|diagonal)\b/i.test(t)
+  if (!units[k] && !/^(part|off|up)$/.test(k) && !silent && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that is not what it asks.` }
   return { ref: { family: 'formula', p } }
 }

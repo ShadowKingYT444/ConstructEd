@@ -10,8 +10,16 @@ import { judgeUnequal, tryNumber } from './unequal.ts'
 export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line }
 
 /** `done` holds the steps already on the page and `seen` its lines, for steps that depend on what came before. */
+const lengths: Record<string, number> = { mm: 0.1, cm: 1, m: 100, km: 100000 }
+/** 453 cm is 4.53 m on a page in metres, and "1 and 3/20" is 1 3/20. */
+function plainly(page: Page, raw: string) {
+  const own = ({ ladder: 'm', right: 'cm', triangle: 'cm' } as Record<string, string>)[page.ref.family]
+  const text = page.ref.family === 'fraction' ? raw.replace(/(\d) and (\d+ ?\/ ?\d+)/gi, '$1 $2') : raw
+  return own ? text.replace(/(\d+(?:\.\d+)?) ?(mm|cm|km|m)(?![a-z²³^\d])/g, (all, n, u) => (u === own ? all : `${Number(((Number(n) * lengths[u]) / lengths[own]).toFixed(6))} ${own}`)) : text
+}
+
 export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
-  let mark = judge(page, raw, done, seen)
+  let mark = judge(page, plainly(page, raw), done, seen)
   if (mark.status === 'no' && page.turned) mark = { ...mark, note: page.turned(raw, mark.note) }
   return page.say && mark.note ? { ...mark, note: page.say(mark.note) } : mark
 }
@@ -73,6 +81,8 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     const lone = page.figure && page.figure.kind !== 'graph' && page.figure.kind !== 'points' && slip.length === 2 ? slip.find((n) => page.names.some(([, x]) => isName(n, x))) : undefined
     const other = lone && slip.find((n) => n !== lone)
     if (lone && other && value(other, {}) < 0 && same(value(lone, page.cases[0][0]), -value(other, {}), loose)) return { status: 'no', line, note: 'The size is right, but it cannot be negative here.' }
+    const odd = page.odd?.(line)
+    if (odd) return { status: 'huh', note: odd }
     const why = lastSlip(slip, page.cases[0][0]) ?? page.trap?.(line) ?? page.wrong?.(line, done, seen)
     const [a, b] = slip.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
@@ -90,9 +100,18 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (hollow && text.every((t) => t === text[0])) return { status: 'huh', note: 'That is always true, so it says nothing about this problem.' }
   if (hollow) return { status: 'work', line, note: 'True whatever the numbers are, so it says nothing about this problem yet.' }
   if (!claims.length && !move) {
+    const v = value(line.parts[0][0], {})
+    const fair = page.bare?.(v)
+    if (fair) return { status: 'work', line, note: fair }
     const why = page.trap?.(line)
     if (why) return { status: 'no', line, note: why }
-    const v = value(line.parts[0][0], {})
+    // Where a bare right answer is taken, a bare wrong one gets its reason.
+    const asked = page.moves[page.moves.length - 1].ink.match(/^([A-Za-zρ]+) = /)?.[1]
+    const said = page.ref.family === 'formula' && asked && isPlain(line.parts[0][0]) ? judgeLine(page, `${asked} = ${raw}`, done, seen) : undefined
+    const given = page.ref.family === 'formula' && Object.entries(page.cases[0][0]).some(([l, x]) => l !== asked && l !== 'pi' && same(x, v))
+    if (given && isPlain(line.parts[0][0])) return { status: 'huh', note: 'The problem already gives that number. What do you do with it?' }
+    if (said?.status === 'no') return { status: 'huh', note: `If that is the answer: ${said.note}` }
+    if (said?.status === 'huh') return said
     // Half a line stays in the box, so the other half can be added.
     if (!Number.isFinite(v)) return { status: 'huh', note: page.half?.(line) ?? 'This is half a line. Add an equals sign and the other side, so there is something to check.' }
     return { status: 'huh', note: `${isPlain(line.parts[0][0]) ? 'A number on its own cannot be checked.' : `That comes to ${show(v)}.`} Say what it stands for, with a letter and an equals sign.` }

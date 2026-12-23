@@ -120,6 +120,8 @@ export function evidence(page: Page, claim: Node[], all: Node[][], done: string[
     if (mentions(claim, 'y') && mentions(claim, 'x')) {
       const at = [x, x + 1].map((q) => wants(claim, 'y', { x: q, m: env.m })?.[0])
       if (at[0] === undefined || at[1] === undefined) return
+      const far = wants(claim, 'y', { x: x + 3, m: env.m })?.[0]
+      if (far !== undefined && !same(far - at[0], 3 * (at[1] - at[0]), 1e-6)) return 'That is a curve, and a tangent is a straight line. The slope in it has to be one number, not a rule with x in it.'
       return same(at[0], y, 1e-6) ? again(at[1] - at[0]) : `At x = ${show(x)} this line is at ${show(at[0])}, and the curve is at ${show(y)}.`
     }
     for (const height of ['P', 'y'])

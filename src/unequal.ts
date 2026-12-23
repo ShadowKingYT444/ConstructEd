@@ -47,7 +47,7 @@ export function judgeUnequal(page: Page, line: Line, done: string[]): Mark {
   // 2.99 is not 3. Only an edge that never ends, such as 7/3, may be rounded.
   const ends = Math.abs(goal.edge * 1e4 - Math.round(goal.edge * 1e4)) < 1e-6
   const edge = same(mine.edge, goal.edge) || (!ends && Math.abs(mine.edge - goal.edge) <= 0.005)
-  if (rel === '=') return edge ? { status: 'work', line, note: 'That is the edge, where both sides are equal. Which side of it makes the problem true?' } : no(`At the edge both sides are equal. With x = ${show(mine.edge)} they are ${at(mine.edge).map((v) => show(v)).join(' and ')}.`)
+  if (rel === '=') return edge ? { status: 'huh', note: 'That is the edge, where both sides are equal. Which side of it makes the problem true?' } : no(`At the edge both sides are equal. With x = ${show(mine.edge)} they are ${at(mine.edge).map((v) => show(v)).join(' and ')}.`)
   if (!edge || mine.way !== goal.way) {
     if (edge && mine.way[0] !== goal.way[0] && /[<≤]/.test(mine.way) === /[<≤]/.test(goal.way)) {
       const both = show(at(goal.edge)[0])

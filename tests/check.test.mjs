@@ -252,7 +252,7 @@ test('a typical mistake is never met with a bare "not true"', () => {
 test('testing the student’s number never names the right one', () => {
   for (const [f, line, answer] of [['linear', 'x = 5', /\b9\b/], ['percent', 'p = 50', /\b60\b/], ['right', 'x = 10', /\b12\b/], ['system', 'x = 5', /\b4\.|\b3\b/], ['ladder', 'h = 4', /4\.5/], ['slope', 'm = 4', /slope 3/], ['tangent', 'm = 3', /slope 2/]]) assert.doesNotMatch(judgeLine(page(f), line).note, answer, f)
 })
-table('inequality', page('inequality'), [['-2x > -6', 'ok:gather'], ['2x < 6', 'ok:gather'], ['x < 3', 'ok:value'], ['3 > x', 'ok:value'], ['x < -6/-2 = 3', 'ok:value'], ['x = 3', 'work'], ['x', 'huh'], ['1 < x < 3', 'huh'], ['x < x + 1', 'work'], ['-2x > -6 => x < 3', 'huh'], ['x is less than 3', 'ok:value'], ['x < 3 + 0', 'work']])
+table('inequality', page('inequality'), [['-2x > -6', 'ok:gather'], ['2x < 6', 'ok:gather'], ['x < 3', 'ok:value'], ['3 > x', 'ok:value'], ['x < -6/-2 = 3', 'ok:value'], ['x = 3', 'huh'], ['x', 'huh'], ['1 < x < 3', 'huh'], ['x < x + 1', 'work'], ['-2x > -6 => x < 3', 'huh'], ['x is less than 3', 'ok:value'], ['x < 3 + 0', 'work']])
 table('equation of a line', page('slope'), [['m = (8-2)/(3-1)', 'ok:setup'], ['m = 6/2 = 3', 'ok:slope'], ['2 = 3*1 + b', 'ok:place'], ['b = 2 - 3', 'ok:place'], ['b = -1', 'ok:place'], ['m + b = 2', 'work'], ['3m + b = 8', 'work'], ['y = 3x + b', 'work'], ['y = 3x - 1', 'ok:line'], ['y - 2 = 3(x - 1)', 'work'], ['y = 3(x - 1) + 2', 'work'], ['3x - y = 1', 'work'], ['m = (y2 - y1)/(x2 - x1)', 'huh']])
 test('an inequality sign has no place in an equation, and fractions below zero are finished', () => {
   assert.equal(judgeLine(page('linear'), 'x > 3').status, 'huh')

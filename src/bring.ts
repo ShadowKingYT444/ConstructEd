@@ -100,8 +100,8 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   if (found?.ref && !u && /^(right|triangle)$/.test(found.ref.family)) found.ref.p.u = 'units'
   if (found?.ref?.family === 'formula' && !u && /^(tri|rect|per|trap|circle|round|box|tube)$/.test(String(found.ref.p.k))) found.ref.p.u = 'units'
   if (found?.ref && /^(ladder|triangle|right|formula)$/.test(found.ref.family) && (unitsIn(text).length ?? []).length > 1) return { why: 'The units do not match. Change them first, so that everything is in the same unit.' }
-  const wants = found?.ref && Object.entries(unitsIn(text.replace(/\bin (?=(?:square |cubic )?[a-z]+(?: ?\/ ?| per )?[a-z]*(?:\^?[23]|[²³])? ?[?.]?\s*$)/i, 'in 1 ')))
-  const has = unitsIn(text)
+  const wants = found?.ref && Object.entries(unitsIn(clock(text).replace(/\bin (?=(?:square |cubic )?[a-z]+(?: ?\/ ?| per )?[a-z]*(?:\^?[23]|[²³])? ?[?.]?\s*$)/i, 'in 1 ')))
+  const has = unitsIn(clock(text))
   if (wants?.some(([kind, list]) => has[kind] && list.some((u) => !has[kind].includes(u)))) return { why: 'It asks for the answer in another unit than its numbers have. Change the numbers first.' }
   const why = found?.ref && cannot(text, found.ref)
   return why ? { why } : found
@@ -201,7 +201,12 @@ export function readGuide(text: string): Found[] {
   for (let i = 0; i + 1 < rows.length; i++) if (pair(rows[i]) && pair(rows[i + 1])) rows.splice(i, 2, `${rows[i].trim()} and ${rows[i + 1].replace(/^\s*(?:\(?\d+[.)]|[-•*])\s+/, '').trim()}`)
   for (const chunk of rows) {
     const line = chunk.replace(bullet, '').replace(/\s+/g, ' ').trim()
-    if (line.length < 5 || (!/\d/.test(line) && !/^(?:differentiate|factor|expand|simplify|solve)\b/i.test(line))) continue
+    if (line.length < 5) continue
+    if (!/\d/.test(line) && !/^(?:differentiate|factor|expand|simplify|solve)\b/i.test(line)) {
+      // A question without a number is left out, and the student is told so.
+      if (/\?$/.test(line)) out.push({ text: line, why: 'There are no numbers in this, and I only check maths.' })
+      continue
+    }
     // "x² = 9, x > 0" wants one of the two answers, and a page that drops the x > 0 would be wrong.
     const only = /=/.test(line.replace(/[<>]=|=[<>]/g, '')) && line.match(/(?:-?\d+(?:\.\d+)? ?(?:[<>]=?|[≤≥]) ?)?(?<![a-z])[a-z] ?(?:[<>]=?|[≤≥≠∈]|!=) ?-?[\d.π]+[^,;.]*/i)?.[0]
     if (only) {
