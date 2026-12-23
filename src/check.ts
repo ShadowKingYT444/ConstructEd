@@ -14,8 +14,10 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
     if (error instanceof Unreadable) return { status: 'huh', note: error.message }
     throw error
   }
+  // Angles and sines are nearly always rounded, so 13 sin 67.4 has to count as 12.
+  const loose = /sin|cos|tan/i.test(raw) ? Math.max(page.loose, 0.003) : page.loose
   const truth = (sides: Line['parts'][0]) => {
-    const met = page.cases.filter((all) => all.every((env) => holds(sides, env, page.loose))).length
+    const met = page.cases.filter((all) => all.every((env) => holds(sides, env, loose))).length
     // "x − 2 = 0" may speak for one root. A line that still has an x² in it has to fit both,
     // or (x − 2)(x − 4) = 0 would pass because it shares a root with the real one.
     const curved = page.ref.family === 'quadratic' && sides.map((n) => poly(n)).some((q, _, all) => !q || !all[0] || !same(q[0], all[0][0]))
@@ -51,8 +53,7 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
     const sum = line.parts.some((p) => p.some((n) => page.names.some(([, x]) => isName(n, x))) && p.some((n) => Number.isFinite(value(n, {})) && !isPlain(n)))
     return { status: 'work', line, note: sum ? 'True. Now work it out to one number.' : 'True, and that step is already on the page.' }
   }
-  const early = page.ref.family === 'launch' && move.id === 'time' && /^\s*t\w*\s*=\s*[\d.]+\s*s?\s*$/i.test(raw)
-  return { status: 'ok', line, move: move.id, note: early ? 'True for the way up. The question asks for the whole flight.' : '' }
+  return { status: 'ok', line, move: move.id, note: '' }
 }
 
 const minus = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]]
@@ -139,6 +140,12 @@ export function answer(page: Page, question: string, lastDone?: string): Reply {
     return { say: `On ${world === 'moon' ? 'the Moon' : world[0].toUpperCase() + world.slice(1)} g is ${worlds[world]} m/s². The launch arrow stays the same, and the ball stays up ${show(ratio, 1)} times as long.` }
   }
   if (/what if|happens (if|when)|double|twice/.test(q) && page.figure?.kind === 'launch' && /speed|fast|v\b/.test(q)) return { say: 'Double the launch speed and the upward part doubles too, so the time in the air doubles.' }
+  // "is h 12?" is a claim, and checking a claim is free.
+  const claim = question.trim().match(/^is (?:the )?([\w']+) (?:equal to |= ?)?(-?[\d./]+)\s*\??$/i)
+  if (claim) {
+    const mark = judgeLine(page, `${claim[1]} = ${claim[2]}`)
+    if (mark.status !== 'huh') return { say: mark.status === 'no' ? `No. ${mark.note}` : `Yes. ${claim[1]} = ${claim[2]} is true here.` }
+  }
   if (/(is|am|are).*(right|correct|true|ok)\b|check/.test(q)) return { say: 'Every line gets checked as you write it. A tick means it is true. A question mark means it is not.' }
   if (/what('?s| is| does| are|s)\b|mean|define|remind/.test(q)) {
     const term = page.terms.find(([p]) => p.test(q)) ?? words.find(([p]) => p.test(q))

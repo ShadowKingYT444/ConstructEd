@@ -144,6 +144,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .ask:focus-within { border-color: var(--print); }
 .ask button { padding: 0 12px; font-weight: 650; }
 .reply { padding: 10px 0 0; max-width: 36em; }
+.chatbot { width: 100%; margin-top: 16px; }
+.example { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; max-width: 1356px; margin: 0 auto 14px; padding: 10px 16px; background: var(--card); }
 .others { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 10px; }
 
 /* Lifting the ink */
@@ -318,9 +320,14 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .help-row button { padding: 9px 9px 10px; }
   .others { gap: 4px 18px; }
   .others .link { min-height: 40px; }
+  .line.now input { scroll-margin: 40vh 0; }
+  .example { margin: 0; }
   .owes .rail { position: sticky; top: auto; bottom: 0; }
   .is-lifted .tally { display: none; }
   .rail { position: static; z-index: 2; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--desk); border-top: 2px solid var(--print); }
+  .untouched .rail { order: -1; border: 0; padding: 4px 16px 16px; }
+  .untouched .rail .blocks { display: none; }
+  .untouched .rail .how { margin: 0 0 12px; }
   .rail h2 { font-size: 21px; }
   .rail .blocks { margin: 8px 0; }
   .blocks li { height: 20px; }

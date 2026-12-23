@@ -44,8 +44,8 @@ export function Alone({ loan, save, leave }: { loan: Loan; save: (l: Loan) => vo
     if (mark.status === 'huh') return setNote(mark.note)
     if (mark.status === 'no') return hand(false, mark.note, text)
     const reached = page.moves.findIndex((m) => m.id === mark.move)
-    if (reached >= at) return hand(true, '', text)
-    setNote('True, but it does not answer the question yet. Keep going.')
+    if (reached === at) return hand(true, '', text)
+    setNote(reached > at ? 'True, and past the step this page is about. Write the step itself.' : `${mark.note && !/Kept|already/.test(mark.note) ? mark.note : 'True, but it does not answer the question yet.'} Keep going, this is not counted.`)
   }
   const stroke = (pts: Pt[]) => {
     const mark = judgeStroke(page, pts)
@@ -71,6 +71,7 @@ export function Alone({ loan, save, leave }: { loan: Loan; save: (l: Loan) => vo
   if (result && !result.ok && shown) marks.push({ id: 'shown', by: 'lent', pts: shown, snap: shown, state: 'shown' })
   if (result?.pts) marks.push({ id: 'mine', by: 'you', pts: result.pts, state: result.ok ? undefined : 'miss' })
   else if (miss) marks.push({ id: 'miss', by: 'you', pts: miss, state: 'miss' })
+  const misses = [...loan.tries].reverse().findIndex((t) => t.ok) === -1 ? loan.tries.length : [...loan.tries].reverse().findIndex((t) => t.ok)
   const early = result?.ok && start.kept > 0 && result.t < start.due
 
   return (
@@ -127,6 +128,7 @@ export function Alone({ loan, save, leave }: { loan: Loan; save: (l: Loan) => vo
                     <p>{move.idea}</p>
                     {!drawing && <Ink text={move.ink} page={page} />}
                     <small>{move.why}</small>
+                    {misses > 1 && <small><b>Missed {misses} times in a row.</b> Before the next one, answer this out loud: {move.nudge}</small>}
                   </div>
                   <div className="row">
                     <button className="solid big" onClick={again}>Try another one</button>

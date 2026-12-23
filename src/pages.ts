@@ -60,6 +60,8 @@ const settles = (line: Line, name: string) =>
   line.parts.every((p) => either(p, (n) => isName(n, name)) && either(p, isPlain))
 const relates = (line: Line, name: string) =>
   line.parts.some((p) => p.length > 1 && mentions(p, name)) && !settles(line, name)
+/** Just the finished number, with no letter in front of it. */
+const only = (line: Line, v: number) => line.parts.length === 1 && line.parts[0].length === 1 && isPlain(line.parts[0][0]) && same(value(line.parts[0][0], {}), v, 0.0015)
 /** The line uses this letter and would be true if the letter stood for something else. */
 const fits = (line: Line, name: string, env: Env, loose: number) => mentions(line.parts[0], name) && holds(line.parts[0], env, loose)
 const pick = <T>(list: T[], seed: number) => list[Math.abs(Math.floor(seed)) % list.length]
@@ -81,7 +83,7 @@ function triangle(p: Ref['p']): Page {
     names: [letter('h', 'height|altitude'), letter('A', 'area'), letter('b', 'base'), letter('s')],
     units: [],
     cases: [[{ h, A: (b * h) / 2, b, s: s + b / 2 }]],
-    loose: Number.isInteger(h) ? 0 : 0.006,
+    loose: Number.isInteger(h) ? 0 : 0.0015,
     keys: ['h', 'A'],
     figure: { kind: 'triangle', a: spin([0, h * 0.62]), b: spin([-b / 2, -h * 0.38]), c: spin([b / 2, -h * 0.38]), foot: spin([0, -h * 0.38]), side: s, base: b },
     answer: `${show((b * h) / 2)} cm²`,
@@ -116,7 +118,7 @@ function triangle(p: Ref['p']): Page {
         ink: `h = ${show(h)}`,
         why: `${s}² − ${show(b / 2)}² = ${show(h * h)}, and the square root of ${show(h * h)} is ${show(h)}.`,
         needs: ['setup'],
-        match: (l) => settles(l, 'h'),
+        match: (l) => settles(l, 'h') || only(l, h),
       },
       {
         id: 'area',
@@ -135,7 +137,7 @@ function triangle(p: Ref['p']): Page {
       if (either(l.parts[0], (n) => same(value(n, { h, b }), (s * h) / 2, 0.006))) return `The height stands on the ${b} cm side, so that side is the base to use.`
       if (either(l.parts[0], (n) => same(value(n, { h, b }), (b * s) / 2, 0.006))) return `${s} is a slanted side. Area needs a length at a right angle to the base.`
     },
-    partly: (l) => (mentions(l.parts[0], 'A') ? 'True. Put the numbers in and work it out to finish this step.' : undefined),
+    partly: (l) => (mentions(l.parts[0], 'A') ? (either(l.parts[0], (n) => Number.isFinite(value(n, {}))) ? 'True. Now work it out to one number.' : 'True. Put the numbers in and work it out.') : undefined),
     wrong: (l) => {
       const text = l.raw.replace(/\s/g, '')
       if (mentions(l.parts[0], 'h') && holds(l.parts[0], { h: Math.sqrt(Math.abs(s * s - b * b)) }, 0.01))
@@ -173,6 +175,8 @@ function launch(p: Ref['p']): Page {
     cases: [[{ ...env(2 * up), vx: v * tip[0] }], [{ ...env(up), vx: v * tip[0] }]],
     loose: 0.011,
     keys: ['vy', 't', 'sin', '°'],
+    read: (raw) => raw.replace(/\bt ?= ?0 ?(or|and|,) ?/i, '').replace(/ ?(or|and|,) ?t ?= ?0$/i, ''),
+    partly: (l) => (mentions(l.parts[0], 't') && !holds(l.parts[0], env(2 * up), 0.011) ? 'True for the way up. The question asks for the whole flight.' : undefined),
     terms: [[/v_?y|vertical|upward/, 'vy is the upward part of the launch speed. It is the part gravity works against.'], [/v_?x|horizontal|sideways/, 'vx is the sideways part of the launch speed. Nothing changes it during the flight.'], [/\bt\b|time/, 't is time in seconds, counted from the launch.'], [/\bg\b|gravity/, `g is how much speed gravity takes away each second: ${g} m/s every second.`], [/sine?\b/, 'The sine of an angle is the side across from it divided by the longest side.']],
     figure: { kind: 'launch', speed: v, angle, tail: [0, 0], tip },
     answer: `${show(2 * up)} s`,
@@ -201,13 +205,13 @@ function launch(p: Ref['p']): Page {
       {
         id: 'time',
         name: 'Set up the time equation',
-        ask: `The upward speed is ${vyText} m/s. Write an equation that gives a time, using t.`,
+        ask: `The upward speed is ${vyText} m/s. Write an equation for t, the whole time in the air.`,
         nudge: 'What is the upward speed at the very top, and how much of it does gravity remove each second?',
         idea: 'Gravity removes 9.8 m/s every second until the upward speed is zero, and the way down takes as long as the way up.',
         ink: `t = 2 * ${vyText} / ${g}`,
         why: 'Dividing the upward speed by g gives the time to the top. The trip down is the same again.',
         needs: ['part'],
-        match: (l) => relates(l, 't') || (settles(l, 't') && !holds(l.parts[0], env(2 * up), 0.011)),
+        match: (l) => relates(l, 't') && l.parts.every((x) => holds(x, env(2 * up), 0.011)),
       },
       {
         id: 'total',
@@ -330,7 +334,7 @@ function ladder(p: Ref['p']): Page {
     names: [letter('h', 'height|distance')],
     units: ['m'],
     cases: [[{ h }]],
-    loose: 0.006,
+    loose: 0.0015,
     keys: ['h', 'sin', 'cos', 'tan'],
     terms: [[/\bh\b|height/, `h is the length the question asks for: ${foot ? 'along the ground, from the wall to the foot of the ladder' : 'up the wall, from the ground to the top of the ladder'}.`], [/sine?\b/, 'The sine of an angle is the side across from it divided by the longest side.'], [/cos/, 'The cosine of an angle is the side next to it divided by the longest side.'], [/tan/, 'The tangent of an angle is the side across from it divided by the side next to it.']],
     figure: { kind: 'ladder', length, angle, want: foot ? 'foot' : 'top' },
@@ -356,7 +360,7 @@ function ladder(p: Ref['p']): Page {
         ink: `h = ${show(h)}`,
         why: `Multiplying by ${length} leaves h alone.`,
         needs: ['ratio'],
-        match: (l) => settles(l, 'h') || (!mentions(l.parts[0], 'h') && either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), h, 0.006))),
+        match: (l) => settles(l, 'h') || (!mentions(l.parts[0], 'h') && either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), h, 0.0015))),
       },
     ],
     wrong: (l) => {
@@ -416,7 +420,7 @@ function linear(p: Ref['p']): Page {
     ink: `x = ${whole}`,
     why: `Put ${whole} back into the first line and both sides agree.`,
     needs: moves.length ? [moves[moves.length - 1].id] : [],
-    match: (q) => settles(q, 'x'),
+    match: (q) => settles(q, 'x') || only(q, x),
   })
   return {
     ref: { family: 'linear', p },
@@ -434,7 +438,6 @@ function linear(p: Ref['p']): Page {
     wrong: (q) => {
       const sides = q.parts[0].map((n) => value(n, { x }))
       if (sides.length > 1 && sides.every(Number.isFinite)) {
-        if (same(sides[0], -sides[1])) return 'One sign has flipped. Check what happens to a minus when a term changes sides.'
         const [u, w] = q.parts[0].map((n) => poly(n))
         if (!u || !w || !mentions(q.parts[0], 'x')) return
         const [left, right] = [same(u[1], a1) && same(u[2], b1), same(w[1], a2) && same(w[2], b2)]
@@ -445,6 +448,7 @@ function linear(p: Ref['p']): Page {
         if (xRight && bracket && same(u[1], a1) && same(w[1], a2)) return 'The x terms are right. The number in front of a bracket has to reach every term inside it, including the plain one.'
         if (xRight) return 'The x terms are right. Check what happened to the plain numbers on each side.'
         if (same(Math.abs(u[2] - w[2]), Math.abs(b2 - b1))) return 'The plain numbers are right. Check what happened to the x terms on each side.'
+        if (same(sides[0], -sides[1])) return 'One sign has flipped. Check what happens to a minus when a term changes sides.'
       }
     },
   }
@@ -481,14 +485,14 @@ function quadratic(p: Ref['p']): Page {
     })
   moves.push({
     id: 'split',
-    name: neat ? 'Split it into factors' : 'Use the quadratic formula',
+    name: neat ? 'Factor it, or use the formula' : 'Use the quadratic formula',
     ask: `You have ${curve(a, b, c)} = 0. Write the next line.`,
     nudge: neat ? `You need two numbers that multiply to ${show(c / a)}. What must they add up to?` : 'Do any two whole numbers multiply and add to fit? If none do, which method always works?',
     idea: neat ? `Find two numbers that multiply to ${show(c / a)} and add to ${show(b / a)}, then write two brackets.` : 'Put the three coefficients into the quadratic formula.',
     ink: neat ? `${a === 1 ? '' : fixed(a)}${roots[0] === roots[1] ? `${factor(roots[0])}^2` : factor(roots[0]) + factor(roots[1])} = 0` : `${surd('+')} or ${surd('-')}`,
     why: neat ? 'If the brackets multiply to zero, one of them is zero.' : 'The formula solves every quadratic, including the ones that do not factor.',
     needs: zeroed ? [] : ['zero'],
-    match: (q) => (q.parts[0].some(product) && (q.parts[0].some((n) => bare(n).k === 'num' && value(n, {}) === 0) || q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' }))) || ((/sqrt|√/i.test(q.raw) || q.parts.length > 1) && !q.parts.every((x) => x.some((n) => isPlain(n) && value(n, {}) !== 0))),
+    match: (q) => (q.parts[0].some(product) && (q.parts[0].some((n) => bare(n).k === 'num' && value(n, {}) === 0) || q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' }))) || (q.parts.length > 1 && !q.parts.every((x) => x.some((n) => isPlain(n) && value(n, {}) !== 0))),
   })
   moves.push({
     id: 'roots',
@@ -503,7 +507,7 @@ function quadratic(p: Ref['p']): Page {
       // ±√3 and 1 ± √2 are finished answers. (2 ± √8)/2 is still the formula.
       const exact = (n: Node) => !neat && !mentions([n], 'x') && bare(n).k !== 'num' && !(bare(n).k === 'bin' && (bare(n) as { op: string }).op === '/')
       const got = q.parts.flatMap((x) => x.filter((n) => isPlain(n) || exact(n)).map((n) => value(n, {})))
-      return q.parts.some((x) => x.some((n) => isName(n, 'x'))) && roots.every((x) => got.some((v) => same(v, x, 0.006) || Math.abs(v - x) < 0.0051))
+      return (q.parts.some((x) => x.some((n) => isName(n, 'x'))) || q.parts.every((x) => x.length === 1 && isPlain(x[0]))) && roots.every((x) => got.some((v) => same(v, x, 0.006) || Math.abs(v - x) < 0.0051))
     },
   })
   return {
@@ -519,7 +523,7 @@ function quadratic(p: Ref['p']): Page {
     terms: [[/\bx\b/, 'x is the number you are looking for. A quadratic can have two.'], [/factor/, 'Factors are things that multiply together. In (x − 2)(x − 3) there are two.'], [/root|solution/, 'A root is a value of x that makes the equation true.']],
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),
     moves,
-    partly: (q) => q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && settles(q, 'x') ? 'True, but this equation has another answer too. Write both on one line, with “or”.' : undefined),
+    partly: (q) => q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? 'True, but this equation has another answer too. Write both on one line, with “or”.' : undefined),
     wrong: (q) => {
       if (q.parts.length === 1 && roots.some((x) => holds(q.parts[0], { x: -x }))) return 'The sign is the wrong way round. Put your value back into the bracket and see if it makes zero.'
       if (q.parts[0].some(product)) return `Multiply your brackets out again. They do not give ${curve(a, b, c)}.`
@@ -568,7 +572,7 @@ function percent(p: Ref['p']): Page {
         match: (l) => settles(l, 'p') || either(l.parts[0], (n) => isPlain(n) && same(value(n, {}), was, 0.0002)),
       },
     ],
-    read: (raw) => raw.replace(/^\s*(\d+(?:\.\d+)?) ?% ?(?==)/, '$1% p ').replace(/^([^%p]*)= ?(\d+(?:\.\d+)?) ?% ?$/i, '$1= $2% p'),
+    read: (raw) => raw.replace(/(\d) x (?=\d)/gi, '$1 · ').replace(/^\s*(\d+(?:\.\d+)?) ?% ?(?==)/, '$1% p ').replace(/^([^%p]*)= ?(\d+(?:\.\d+)?) ?% ?$/i, '$1= $2% p'),
     wrong: (l) => {
       if (/[+-] ?\d+(\.\d+)? ?%(?! ?[p·*(x])/.test(l.raw) && l.parts[0].some((n) => mentions([n], 'p')) ) return `${rate}% of what? A percent needs a price to be a part of, and here that is the price before.`
       if (fits(l, 'p', { p: after * (up ? 1 - rate / 100 : 1 + rate / 100) }, 0.0002)) return `That takes ${rate}% of the price now. The story took ${rate}% of the price before.`

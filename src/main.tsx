@@ -6,7 +6,7 @@ import '@fontsource/mynerve/400.css'
 import '@fontsource-variable/caveat'
 import './style.css'
 import { build, starters } from './pages.ts'
-import { isDue, load, loansOn, newSheet, paid, save, unpack } from './book.ts'
+import { exampleBook, isDue, load, loansOn, newSheet, paid, save, unpack } from './book.ts'
 import type { Book, Loan } from './book.ts'
 import { SheetView } from './Sheet.tsx'
 import { Alone } from './Alone.tsx'
@@ -19,16 +19,31 @@ function App() {
   const [view, setView] = useState<'page' | 'card'>('page')
   const [test, setTest] = useState<string | null>(null)
   const [bring, setBring] = useState(false)
+  const [demo, setDemo] = useState<Book | null>(null)
   const [kept, setKept] = useState(true)
   useEffect(() => {
     if (!shared) setKept(save(book))
   }, [book])
+
+  // The Back button closes the exam book instead of leaving the app.
+  useEffect(() => {
+    const back = () => setTest(null)
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [])
+  const leave = (sheetId: string) => {
+    setTest(null)
+    show(sheetId)
+    scrollTo(0, 0)
+    if (history.state?.exam) history.back()
+  }
 
   const sheet = book.sheets.find((s) => s.id === book.open)!
   const loan = book.loans.find((l) => l.id === test)
   const open = book.loans.filter((l) => !paid(l) || isDue(l)).length
   const alone = (l: Loan) => {
     setTest(l.id)
+    history.pushState({ exam: true }, '')
     window.scrollTo(0, 0)
   }
   const show = (id: string) => {
@@ -38,35 +53,40 @@ function App() {
   return (
     <>
       <header className="top">
-        <button className="brand" onClick={() => { setTest(null); setView('page') }} aria-label="Borrowed Ink, back to my page">
+        <button className="brand" onClick={() => { setTest(null); setDemo(null); setView('page') }} aria-label="Borrowed Ink, back to my page">
           <span className="b-lent">Borrowed</span> <span className="b-you">Ink</span>
         </button>
         <p className="line-1">Every hint is a loan. Pay it back by doing that step alone.</p>
         {shared ? <p className="shared">A page shared with you</p> : (
           <nav>
-            {!loan && book.sheets.length > 1 && view === 'page' && (
+            {!loan && !demo && book.sheets.length > 1 && view === 'page' && (
               <select value={sheet.id} onChange={(e) => show(e.target.value)} aria-label="Open one of my pages">
                 {book.sheets.map((s, i) => <option key={s.id} value={s.id}>{i + 1}. {build(s.ref).title}</option>)}
               </select>
             )}
-            {loan && <button onClick={() => { setTest(null); show(loan.sheet) }}>Leave the exam book</button>}
-            {!loan && <button onClick={() => setBring(true)}>New page</button>}
-            {!loan && <button className="card-tab" onClick={() => setView(view === 'card' ? 'page' : 'card')} aria-pressed={view === 'card'}>Loan card{open > 0 && <b>{open}</b>}</button>}
+            {loan && <button onClick={() => leave(loan.sheet)}>Leave the exam book</button>}
+            {!loan && !demo && <button onClick={() => setBring(true)}>New page</button>}
+            {!loan && !demo && <button className="card-tab" onClick={() => setView(view === 'card' ? 'page' : 'card')} aria-pressed={view === 'card'}>Loan card{open > 0 && <b>{open}</b>}</button>}
           </nav>
         )}
       </header>
       {!kept && <p className="warn">This browser is not saving your pages. They will be gone when you close it.</p>}
-      {loan ? (
+      {demo ? (
+        <main>
+          <div className="example"><p><b>An example written by the app.</b> Two lines are blue, one is borrowed. Lift the red ink and watch the blue lines.</p><button className="quiet" onClick={() => setDemo(null)}>Now let me try</button></div>
+          <SheetView book={demo} sheet={demo.sheets[0]} edit={(f) => setDemo((d) => d && f(d))} alone={() => {}} newPage={() => {}} readOnly />
+        </main>
+      ) : loan ? (
         <Alone
           key={loan.id}
           loan={loan}
           save={(l) => setBook((b) => ({ ...b, loans: b.loans.map((x) => (x.id === l.id ? l : x)) }))}
-          leave={() => { setTest(null); show(loan.sheet); window.scrollTo(0, 0) }}
+          leave={() => leave(loan.sheet)}
         />
       ) : view === 'card' ? (
         <LoanCard book={book} alone={alone} open={show} close={() => setView('page')} />
       ) : (
-        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={alone} newPage={() => setBring(true)} readOnly={!!shared} /></main>
+        <main><SheetView key={sheet.id} book={book} sheet={sheet} edit={setBook} alone={alone} newPage={() => setBring(true)} example={shared || book.loans.length ? undefined : () => setDemo(exampleBook())} readOnly={!!shared} /></main>
       )}
       {bring && (
         <Bring

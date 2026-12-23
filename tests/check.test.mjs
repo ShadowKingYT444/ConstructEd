@@ -12,26 +12,26 @@ const mark = (family, line) => {
 
 const cases = {
   triangle: [
-    ['h^2 + 5^2 = 13^2', 'ok:setup'], ['13² − 5² = h²', 'ok:setup'], ['h = sqrt(169 - 25)', 'ok:setup'], ['h = 12 cm', 'ok:solve'],
+    ['h^2 + 5^2 = 13^2', 'ok:setup'], ['13² − 5² = h²', 'ok:setup'], ['h = sqrt(169 - 25)', 'ok:setup'], ['h = 12 cm', 'ok:solve'], ['12', 'ok:solve'], ['h = 13 sin 67.4', 'ok:setup'], ['cos(67.38°) = 5/13', 'work'],
     ['A = 1/2 * 10 * 12 = 60', 'ok:area'], ['area = 60 cm^2', 'ok:area'], ['60', 'ok:area'], ['A = sqrt(18*5*5*8)', 'work'], ['A = sqrt(18*5*5*8) = 60', 'ok:area'], ['A = 1/2 * 10 * 12', 'work'], ['1/2*13*12 = 78', 'no'], ['10 * 12 = 120', 'work'],
     ['10/2 = 5', 'work'], ['5 x 12 = 60', 'ok:area'], ['h^2 + 10^2 = 13^2', 'no'], ['h = 13', 'no'], ['A = 1/2*10*13', 'no'], ['A = 120', 'no'], ['h^2 + ', 'huh'], ['k = 4', 'huh'], ['A = bh/2', 'work'], ['A = 1/2bh', 'work'], ['s = 18', 'work'], ['h = ±12', 'ok:solve'], ['altitude = 12', 'ok:solve'],
   ],
   launch: [
-    ['vy = 20 sin 35', 'ok:part'], ['vy = 20sin(35°) = 11.5 m/s', 'ok:part'], ['0 = 11.5 - 9.8t', 'ok:time'], ['t = 2*11.5/9.8', 'ok:time'],
-    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'ok:time'], ['v sin(35)', 'ok:part'], ['vy = 20 sin(35) m/s', 'ok:part'], ['total time = 2.34 s', 'ok:total'], ['vsin35', 'ok:part'], ['v cos(35)', 'work'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
+    ['vy = 20 sin 35', 'ok:part'], ['vy = 20sin(35°) = 11.5 m/s', 'ok:part'], ['0 = 11.5 - 9.8t', 'work'], ['t = vy/g', 'work'], ['0 = 11.5t - 4.9t^2', 'ok:time'], ['t = 0 or t = 2.34', 'ok:total'], ['t = 2*11.5/9.8', 'ok:time'],
+    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'work'], ['v sin(35)', 'ok:part'], ['vy = 20 sin(35) m/s', 'ok:part'], ['total time = 2.34 s', 'ok:total'], ['vsin35', 'ok:part'], ['v cos(35)', 'work'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
   ],
   tangent: [
     ["f'(x) = 2x - 4", 'ok:derive'], ['dy/dx = 2x − 4', 'ok:derive'], ['m = 2(3) - 4 = 2', 'ok:slope'], ["f'(3) = 2", 'ok:slope'],
     ['y - 0 = 2(x - 3)', 'ok:line'], ['y = 2x - 6', 'ok:line'], ["f'(x) = 2x", 'no'], ['y = 2x', 'no'], ['y = mx + b', 'work'], ['0 = 2*3 + b', 'work'], ['b = 6', 'no'], ['y = x^2 - 4x + 3', 'no'],
   ],
-  ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value'], ['sin65 = 0.906', 'work'], ['cos65 = 0.423', 'work'], ['h^2 + (5cos65)^2 = 25', 'ok:ratio'], ['h = 5cos65', 'no']],
+  ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value'], ['h = 4.55', 'no'], ['sin65 = 0.906', 'work'], ['cos65 = 0.423', 'work'], ['h^2 + (5cos65)^2 = 25', 'ok:ratio'], ['h = 5cos65', 'no']],
   linear: [
     ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:gather'], ['3x - 12 = x - 6', 'no'], ['x = -9', 'no'], ['x = x', 'work'],
   ],
   quadratic: [
-    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['(x - 2)(x - 4) = 0', 'no'], ['x^2 = 4', 'no'], ['x - 2 = 0', 'work'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x=2,3', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'], ['x(x - 5) = -6', 'work'], ['x = (5 ± √1)/2', 'ok:split'],
+    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['(x - 2)(x - 4) = 0', 'no'], ['x^2 = 4', 'no'], ['x - 2 = 0', 'work'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x=2,3', 'ok:roots'], ['3 and 2', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'], ['x(x - 5) = -6', 'work'], ['x = (5 ± √1)/2', 'ok:split'],
   ],
-  percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 57.60', 'no'], ['80% of p = 48', 'ok:setup'], ['80% = 48', 'ok:setup'], ['1% = 0.6', 'ok:setup'], ['100% = 60', 'ok:solve'], ['20% = 48', 'no'], ['p*80% = 48', 'ok:setup'], ['p = 48/0.8', 'ok:setup'], ['48 + 20% = p', 'no'], ['p = 48 + 20%', 'no'], ['100% - 20% = 80%', 'work'], ['48/80 = 0.6', 'work'], ['0.6 * 100 = 60', 'ok:solve'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
+  percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 48 x 1.25 = 60', 'ok:solve'], ['p = 57.60', 'no'], ['80% of p = 48', 'ok:setup'], ['80% = 48', 'ok:setup'], ['1% = 0.6', 'ok:setup'], ['100% = 60', 'ok:solve'], ['20% = 48', 'no'], ['p*80% = 48', 'ok:setup'], ['p = 48/0.8', 'ok:setup'], ['48 + 20% = p', 'no'], ['p = 48 + 20%', 'no'], ['100% - 20% = 80%', 'work'], ['48/80 = 0.6', 'work'], ['0.6 * 100 = 60', 'ok:solve'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
 }
 for (const [family, list] of Object.entries(cases))
   for (const [line, want] of list) test(`${family}: ${line} is ${want}`, () => assert.equal(mark(family, line), want))
@@ -100,6 +100,10 @@ test('the wrong verdicts the first judge found stay fixed', () => {
   assert.equal(judgeLine(build(equationRef('x^2 - 2x - 1 = 0').ref), 'x = (2 ± √8)/2').move, 'split')
   assert.equal(judgeLine(build(equationRef('2x = 11').ref), 'x = 5 1/2').move, 'value')
   assert.match(judgeLine(page('linear'), '3x - 12 = x - 6').note, /left side is right/)
+  assert.match(judgeLine(build(equationRef('3(x - 3) = 2x - 7').ref), '3x - 3 = 2x - 7').note, /every term inside/)
+  assert.match(judgeLine(build(equationRef('x^2 = 9').ref), 'x = sqrt(9)').note, /another answer/)
+  assert.match(answer(page('triangle'), 'is h 12?').say, /^Yes/)
+  assert.match(answer(page('triangle'), 'is h 13?').say, /^No/)
   assert.match(answer(page('triangle'), 'what is a height?').say, /90°/)
   assert.match(answer(page('triangle'), 'what is a derivative').say, /steep/)
   assert.match(answer(page('launch'), 'what is vy?').say, /upward/)

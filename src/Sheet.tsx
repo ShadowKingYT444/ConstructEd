@@ -26,7 +26,7 @@ function Slip({ loan }: { loan: Loan }) {
   )
 }
 
-export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone: (loan: Loan) => void; newPage: () => void; readOnly?: boolean }) {
+export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly }: { book: Book; sheet: Sheet; edit: Edit; alone: (loan: Loan) => void; newPage: () => void; example?: () => void; readOnly?: boolean }) {
   const page = useMemo(() => build(sheet.ref), [sheet.ref])
   const [draft, setDraft] = useState('')
   const [note, setNote] = useState<{ bad?: boolean; text: string } | null>(null)
@@ -72,6 +72,18 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
     // On a phone the figure and the lines do not fit together, so bring the lines into view.
     if (innerWidth <= 820) scrollTo({ top: box.getBoundingClientRect().top + scrollY - 190, behavior: 'smooth' })
   }, [lifted, sheet.id])
+  // Working that was written after a borrowed line leans on it too.
+  const leaning = new Set<string>()
+  let weak = false
+  for (const e of sheet.entries) {
+    if (e.move && (owedMoves.has(e.move) || falls.has(e.move))) weak = true
+    else if (!e.move && e.kind === 'line' && weak) leaning.add(e.id)
+  }
+  const count = useRef(sheet.entries.length)
+  useEffect(() => {
+    if (count.current !== sheet.entries.length && innerWidth <= 820 && !sheet.lifted) input.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    count.current = sheet.entries.length
+  }, [sheet.entries.length]) // eslint-disable-line
   const shown = upTo === null ? sheet.entries : sheet.entries.slice(0, upTo)
 
   const update = (change: (s: Sheet) => Sheet, after: (b: Book) => Book = (b) => b) =>
@@ -129,7 +141,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
   const stand = taken.filter((s) => !owedMoves.has(s.id) && !falls.has(s.id)).length
 
   return (
-    <div className={`desk ${lifted ? 'is-lifted' : ''} ${onPage.length ? 'owes' : ''}`}>
+    <div className={`desk ${lifted ? 'is-lifted' : ''} ${onPage.length ? 'owes' : ''} ${taken.length ? '' : 'untouched'}`}>
       <article className={`paper ${page.figure ? 'has-figure' : ''}`} aria-label={page.title}>
         <header className="problem">
           <p className="kicker">{page.subject}</p>
@@ -149,7 +161,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
               const loan = e.status === 'ok' && loanFor(e.move)
               const isPaid = loan && paid(loan)
               const gone = lifted && e.by !== 'you' && !isPaid
-              const fall = lifted && !gone && !!e.move && falls.has(e.move)
+              const fall = lifted && !gone && (leaning.has(e.id) || (!!e.move && falls.has(e.move)))
               const told = loan && e.by === 'you' && !isPaid
               return (
                 <li key={e.id} className={`line ${e.by === 'you' ? 'you' : 'lent'} ${told ? 'told' : ''} ${gone ? 'gone' : ''} ${fall ? 'falls' : ''} ${isPaid ? 'paid' : ''}`} style={{ '--n': n, '--tilt': `${[-3.5, 4.5, -2.5, 5][n % 4]}deg` } as React.CSSProperties}>
@@ -162,7 +174,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
                 </li>
               )
             })}
-            {!readOnly && !lifted && next && (
+            {!readOnly && !lifted && (next || taken.length < page.moves.length) && (
               <li className={`line now ${by === 'you' ? 'you' : 'lent'}`}>
                 <span className="tag">{by === 'you' ? 'you' : 'helper'}</span>
                 <form
@@ -216,8 +228,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
                   <button>Ask</button>
                 </form>
                 {reply && <p className="reply" role="status">{reply.say}</p>}
+                <button className="quiet chatbot" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
                 <p className="others">
-                  <button className="link" onClick={() => setPaste(true)}>Paste an answer from a chatbot</button>
                   <button className="link" aria-pressed={helper} onClick={() => setHelper(!helper)}>{helper ? 'Give me the pen back' : 'Someone is helping me: pass the pen'}</button>
                   {sheet.entries.some((e) => e.by === 'you') && <button className="link" onClick={undo}>Undo my last line</button>}
                 </p>
@@ -228,7 +240,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
       </article>
 
       <aside className="rail" aria-label="Whose ink is on this page">
-        <h2>{lifted ? (stand ? `${stand} of ${taken.length} steps still ${stand === 1 ? 'stands' : 'stand'}` : 'Nothing is left standing') : 'Whose ink is this?'}</h2>
+        <h2>{lifted ? (stand ? `${stand} of ${taken.length} steps still ${stand === 1 ? 'stands' : 'stand'}` : 'No step is left standing') : 'Whose ink is this?'}</h2>
         <ol className="blocks">
           {page.moves.map((m) => {
             const s = taken.find((x) => x.id === m.id)
@@ -243,6 +255,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
             <li>Lift the red ink, see what falls, and do that one step alone on a new problem.</li>
           </ol>
         )}
+        {!taken.length && example && <button className="solid big" onClick={example}>See it on an example</button>}
         {!lifted && taken.length > 0 && (
           <p className="tally">
             {!onPage.length ? (next ? `${mine} of ${page.moves.length} steps so far, all yours.` : taken.length < page.moves.length ? `Finished. ${page.moves.length - taken.length} of ${page.moves.length} steps are not on the page, so it cannot show whose they were.` : 'Finished, and every step is yours. There is nothing to lift.')
@@ -253,9 +266,9 @@ export function SheetView({ book, sheet, edit, alone, newPage, readOnly }: { boo
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (
           <ul className="owed">
-            {onPage.map((l) => (
+            {onPage.map((l, i) => (
               <li key={l.id}>
-                {readOnly ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className="solid big" onClick={() => alone(l)}>Do step {page.moves.findIndex((m) => m.id === l.move) + 1} alone</button>}
+                {readOnly ? <b>{page.moves.find((m) => m.id === l.move)!.name}</b> : <button className={i ? 'quiet big' : 'solid big'} onClick={() => alone(l)}>Do step {page.moves.findIndex((m) => m.id === l.move) + 1} alone</button>}
               </li>
             ))}
           </ul>
@@ -303,7 +316,8 @@ function PasteBox({ close, read, show, keep }: { close: () => void; read: (t: st
           </li>
         ))}
       </ol>
-      {got.lines.length > 0 && <button className="solid big" onClick={() => keep(got.lines, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
+      {got.lines.length > 0 && wrong === got.lines.length && <p className="note bad">Every line here is wrong, so there is nothing to put on your page.</p>}
+      {got.lines.length > wrong && <button className="solid big" onClick={() => keep(got.lines, got.idea)}>{wrong ? `Leave out ${wrong} wrong ${wrong === 1 ? 'line' : 'lines'} and put the rest in red` : 'Put it on my page in red'}</button>}
     </Dialog>
   )
 }

@@ -79,6 +79,14 @@ export function settle(loan: Loan, attempt: Try): Loan {
   return { ...loan, tries: [...loan.tries, attempt], kept, due }
 }
 
+/** A page the app wrote to show the idea. It is labelled as one, and it never reaches the loan card. */
+export function exampleBook(): Book {
+  const sheet = newSheet({ family: 'linear', p: { eq: '3(x - 4) = x + 6' } })
+  const line = (text: string, move: string, by: Entry['by']): Entry => ({ id: uid(), t: sheet.t, by, kind: 'line', text, move, status: 'ok', note: '' })
+  sheet.entries = [line('3x - 12 = x + 6', 'open', 'tutor'), line('2x = 18', 'gather', 'you'), line('x = 9', 'value', 'you')]
+  return borrow({ v: 2, sheets: [sheet], open: sheet.id, loans: [] }, sheet, 'open', 'ink', 'tutor')
+}
+
 const key = 'borrowed-ink-v2'
 export function load(first: Ref): Book {
   try {
