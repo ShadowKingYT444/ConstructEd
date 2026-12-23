@@ -20,7 +20,7 @@ We do not claim to be the first to track help. [Aristotle](https://www.heyaristo
 
 ## What we built
 
-A static web app with its own maths reader, a stroke checker for drawn lines, and a dependency graph for each kind of problem. It covers eleven kinds of problem, and students can type their own equations. The same numbers feed the figure, the tutor's line and the check. A wrong line is answered with a reason or with the student's own number tried in the problem, and never with the right line. No model grades anything, and nothing leaves the browser.
+A static web app with its own maths reader, a stroke checker for drawn lines, and a dependency graph for each kind of problem. It covers sixteen kinds of problem from algebra, geometry, calculus, fractions and physics, and students can type their own equations. The same numbers feed the figure, the tutor's line and the check. A wrong line is answered with a reason or with the student's own number tried in the problem, and never with the right line. No model grades anything, and nothing leaves the browser.
 
 The hardest part was deciding what counts as help. An earlier version marked the whole question as assisted after any chat message, even "ok thanks". Now a question from the tutor is free, small talk is free, and only an idea or a written line is a loan, on one step.
 

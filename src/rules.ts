@@ -1,0 +1,129 @@
+// Finds the problems of the newer pages in homework text: expressions, fractions, and rules with numbers in them.
+import { readLine } from './math.ts'
+import { gcd, xNames } from './pages.ts'
+import { rules } from './formula.ts'
+import { collect, pieces, splits } from './whole.ts'
+import type { Node } from './math.ts'
+import type { Ref } from './pages.ts'
+import type { Term } from './whole.ts'
+
+type Read = { ref?: Ref; why?: string } | null
+/** One letter becomes x, and the page keeps the letter of the homework. */
+function oneLetter(raw: string): { why?: string; node?: Node; terms?: Term[]; e?: string; v?: string } {
+  const all = [...new Set(raw.replace(/sin|cos|tan|sqrt|ln|log/gi, '#').match(/[a-z#]/gi) ?? [])]
+  if (all.includes('#')) return { why: 'I can check powers of one letter so far, not roots or functions.' }
+  if (!all.length) return { why: 'I can check two fractions with a sign between them, and expressions with a letter in them.' }
+  if (all.length !== 1) return { why: 'I can check expressions with one letter so far.' }
+  const v = all[0]
+  try {
+    const node = readLine(raw.replace(new RegExp(v, 'g'), 'x'), xNames).parts[0][0]
+    const terms = pieces(node)
+    if (!terms || terms.some(([, p]) => p > 6 || p < 0)) return { why: 'I can check powers of one letter so far, not letters under a fraction.' }
+    return { node, terms, e: raw.replace(new RegExp(v, 'g'), 'x').trim(), ...(v === 'x' ? {} : { v }) }
+  } catch {
+    return { why: 'I cannot read this expression.' }
+  }
+}
+
+export function expressionRef(text: string): Read {
+  const t = text.replace(/[−–]/g, '-').replace(/[’′]/g, "'").replace(/²/g, '^2').replace(/³/g, '^3').replace(/[.?!]\s*$/, '')
+  const f = t.match(/^(?:work out|calculate|evaluate|compute|add|subtract|multiply|divide|simplify|find|what is)?\s*:?\s*\(?(\d+) ?\/ ?(\d+)\)? ?([-+x×*·÷:]) ?\(?(\d+) ?\/ ?(\d+)\)?\s*=?\s*\??$/i)
+  if (f) {
+    const [a, b, c, d] = [f[1], f[2], f[4], f[5]].map(Number)
+    const op = /[+-]/.test(f[3]) ? f[3] : /[÷:]/.test(f[3]) ? '/' : '*'
+    if (!a || !b || !c || !d || (op === '-' && a / b <= c / d)) return { why: 'I can check fractions with a result above zero so far.' }
+    return { ref: { family: 'fraction', p: { a, b, op, c, d } } }
+  }
+  if (/tangent|=\s*0/i.test(t)) return null
+  const der = t.match(/^(?:differentiate|derive|(?:find|what is) (?:the )?(?:derivative|gradient|slope|dy\/dx|f'\(x\)|y')(?: of| for| if| when)?)\s*:?\s*(?:the (?:curve|function|graph)(?: of)? )?(?:(?:y|f\(x\)) ?= ?)?(.+)$/i)
+  if (der && /[a-z]/i.test(der[1]) && !/\bline\b|through|points?\b/i.test(t)) {
+    const [, e, x] = der[1].match(/^(.*?)(?:,? (?:at|when|where) (?:the point where )?x ?= ?(-?\d+))?$/i)!
+    const got = oneLetter(e)
+    if (!got.terms) return { why: got.why }
+    if (!collect(got.terms).some(([, p]) => p)) return { why: 'There is no x left in this one.' }
+    if (got.v) return { why: 'I can differentiate with respect to x so far.' }
+    return { ref: { family: 'derive', p: { e: got.e!, ...(x === undefined ? {} : { x: Number(x) }) } } }
+  }
+  const ex = t.match(/^(?:expand(?: and simplify)?|multiply out|distribute|simplify|collect (?:the )?like terms(?: in)?)\s*:?\s*([^=]+)$/i)
+  if (ex) {
+    const got = oneLetter(ex[1])
+    if (!got.terms) return { why: got.why }
+    if (!splits(got.node!) && collect(got.terms).length === got.terms.length) return { why: 'This is already as short as it gets.' }
+    if (!collect(got.terms).length) return { why: 'Everything in this one cancels out.' }
+    return { ref: { family: 'expand', p: { e: got.e!, ...(got.v ? { v: got.v } : {}) } } }
+  }
+  const fac = t.match(/^factor(?:i[sz]e)?(?: (?:completely|fully|out))?\s*:?\s*([^=]+)$/i)
+  if (fac) {
+    const got = oneLetter(fac[1])
+    if (!got.terms) return { why: got.why }
+    const all = collect(got.terms)
+    const [a, b, c] = [2, 1, 0].map((q) => all.find((m) => m[1] === q)?.[0] ?? 0)
+    if (all.some(([k, q]) => q > 2 || !Number.isInteger(k))) return { why: 'I can factor whole numbers and powers up to x² so far.' }
+    if (all.length < 2) return { why: 'There is only one term here.' }
+    if (a && c && !Number.isInteger(Math.sqrt(b * b - 4 * a * c))) return { why: 'This one has no factors with whole numbers in them.' }
+    if (!(a && c) && !(a && b) && gcd(b, c) === 1) return { why: 'These terms share nothing that can be taken out.' }
+    return { ref: { family: 'factor', p: { a, b, c, ...(got.v ? { v: got.v } : {}) } } }
+  }
+  return null
+}
+
+const num = '(\\d+(?:,\\d{3})*(?:\\.\\d+)?)'
+const read = (t?: string) => (t === undefined ? undefined : Number(t.replace(/,/g, '')))
+const units: Record<string, Record<string, string>> = {
+  speed: { v: '(?:km ?\\/ ?h|kph|mph|mi ?\\/ ?h|m ?\\/ ?s|(?:km|kilomet\\w+|miles?|met\\w+) (?:per|an|a|each) (?:hour|second))', d: '(?:km|kilomet\\w+|miles?|mi|m|met(?:re|er)s?)(?! ?(?:\\/|per|an|a|each)\\b)(?! ?\\/)', t: '(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)' },
+  density: { D: '(?:k?g ?\\/ ?c?m(?:³|\\^?3))', m: 'k?g(?! ?\\/)', V: '(?:cubic \\w+|c?m(?:³|\\^?3))' },
+  force: { F: '(?:N|newtons?)', m: 'kg', a: 'm ?\\/ ?s(?:²|\\^?2)' },
+  ohm: { V: '(?:V|volts?)', I: '(?:A|amps?|amperes?)', R: '(?:Ω|ohms?)' },
+}
+const words: Record<string, string> = { A: 'area', P: 'perimeter', C: 'circumference', V: 'volume', b: 'base|bottom side', h: 'height|altitude|high|tall|deep', l: 'length|long', w: 'width|wide|breadth', r: 'radius|radii', a: 'top side' }
+
+/** Homework that is one rule with numbers in it: an area, a volume, a speed, a force. */
+export function formulaRef(text: string): Read {
+  const t = text.replace(/²/g, '^2').replace(/³/g, '^3')
+  const is = (w: RegExp) => w.test(t)
+  const asks = (w: string) => new RegExp(`(?:find|what|calculate|work out|how)[^.?]*\\b(?:${w})\\b|\\b(?:${w})\\b[^.?]*\\?`, 'i').test(t)
+  const right = is(/right[- ](?:angled )?triangle/i) && is(/\blegs?\b/i) && asks('area')
+  const k = is(/trapez/i) ? 'trap' : is(/cylinder/i) ? 'tube' : is(/\bcircle|circular/i) ? (is(/circumference|around|perimeter/i) ? 'round' : 'circle') : is(/box|cuboid|rectangular prism/i) ? 'box' : right || (is(/triangle/i) && is(/\bbase\b/i) && is(/height|altitude/i) && !is(/equal|two sides|isosceles/i)) ? 'tri' : is(/rectang|\bsquare\b(?! (?:cm|units|met|feet|root))/i) ? (is(/perimeter/i) ? 'per' : 'rect') : is(/density/i) ? 'density' : is(/\bforce\b|newton/i) && is(/mass|accelerat|kg/i) ? 'force' : is(/volt|resist|\bohms?\b/i) ? 'ohm' : is(/speed|how fast|how far|how long|distance/i) && is(/\d ?(?:km|kilomet|miles?|mi\b|m\b|met|mph|kph)/i) && is(/hour|\bh\b|minute|second|\ds\b|\d s\b|mph|kph/i) && !is(/°|degree|angle|thrown|kick|launch/i) ? 'speed' : ''
+  if (!k) return null
+  const rule = rules[k]
+  const all = Object.keys(rule.letters)
+  const p: Ref['p'] = { k }
+  if (units[k]) {
+    for (const l of all) {
+      const hit = t.match(new RegExp(`${num} ?${units[k][l]}(?![a-z])`, /[NVA]/.test(l) || k === 'ohm' ? '' : 'i'))
+      if (hit) p[l] = read(hit[1])!
+    }
+    if (k === 'speed') {
+      const time = /\d ?(min)/i.test(t) ? 'min' : /\d ?s(?:ec|\b)|per second|m ?\/ ?s/i.test(t) ? 's' : 'h'
+      const far = /mile|mph|\bmi\b/i.test(t) ? 'mi' : /km|kilomet|kph/i.test(t) ? 'km' : 'm'
+      if ((time === 'min' && /hour|\/ ?h|mph|kph/i.test(t)) || (/hour|\/ ?h\b|mph|kph|\d ?h\b/i.test(t) && /second|\d ?s\b|\/ ?s\b/i.test(t))) return { why: 'The units do not match. Change them first, so that everything is in the same unit of time.' }
+      Object.assign(p, far === 'km' ? {} : { du: far }, time === 'h' ? {} : { tu: time })
+    }
+    if (k === 'density' && /kg/i.test(t)) return { why: 'I can check densities in grams and cm³ so far.' }
+  } else {
+    const by = t.match(new RegExp(`${num} ?[a-z]* ?(?:by|x|×) ?${num}(?: ?[a-z]* ?(?:by|x|×) ?${num})?`, 'i'))
+    const legs = right && t.match(new RegExp(`legs?\\D*${num}\\D+${num}`, 'i'))
+    const sides = k === 'trap' && t.match(new RegExp(`(?:sides|bases)\\D*${num}\\D{1,14}${num}`, 'i'))
+    const side = is(/\bsquare\b/i) && !is(/rectang/i) && t.match(new RegExp(`side\\D{0,14}${num}|${num} ?[a-z]* ?sides?`, 'i'))
+    if (side) p.l = p.w = read(side[1] ?? side[2])!
+    else if (by) [p.l, p.w, p.h] = [by[1], by[2], by[3]].map(read) as number[]
+    else if (legs) [p.b, p.h] = [read(legs[1])!, read(legs[2])!]
+    else {
+      if (sides) [p.a, p.b] = [read(sides[1])!, read(sides[2])!].sort((x, y) => x - y)
+      // "base 10 cm" and "10 cm base" are both common, and one text sticks to one of them.
+      const named = Object.values(words).join('|')
+      const after = t.search(new RegExp(`\\b(?:${named}|diameter)\\b`, 'i')) < t.search(/\d/)
+      const grab = (w: string) => read(t.match(new RegExp(after ? `\\b(?:${w})\\b[^\\d.?]{0,16}${num}` : `${num} ?(?:cm|mm|km|m|ft|feet|foot|in|inch|inches)?(?:\\^[23])?[- ]?(?:${w})\\b`, 'i'))?.[1])
+      for (const l of all) if (p[l] === undefined) { const v = grab(words[l]) ?? (sides && l === 'h' ? read(t.match(new RegExp(`(?:${words.h})[^\\d.?]{0,16}${num}`, 'i'))?.[1]) : undefined); if (v !== undefined) p[l] = v }
+      const dia = grab('diameter')
+      if (dia !== undefined && all.includes('r')) p.dia = dia
+    }
+    for (const l of ['l', 'w', 'h']) if (p[l] === undefined || !all.includes(l)) delete p[l]
+  }
+  const missing = all.filter((l) => p[l] === undefined && !(l === 'r' && p.dia !== undefined))
+  if (missing.length !== 1) return { why: `I need ${all.length - 1} numbers with their names to check this ${rule.title.toLowerCase()}.` }
+  const want = missing[0]
+  if (want !== all[0] && !rule.back[want]) return { why: `I can check the ${rule.letters[all[0]][0]} of this so far.` }
+  if (!units[k] && !asks(words[want]) && !(want === 'C' && /around/i.test(t))) return { why: `I can only find the ${rule.letters[want][0]} from these numbers, and that is not what it asks.` }
+  return { ref: { family: 'formula', p } }
+}

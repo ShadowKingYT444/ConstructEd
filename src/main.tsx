@@ -5,7 +5,7 @@ import '@fontsource-variable/besley'
 import '@fontsource/mynerve/400.css'
 import '@fontsource-variable/caveat'
 import './style.css'
-import { build, starters } from './pages.ts'
+import { build, fresh, starters } from './pages.ts'
 import { exampleBook, isDue, load, loansOn, newSheet, paid, save, unpack } from './book.ts'
 import type { Book, Loan } from './book.ts'
 import type { Ref } from './pages.ts'
@@ -131,7 +131,9 @@ function App() {
               setAgain(owed.id)
               return show(owed.id)
             }
-            const s = newSheet(ref)
+            // One of the built-in problems comes with new numbers the second time.
+            const had = book.sheets.some((x) => alike(x.ref, ref) && (x.entries.length || loansOn(book, x).length))
+            const s = newSheet(had && starters.some((x) => alike(x, ref)) ? fresh(ref, Date.now() % 9973) : ref)
             // An untouched page is replaced, so the list only holds pages with work on them.
             setBook((b) => ({ ...b, open: s.id, sheets: [...b.sheets.filter((x) => x.entries.length || x.nudges.length || loansOn(b, x).length), s] }))
             setView('page')

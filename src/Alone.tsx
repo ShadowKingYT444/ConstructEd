@@ -13,7 +13,8 @@ import { Keys } from './Bits.tsx'
 export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Loan) => void; leave: () => void; example?: boolean }) {
   const [start] = useState(loan)
   const [round, setRound] = useState(0)
-  const [seed] = useState(() => Date.now() % 100_000)
+  // The numbers depend on the loan and the tries so far, so leaving the book does not deal an easier problem.
+  const [seed] = useState(() => [...loan.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 99_991, 7) + loan.tries.length * 7)
   const ref = useMemo(() => {
     const seen = loan.tries.map((t) => JSON.stringify(t.ref.p))
     let next = fresh(loan.ref, seed + round * 7)
@@ -23,6 +24,8 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
   const page = useMemo(() => build(ref), [ref])
   const [draft, setDraft] = useState('')
   const [note, setNote] = useState('')
+  /** True lines written for this attempt, so x = 4 and then x = −4 count together. */
+  const [said, setSaid] = useState<string[]>([])
   const [miss, setMiss] = useState<Pt[] | null>(null)
   const [result, setResult] = useState<Try | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -40,7 +43,8 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
     save(settle(loan, attempt))
   }
   const line = (text: string) => {
-    const mark = judgeLine(page, text, before.map((m) => m.id), before.map((m) => m.ink))
+    const mark = judgeLine(page, text, before.map((m) => m.id), [...before.map((m) => m.ink), ...said])
+    if (mark.status === 'work') setSaid([...said, text])
     if (mark.status === 'huh') return setNote(mark.note)
     if (mark.status === 'no') return hand(false, mark.note, text)
     const reached = page.moves.findIndex((m) => m.id === mark.move)
@@ -56,6 +60,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
   }
   const again = () => {
     setRound(round + 1)
+    setSaid([])
     setResult(null)
     setDraft('')
     setNote('')

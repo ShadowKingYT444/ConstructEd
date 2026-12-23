@@ -7,6 +7,7 @@ import { plane, xNames } from './pages.ts'
 import { region } from './unequal.ts'
 import type { Page, Ref } from './pages.ts'
 
+import { expressionRef, formulaRef } from './rules.ts'
 export function plain(text: string) {
   return text
     .replace(/\\(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)')
@@ -93,13 +94,15 @@ const unitOf = (text: string) => (/\d[- ]?(?:ft|feet|foot)\b/i.test(text) ? 'ft'
 function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   const found = storyRef(text)
   const [u, own] = [unitOf(text), found?.ref?.family === 'ladder' ? 'm' : 'cm']
-  if (found?.ref && /^(ladder|triangle|right)$/.test(found.ref.family) && u && u !== own) found.ref.p.u = u
+  if (found?.ref && (/^(ladder|triangle|right)$/.test(found.ref.family) || (found.ref.family === 'formula' && /^(tri|rect|per|trap|circle|round|box|tube)$/.test(String(found.ref.p.k)))) && u && u !== own) found.ref.p.u = u
+  // Homework without a unit gets none invented for it.
+  if (found?.ref?.family === 'formula' && !u && /^(tri|rect|per|trap|circle|round|box|tube)$/.test(String(found.ref.p.k))) found.ref.p.u = 'units'
   const why = found?.ref && cannot(text, found.ref)
   return why ? { why } : found
 }
 /** A condition the page would drop makes it a different problem, and a wrong page is worse than none. */
 function cannot(text: string, { family, p }: Ref): string | undefined {
-  const bare = text.replace(/m\/s ?(?:\^ ?2|2|²)/g, 'm/s')
+  const bare = text.replace(/m\/s ?(?:\^ ?2|2|²)/g, 'm/s').replace(/(k?m|cm|mm|ft|in|yd)(?: ?\^ ?|(?=[23]))[23]\b/g, '$1')
   if (family === 'launch') {
     const g = find(bare, `\\bg ?(?:=|is|of) ?${n}`)?.[0]
     if (g && g !== 9.8) p.g = g
@@ -115,6 +118,8 @@ function cannot(text: string, { family, p }: Ref): string | undefined {
   return left === undefined ? undefined : `I would not know what to do with the ${left} in this one, so I will not guess.`
 }
 function storyRef(text: string): { ref?: Ref; why?: string } | null {
+  const rule = formulaRef(text)
+  if (rule) return rule
   const launch = find(text, `${n} ?m/s[^.]*?${n} ?(?:°|deg)`)
   if (launch && /how far|how high|range|maximum height|distance/i.test(text) && !/how long|time/i.test(text)) return { why: 'I can check the time in the air so far, not the distance or the height.' }
   if (launch && /launch|throw|thrown|kick|fire|leaves|project|ball/i.test(text)) return { ref: { family: 'launch', p: { v: launch[0], angle: launch[1] } } }
@@ -184,15 +189,15 @@ export function readGuide(text: string): Found[] {
   for (let i = 0; i + 1 < rows.length; i++) if (pair(rows[i]) && pair(rows[i + 1])) rows.splice(i, 2, `${rows[i].trim()} and ${rows[i + 1].replace(/^\s*(?:\(?\d+[.)]|[-•*])\s+/, '').trim()}`)
   for (const chunk of rows) {
     const line = chunk.replace(bullet, '').replace(/\s+/g, ' ').trim()
-    if (line.length < 5 || !/\d/.test(line)) continue
-    const story = lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
+    if (line.length < 5 || (!/\d/.test(line) && !/^(?:differentiate|factor|expand|simplify|solve)\b/i.test(line))) continue
+    const story = expressionRef(line) ?? lineRef(line.replace(/[−–]/g, '-')) ?? systemRef(line) ?? sentenceRef(line)
     if (story) {
       out.push({ text: line, ...story })
       continue
     }
     const eq = line.replace(/^(solve|find [a-z]|solve for [a-z]|factor and solve)( for [a-z])?( if| when)?\s*[:.]?\s*/i, '').replace(/[.?]$/, '')
     if (!/[=<>≤≥]/.test(eq)) {
-      if (/[?]|find|solve|calculate|factor|simplif|expand|evaluat|graph|sketch|prove|show that/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
+      if (/[?]|find|solve|calculate|factor|simplif|expand|differentiat|deriv|evaluat|graph|sketch|prove|show that/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
       continue
     }
     const whole = equationRef(eq)

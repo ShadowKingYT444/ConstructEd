@@ -20,7 +20,7 @@ export class Unreadable extends Error {}
 
 const fns = /^(sin|cos|tan|sqrt|√)/i
 const unitPattern =
-  /^(cm²|cm\^2|cm2|square (?:cm|units|metres|meters)|sq\.? ?cm|cm|m\/s²|m\/s\^2|m\/s|seconds?|secs?|metres?|meters?|units²?|dollars|degrees?|deg|°)(?![a-z0-9])/i
+  /^(cm³|cm\^3|cm3|m³|m\^3|cubic (?:cm|units|metres|meters)|cm²|cm\^2|cm2|square (?:cm|units|metres|meters)|sq\.? ?cm|cm|m\/s²|m\/s\^2|m\/s|seconds?|secs?|metres?|meters?|units²?|dollars|degrees?|deg|°)(?![a-z0-9])/i
 
 /** A remark after the maths, such as "(expand)". */
 const aside = /\s*\((?:final )?(?:answer|expand|distribut|simplif|add|subtract|divid|multipl|factor|check|because|by |both )[a-z ]*\)\s*$/i
@@ -46,6 +46,9 @@ export function tidy(raw: string) {
     .replace(/’|′|‘/g, "'")
     .replace(/²/g, '^2')
     .replace(/³/g, '^3')
+    .replace(/⁴/g, '^4')
+    .replace(/⁵/g, '^5')
+    .replace(/\bpi\b/gi, 'π')
     .replace(/½/g, '1/2')
     .replace(/≈|≃|~=/g, '=')
     .replace(/(?<=\d) x (?=\d)/gi, ' · ')
@@ -116,7 +119,7 @@ class Reader {
   }
   startsFactor() {
     this.space()
-    return /^[a-zθ(√$\d]/i.test(this.rest) && !/^(or|and)\b/i.test(this.rest)
+    return /^[a-zθπ(√$\d]/i.test(this.rest) && !/^(or|and)\b/i.test(this.rest)
   }
   signed(): Node {
     if (this.eat('-')) return { k: 'neg', a: this.signed() }
@@ -149,7 +152,7 @@ class Reader {
       if (!this.eat(')')) throw new Unreadable('A bracket is still open.')
       return { k: 'par', a }
     }
-    const run = this.rest.match(/^[a-zθ']+/i)?.[0]
+    const run = this.rest.match(/^[a-zθπ']+/i)?.[0]
     if (run && !this.known(run) && /^(mm|cm|km|m|ft|in|s|sec|h|kg|g)$/i.test(run) && /\d\s*$/.test(this.src.slice(0, this.i))) throw new Unreadable(`This page does not use the unit “${run}”.`)
     if (run && !this.known(run)) throw new Unreadable(`“${run}” is not on this page.`)
     const fn = this.take(fns)

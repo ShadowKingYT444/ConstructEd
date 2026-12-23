@@ -2,9 +2,12 @@
 // ink and the checks, so none of the three can disagree.
 import { bare, holds, isName, isPlain, mentions, poly, readLine, same, show, value, walk } from './math.ts'
 import type { Env, Line, Names, Node } from './math.ts'
+import { derive, expand, factor, fraction } from './more.ts'
+import { formula, rules, solve } from './formula.ts'
+import type { Whole } from './whole.ts'
 
 export type Pt = [number, number]
-export type Family = 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope'
+export type Family = 'triangle' | 'launch' | 'tangent' | 'ladder' | 'linear' | 'quadratic' | 'percent' | 'system' | 'right' | 'inequality' | 'slope' | 'expand' | 'factor' | 'derive' | 'fraction' | 'formula'
 export type Ref = { family: Family; p: Record<string, number | string> }
 export type Verdict = { ok: boolean; note: string }
 
@@ -30,6 +33,7 @@ export type Figure =
   | { kind: 'graph'; a: number; b: number; c: number; x: number }
   | { kind: 'ladder'; length: number; angle: number; want: string }
   | { kind: 'points'; p: Pt; q: Pt }
+  | { kind: 'shape'; pts: Pt[]; round?: number; inner?: [Pt, Pt]; labels: [Pt, string, number, number][] }
   | { kind: 'right'; a: Pt; b: Pt; c: Pt; labels: [string, string, string] }
 
 export type Page = {
@@ -66,6 +70,12 @@ export type Page = {
   follow?: (next: Move, seen: string[]) => Move
   /** Said beside the help when the student is on a route the help does not follow. */
   aside?: (seen: string[]) => string | undefined
+  /** Set on a page about an expression, where every line has to say the same as the problem. */
+  whole?: Whole
+  /** The letter the problem asks for, so "is it 60?" has something to be about. */
+  asks?: string
+  /** What each letter measures, so "A = 60 cm" can be sent back. */
+  kinds?: Record<string, string>
   /** Rewrites a shorthand this kind of page allows, such as "80% = 48". */
   read?: (raw: string) => string
 }
@@ -77,23 +87,24 @@ const settles = (line: Line, name: string) =>
 const relates = (line: Line, name: string) =>
   line.parts.some((p) => p.length > 1 && mentions(p, name)) && !settles(line, name)
 /** Just the finished number, with no letter in front of it. */
-const only = (line: Line, v: number) => line.parts.length === 1 && line.parts[0].length === 1 && isPlain(line.parts[0][0]) && same(value(line.parts[0][0], {}), v, 0.0015)
+export const has = (l: Line, ...names: string[]) => names.some((n) => mentions(l.parts.flat(), n))
+export const only = (line: Line, v: number) => line.parts.length === 1 && line.parts[0].length === 1 && isPlain(line.parts[0][0]) && same(value(line.parts[0][0], {}), v, 0.0015)
 /** The line uses this letter and would be true if the letter stood for something else. */
 const fits = (line: Line, name: string, env: Env, loose: number) => mentions(line.parts[0], name) && holds(line.parts[0], env, loose)
-const pick = <T>(list: T[], seed: number) => list[Math.abs(Math.floor(seed)) % list.length]
+export const pick = <T>(list: T[], seed: number) => list[Math.abs(Math.floor(seed)) % list.length]
 /** The line works from something the problem gives, and not only from its answer: h + 0 = 12 decides nothing. */
-const uses = (line: Line, ...given: number[]) => {
+export const uses = (line: Line, ...given: number[]) => {
   let hit = false
   for (const p of line.parts) for (const n of p) walk(n, (m) => (hit ||= m.k === 'fn' || (m.k === 'bin' && m.op === '/' && given.some((g) => same(value(m, {}), g, 0.006))) || (m.k === 'num' && given.some((g) => same(m.v, g, 0.006)))))
   return hit
 }
 /** At least one of the statements on the line ends with the finished value. */
-const reaches = (line: Line, name: string) => line.parts.some((p) => either(p, (n) => isName(n, name)) && either(p, isPlain))
+export const reaches = (line: Line, name: string) => line.parts.some((p) => either(p, (n) => isName(n, name)) && either(p, isPlain))
 const squared = (line: Line) => /\^|²/.test(line.raw)
 const unused = 'True, but it does not use the numbers in the problem, so it does not show where the answer comes from.'
 /** This number on its own, so 13 is not found inside 130 or 1.13. */
 const digit = (v: number) => new RegExp(`(?<![\\d.])${String(v).replace('.', '\\.')}(?!\\.?\\d)`)
-const letter = (l: string, also = ''): [RegExp, string] => [new RegExp(`^(${also ? also + '|' : ''}${l})`, 'i'), l]
+export const letter = (l: string, also = ''): [RegExp, string] => [new RegExp(`^(${also ? also + '|' : ''}${l})`, 'i'), l]
 
 const triples = [[13, 10], [17, 16], [10, 12], [25, 14], [15, 18], [20, 24], [26, 20], [29, 40], [37, 24], [25, 48], [13, 24], [17, 30]]
 
@@ -465,15 +476,15 @@ function ladder(p: Ref['p']): Page {
 }
 
 /** A value as a fraction with the smallest number underneath: 1/3 gives [1, 3]. */
-const ratio = (v: number): [number, number] => {
+export const ratio = (v: number): [number, number] => {
   for (let q = 1; q <= 400; q++) if (Math.abs(v * q - Math.round(v * q)) < 1e-9 * q) return [Math.round(v * q), q]
   return [v, 1]
 }
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
-const lcm = (a: number, b: number) => Math.abs(a * b) / gcd(a, b)
+export const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
+export const lcm = (a: number, b: number) => Math.abs(a * b) / gcd(a, b)
 /** True when four decimals say it exactly, so 0.3333 is never written for 1/3. */
 const short = (v: number) => Math.abs(v * 1e4 - Math.round(v * 1e4)) < 1e-6
-const fixed = (n: number, frac = false) => {
+export const fixed = (n: number, frac = false) => {
   const [p, q] = ratio(n)
   return q > 1 && (frac || !short(n)) ? `${p}/${q}` : show(n, 4).replace('−', '-')
 }
@@ -497,7 +508,7 @@ const neatly = (eq: string) =>
 export const xNames: Names = [letter('x')]
 
 /** The same page about another letter, so homework about n stays about n. */
-function spell(page: Page, v: unknown): Page {
+export function spell(page: Page, v: unknown): Page {
   if (typeof v !== 'string' || v === 'x') return page
   const say = (t: string) => t.replace(/(?<![a-z])x(?![a-z])/g, v)
   return {
@@ -614,6 +625,31 @@ function linear(p: Ref['p']): Page {
       if (sides.length > 1 && sides.every(Number.isFinite)) {
         const [u, w] = q.parts[0].map((n) => poly(n))
         if (!u || !w || !mentions(q.parts[0], 'x')) return
+        // What the problem said, before any fraction was cleared.
+        const [t1, t2] = [poly(l)!, poly(r)!]
+        const times = (q: number[], t: number[]) => [2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 20, 24, 30].find((k) => same(q[1], k * t[1]) && same(q[2], k * t[2]) && (t[1] || t[2]))
+        const is = (q: number[], t: number[]) => same(q[1], t[1]) && same(q[2], t[2])
+        const [up, down] = [times(u, t1), times(w, t2)]
+        if (up && is(w, t2)) return `You multiplied the left side by ${up}. The right side has to be multiplied by ${up} as well.`
+        if (down && is(u, t1)) return `You multiplied the right side by ${down}. The left side has to be multiplied by ${down} as well.`
+        // 7 − 2(x + 1) is not 5(x + 1), and 4 + 3x is not 7x.
+        for (const [n, q] of [[l, u], [r, w]] as const) {
+          const m = bare(n)
+          if (m.k !== 'bin' || !/[+-]/.test(m.op)) continue
+          for (const [k, other, first] of [[m.a, m.b, true], [m.b, m.a, false]] as const) {
+            const o = bare(other)
+            if (mentions([k], 'x') || !mentions([o], 'x')) continue
+            const [times, inside] = o.k === 'bin' && o.op === '*' && !mentions([o.a], 'x') ? [value(o.a, {}), o.b] : [1, o]
+            if (times === 1 && o.k !== 'var') continue
+            const plain = value(k, {})
+            const joined = m.op === '+' ? plain + times : first ? plain - times : times - plain
+            const wrong = poly(inside)!.map((v) => v * joined)
+            if (is(q, wrong) && !is(q, poly(n)!)) return inside.k === 'par' ? `Multiplying comes before ${m.op === '+' ? 'adding' : 'subtracting'}. The ${show(times)} belongs to the bracket, so it cannot be joined with the ${show(plain)} first.` : `${show(plain)} and ${sum(times, 0).replace('-', '−')} are not alike. One has an x and the other has none, so they cannot be joined.`
+          }
+        }
+        // A number that stayed where it was, but lost or gained its minus sign.
+        for (const [q, t, mate, was] of [[w, t2, u, t1], [u, t1, w, t2]] as const)
+          if (t[2] && same(q[2], -t[2]) && same(mate[2], was[2]) && same(Math.abs(u[1] - w[1]), Math.abs(t1[1] - t2[1]))) return `The x terms are right. ${show(t[2])} ${t[2] < 0 ? 'has lost its minus sign' : 'has picked up a minus sign'}.`
         if (over && (same(u[1], a1) || same(w[1], a2))) return `Multiply every term on both sides by ${clear}, not only the one with the fraction.`
         const [left, right] = [same(u[1], a1) && same(u[2], b1), same(w[1], a2) && same(w[2], b2)]
         if (left && !right) return 'The left side is right. Something changed on the right side that should not have.'
@@ -687,10 +723,12 @@ function quadratic(p: Ref['p']): Page {
     ink: roots[0] === roots[1] ? `x = ${fixed(roots[0])}` : `x = ${show(roots[0]).replace('−', '-')} or x = ${show(roots[1]).replace('−', '-')}`,
     why: 'A quadratic can cross zero twice, so check for a second answer every time.',
     needs: factored ? [] : ['split'],
-    match: (q) => {
+    match: (q, seen = []) => {
       // ±√3 and 1 ± √2 are finished answers. (2 ± √8)/2 is still the formula.
       const exact = (n: Node) => !neat && !mentions([n], 'x') && bare(n).k !== 'num' && !(bare(n).k === 'bin' && (bare(n) as { op: string }).op === '/')
-      const got = q.parts.flatMap((x) => x.filter((n) => isPlain(n) || exact(n)).map((n) => value(n, {})))
+      // x = 4 on one line and x = −4 on the next say the same as both on one line.
+      const before = seen.flatMap((t) => { try { return readLine(t, xNames).parts } catch { return [] } }).filter((x) => x.some((n) => isName(n, 'x')))
+      const got = [...q.parts, ...before].flatMap((x) => x.filter((n) => isPlain(n) || exact(n)).map((n) => value(n, {})))
       return (q.parts.some((x) => x.some((n) => isName(n, 'x'))) || q.parts.every((x) => x.length === 1 && isPlain(x[0]))) && roots.every((x) => got.some((v) => same(v, x, 0.006) || Math.abs(v - x) < 0.0051))
     },
   })
@@ -715,7 +753,7 @@ function quadratic(p: Ref['p']): Page {
     terms: [[/\bx\b/, 'x is the number you are looking for. A quadratic can have two.'], [/factor/, 'Factors are things that multiply together. 3 and 4 are factors of 12, and a whole bracket can be a factor too.'], [/root|solution/, 'A root is a value of x that makes the equation true.']],
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),
     moves,
-    partly: (q) => q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? 'True, but this equation has another answer too. Write both on one line, with “or”.' : undefined),
+    partly: (q) => q.parts[0].some(product) ? 'True, but a product only tells you something when it equals 0.' : (roots[0] !== roots[1] && q.parts.length === 1 && q.parts[0].some((n) => isName(n, 'x')) ? 'True, but this equation has another answer too. Write that one as well.' : undefined),
     wrong: (q, done = []) => {
       if (q.parts.length === 1 && roots.some((x) => holds(q.parts[0], { x: -x }))) return 'The sign is the wrong way round. Put your value back into the bracket and see if it makes zero.'
       if (q.parts[0].some(product)) return done.includes('zero') || zeroed ? `Multiply your brackets out again. They do not give ${curve(a, b, c)}.` : 'Multiply your brackets out again. They do not give the equation you started from.'
@@ -1057,7 +1095,6 @@ function slope(p: Ref['p']): Page {
   const point = (x: number, y: number) => `(${show(x)}, ${show(y)})`
   const times = x1 < 0 ? `(${fixed(x1)})` : fixed(x1)
   const all = p.want !== 'slope'
-  const has = (l: Line, ...names: string[]) => names.some((n) => mentions(l.parts.flat(), n))
   const moves: Move[] = [
     {
       id: 'setup',
@@ -1134,7 +1171,7 @@ function slope(p: Ref['p']): Page {
   }
 }
 
-const makers = { inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right }
+const makers = { inequality, slope, triangle, launch, tangent, ladder, linear, quadratic, percent, system, right, expand, factor, derive, fraction, formula }
 export const build = (ref: Ref): Page => (ref.p.u ? measured(makers[ref.family](ref.p), String(ref.p.u)) : makers[ref.family](ref.p))
 
 /** The same page in the unit of the homework, so a 10 ft ladder stays 10 ft long. */
@@ -1161,6 +1198,46 @@ export function fresh(ref: Ref, seed: number): Ref {
       case 'triangle': {
         const [s, b] = pick(triples, n(0, 99))
         return { family, p: { s, b, turn: pick([-68, 38, 142, -34, 74, 180], n(0, 99, 2)) } }
+      }
+      case 'expand':
+      case 'derive':
+        // The same shape with other numbers in it, so it needs the same steps and the same care with signs.
+        return { family, p: { ...p, e: /(?<![\^\d.])\d/.test(String(p.e)) ? String(p.e).replace(/(?<![\^\d.])\d+(?:\.\d+)?/g, (_, i) => String(n(2, 9, Number(i) + 2))) : String(p.e).replace(/\^\d/g, () => `^${n(2, 6)}`), ...(p.x === undefined ? {} : { x: pick([1, 2, 3, -1, -2], n(0, 99)) }) } }
+      case 'factor': {
+        const [a, b, c] = [p.a, p.b, p.c].map(Number)
+        const g = a * b * c ? gcd(gcd(a, b), c) : 1
+        if (!a || !c) {
+          const G = n(2, 6, 7)
+          const top = a || b
+          return { family, p: { ...p, ...(a ? { a: Math.sign(a) * (Math.abs(a) === 1 ? 1 : G), b: Math.sign(b) * (Math.abs(a) === 1 ? n(2, 9, 2) : G * n(2, 5, 3) + (Math.abs(gcd(a, b)) === 1 ? 1 : 0)), c: 0 } : { a: 0, b: Math.sign(top) * G * pick([2, 3], n(0, 9, 2)), c: Math.sign(c) * G * pick([5, 7], n(0, 9, 4)) }) } }
+        }
+        if (!b) {
+          const r = n(2, 11)
+          return { family, p: { ...p, a, b: 0, c: -a * r * r } }
+        }
+        // Two numbers with the same pair of signs as before.
+        const root = Math.sqrt(b * b - 4 * a * c)
+        const [s1, s2] = [b + root, b - root].map((r) => Math.sign(a) * Math.sign(r))
+        const A = Math.abs(a / g) === 1 ? 1 : pick([2, 3], n(0, 9, 5))
+        const [u, w] = [n(1, 8, 2) * s1, n(1, 8, 3) * s2]
+        const G = (Math.abs(g) === 1 ? 1 : n(2, 4, 4)) * Math.sign(a)
+        return { family, p: { ...p, a: G * A, b: G * (A * u + w), c: G * u * w } }
+      }
+      case 'fraction': {
+        const [b, d] = [pick([2, 3, 4, 5, 6, 8], n(0, 99)), pick([2, 3, 4, 5, 6, 8, 10], n(0, 99, 2))]
+        return { family, p: { a: n(1, b - 1, 3), b, op: p.op, c: n(1, d - 1, 4), d } }
+      }
+      case 'formula': {
+        const [row, k] = [rules[String(p.k)], String(p.k)]
+        const all = Object.keys(row.letters)
+        const v: Env = {}
+        for (const l of Object.keys(row.size)) v[l] = n(row.size[l][0], row.size[l][1], l.charCodeAt(0))
+        if (v[all[0]] === undefined) v[all[0]] = solve(k, all[0], v)
+        else for (const l of all) if (v[l] === undefined) v[l] = solve(k, l, v)
+        const round = (l: string) => l === 'r' && p.dia !== undefined
+        const want = all.find((l) => p[l] === undefined && !round(l))!
+        const kept = Object.fromEntries(['k', 'u', 'du', 'tu'].filter((q) => p[q] !== undefined).map((q) => [q, p[q]]))
+        return { family, p: { ...kept, ...Object.fromEntries(all.filter((l) => l !== want && !round(l)).map((l) => [l, Number(v[l].toFixed(2))])), ...(p.dia === undefined ? {} : { dia: 2 * v.r }) } }
       }
       case 'launch':
         return { family, p: { v: n(12, 32), angle: pick([25, 30, 40, 50, 55, 60, 65], n(0, 99, 2)) } }
@@ -1253,6 +1330,13 @@ export function fresh(ref: Ref, seed: number): Ref {
   }
   const next = make()
   if (p.u) next.p.u = p.u
+  // An expression has to need the same steps again, or the borrowed one might not come up.
+  if (/expand|factor|derive|fraction/.test(family)) {
+    const steps = (r: Ref) => build(r).moves.map((m) => m.id).join()
+    const q = next.p as Record<string, number>
+    const fair = family !== 'fraction' || (gcd(q.a, q.b) === 1 && gcd(q.c, q.d) === 1 && (q.op as unknown) === p.op && (p.op !== '-' || q.a / q.b > q.c / q.d))
+    if (!fair || steps(next) !== steps(ref)) return fresh(ref, seed + 1)
+  }
   return JSON.stringify(next.p) === JSON.stringify(p) || (family === 'triangle' && next.p.s === p.s && next.p.b === p.b) ? fresh(ref, seed + 1) : next
 }
 
@@ -1268,4 +1352,10 @@ export const starters: Ref[] = [
   { family: 'quadratic', p: { eq: 'x^2 - 5x + 10 = 4' } },
   { family: 'ladder', p: { length: 5, angle: 65, want: 'top' } },
   { family: 'tangent', p: { a: 1, b: -4, c: 3, x: 3 } },
+  { family: 'fraction', p: { a: 3, b: 4, op: '+', c: 2, d: 5 } },
+  { family: 'expand', p: { e: '(x + 4)(x - 3)' } },
+  { family: 'factor', p: { a: 1, b: 7, c: 10 } },
+  { family: 'formula', p: { k: 'circle', dia: 10 } },
+  { family: 'formula', p: { k: 'speed', d: 150, t: 2.5 } },
+  { family: 'derive', p: { e: '2x^3 - 5x^2 + 4x - 7', x: 2 } },
 ]

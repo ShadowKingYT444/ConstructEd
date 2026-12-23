@@ -21,6 +21,9 @@ function frame(page: Page) {
     const half = Math.max((xs[1] - xs[0]) / 2 / (W / H), (ys[1] - ys[0]) / 2)
     const [x, y] = [(xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2]
     box = [x - half * (W / H), x + half * (W / H), y - half, y + half]
+  } else if (f.kind === 'shape') {
+    const [xs, ys] = [0, 1].map((i) => f.pts.map((q) => q[i]))
+    box = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   } else if (f.kind === 'launch') box = [0, Math.max(f.tip[0], 0.62), 0, f.tip[1]]
   else {
     const r = ((f.kind === 'ladder' ? f.angle : 0) * Math.PI) / 180
@@ -79,8 +82,9 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
     e.preventDefault()
   }
   const at = (e: React.PointerEvent): Pt => {
-    const r = svg.current!.getBoundingClientRect()
-    return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]
+    // The picture keeps its shape inside its frame, so the frame's own width is not a safe ruler.
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
+    return [p.x, p.y]
   }
   const finish = () => {
     if (!live.length) return
@@ -125,6 +129,17 @@ export function Figure({ page, marks, onStroke, label }: { page: Page; marks: Ma
     return <path d={`M${o[0] + r} ${o[1]}A${r} ${r} 0 0 0 ${e[0]} ${e[1]}`} className="fig-thin" />
   }
   const body = () => {
+    if (f.kind === 'shape') {
+      const [o, e] = [to([0, 0]), to([f.round ?? 0, 0])]
+      return (
+        <>
+          {f.round ? <circle cx={o[0]} cy={o[1]} r={e[0] - o[0]} className="fig-line" /> : <path d={`${path(f.pts.map(to))}Z`} className="fig-line" />}
+          {f.inner && <path d={path(f.inner.map(to))} className="fig-thin" />}
+          {f.round && <circle cx={o[0]} cy={o[1]} r="5" className="fig-dot" />}
+          {f.labels.map(([q, t, dx, dy]) => text(q, t, dx, dy))}
+        </>
+      )
+    }
     if (f.kind === 'triangle')
       return (
         <>

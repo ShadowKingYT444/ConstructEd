@@ -278,7 +278,7 @@ dialog::backdrop { background: #35586ab3; }
 .dialog textarea { width: 100%; padding: 11px 13px; border: 1.5px solid var(--print); border-radius: 2px; background: #fff; font-size: 17px; line-height: 1.5; resize: vertical; margin-top: 10px; }
 .dialog textarea::placeholder { color: #5e7180; }
 .dialog .note { padding-left: 32px; }
-.bring { display: grid; grid-template-columns: 1.35fr 1fr; gap: 36px; }
+.bring { display: grid; grid-template-columns: 1fr 1.15fr; gap: 36px; }
 .bring h3 + textarea { margin-top: 0; }
 .file { display: inline-block; margin-top: 8px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -375,11 +375,36 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .untouched .how li::before { font-size: 14px; line-height: 1.5; }
   .untouched .how { margin: 0 0 8px; }
   .untouched .rail .big { padding-block: 9px; }
-  .untouched .figure { max-height: 190px; }
+  .untouched .figure:not(.graph, .points) { max-height: 190px; }
   .came-back { width: auto; margin: 0 0 10px; }
 }
 
 .found em { display: block; margin-top: 4px; font: 400 14px/1.4 var(--type); color: var(--soft); }
+
+.reads { margin-top: 22px; max-width: 30em; line-height: 1.5; }
+.kinds p { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; }
+.kinds > div { display: grid; grid-template-columns: 82px 1fr; gap: 10px; padding: 11px 0 12px; border-bottom: 1.5px solid var(--rule); }
+.kinds h4 { margin: 9px 0 0; font-size: 14px; font-weight: 500; color: var(--soft); }
+.kinds button { width: auto; padding: 8px 12px; border: 1.5px solid #93a7b3; border-radius: 2px; }
+.kinds button:hover { border-color: var(--print); }
+
+/* On a wide screen the writing is the largest thing on the sheet, so its fall is too. */
+@media (min-width: 1081px) {
+  .paper:not(.exam) .line .ink { font-size: 33px; }
+  .paper:not(.exam) .lent:not(.paid) .ink { font-size: 38px; }
+  .paper:not(.exam) .line input { font-size: 31px; height: 54px; }
+  .paper:not(.exam) .line { min-height: 70px; }
+  .paper:not(.exam, .has-figure) .line .ink { font-size: 44px; line-height: 1.2; }
+  .paper:not(.exam, .has-figure) .lent:not(.paid) .ink { font-size: 50px; line-height: 1; }
+  .paper:not(.exam, .has-figure) .line { min-height: 86px; }
+  .paper:not(.exam, .has-figure) .line input { font-size: 40px; height: 66px; }
+  .paper:not(.exam) .line input::placeholder { font-size: 20px; }
+  .paper:not(.exam) .slip .ink { font-size: 30px !important; }
+  .paper:not(.exam) .line.gone .body { height: 62px; }
+  .is-lifted .lines { padding-bottom: 230px; }
+  .paper:not(.exam) .work::after { background: repeating-linear-gradient(transparent 0 84.5px, var(--rule) 84.5px 86px); }
+  .paper.has-figure:not(.exam) .work::after { background: repeating-linear-gradient(transparent 0 68.5px, var(--rule) 68.5px 70px); }
+}
 
 /* On a phone the meter sits under the writing line, because the panel is further down. */
 .near { display: none; }

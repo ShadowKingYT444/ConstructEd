@@ -1,0 +1,164 @@
+// Problems that put numbers into one rule: areas, volumes, speed, force. One table holds every rule, and
+// the figure, the tutor's lines, the checks and the usual slips are all worked out from its row.
+import { has, letter, only, reaches, uses } from './pages.ts'
+import type { Move, Page, Pt, Ref } from './pages.ts'
+import { bare, isName, isPlain, readLine, same, show, value } from './math.ts'
+import type { Env, Names, Node } from './math.ts'
+
+type Rule = {
+  title: string
+  subject: string
+  thing: string
+  /** The letter on its own in the rule comes first. */
+  letters: Record<string, [word: string, unit: string]>
+  rule: string
+  back: Record<string, string>
+  idea: string
+  nudge: string
+  why: string
+  /** Wrong rules people use, and what to say about each. */
+  slips: [(v: Env) => number, string][]
+  size: Record<string, [number, number]>
+}
+const shape = { subject: 'Geometry' }
+const flat = 'That is the distance around the edge. An area counts the squares inside.'
+export const rules: Record<string, Rule> = {
+  tri: { ...shape, title: 'Area of a triangle', thing: 'triangle', letters: { A: ['area', 'cm²'], b: ['base', 'cm'], h: ['height', 'cm'] }, rule: '1/2 * b * h', back: { b: '2 * A / h', h: '2 * A / b' }, idea: 'The area of a triangle is half of its base times its height.', nudge: 'Draw a rectangle around the triangle. How much of it does the triangle fill?', why: 'Base times height is the rectangle around it, and the triangle fills half.', slips: [[(v) => v.b * v.h, 'That is the whole rectangle around the triangle. How much of it does the triangle fill?'], [(v) => v.b + v.h, 'Adding two lengths gives a length. An area comes from multiplying.']], size: { b: [4, 16], h: [3, 12] } },
+  rect: { ...shape, title: 'Area of a rectangle', thing: 'rectangle', letters: { A: ['area', 'cm²'], l: ['length', 'cm'], w: ['width', 'cm'] }, rule: 'l * w', back: { l: 'A / w', w: 'A / l' }, idea: 'The area of a rectangle is its length times its width.', nudge: 'How many squares fit in one row, and how many rows are there?', why: 'Each row holds as many squares as the length, and the width says how many rows.', slips: [[(v) => 2 * (v.l + v.w), flat], [(v) => v.l + v.w, 'Adding two lengths gives a length. An area comes from multiplying.']], size: { l: [6, 18], w: [2, 9] } },
+  per: { ...shape, title: 'Perimeter of a rectangle', thing: 'rectangle', letters: { P: ['perimeter', 'cm'], l: ['length', 'cm'], w: ['width', 'cm'] }, rule: '2 * (l + w)', back: { l: 'P / 2 - w', w: 'P / 2 - l' }, idea: 'Walk around the edge: two lengths and two widths.', nudge: 'If you walk all the way around, how many sides do you pass?', why: 'A rectangle has two of each side.', slips: [[(v) => v.l * v.w, 'That counts the squares inside. The perimeter is the distance around the edge.'], [(v) => v.l + v.w, 'That is halfway around. Two more sides are left.']], size: { l: [6, 18], w: [2, 9] } },
+  trap: { ...shape, title: 'Area of a trapezoid', thing: 'trapezoid', letters: { A: ['area', 'cm²'], a: ['top side', 'cm'], b: ['bottom side', 'cm'], h: ['height', 'cm'] }, rule: '(a + b)/2 * h', back: { h: '2 * A / (a + b)' }, idea: 'Take the average of the two parallel sides, then multiply by the height.', nudge: 'If both parallel sides were the same length, what would the shape be? What single length could stand for both?', why: 'The average width times the height gives a rectangle of the same size.', slips: [[(v) => (v.a + v.b) * v.h, 'That is two of these trapezoids put together. Take half.'], [(v) => (v.a * v.b * v.h) / 2, 'The two parallel sides get added, not multiplied.'], [(v) => v.a + (v.b / 2) * v.h, 'Add the two sides first. The half belongs to both of them.']], size: { a: [3, 8], b: [9, 15], h: [4, 10] } },
+  circle: { ...shape, title: 'Area of a circle', thing: 'circle', letters: { A: ['area', 'cm²'], r: ['radius', 'cm'] }, rule: 'π * r^2', back: { r: '√(A / π)' }, idea: 'The area of a circle is π times the radius squared.', nudge: 'Draw a square on the radius. Roughly how many of those squares would cover the circle?', why: 'A little more than three squares built on the radius cover the circle, and that number is π.', slips: [[(v) => 2 * Math.PI * v.r, 'That is the distance around the circle. The area uses the radius squared.'], [(v) => Math.PI * 4 * v.r ** 2, 'That squares the diameter. The rule uses the radius.'], [(v) => (Math.PI * v.r) ** 2, 'Only the radius is squared, not π.'], [(v) => v.r ** 2, 'That is one square on the radius. How many of them does a circle need?']], size: { r: [2, 12] } },
+  round: { ...shape, title: 'Distance around a circle', thing: 'circle', letters: { C: ['circumference', 'cm'], r: ['radius', 'cm'] }, rule: '2 * π * r', back: { r: 'C / (2 * π)' }, idea: 'The distance around a circle is π times the diameter, and the diameter is two radii.', nudge: 'If you roll a wheel once, about how many of its diameters does it travel?', why: 'Every circle is a little more than three diameters around, and that number is π.', slips: [[(v) => Math.PI * v.r, 'That is halfway around. The rule needs the whole diameter.'], [(v) => Math.PI * v.r ** 2, 'That is the area inside. The question asks for the distance around.']], size: { r: [2, 15] } },
+  box: { ...shape, title: 'Volume of a box', thing: 'box', letters: { V: ['volume', 'cm³'], l: ['length', 'cm'], w: ['width', 'cm'], h: ['height', 'cm'] }, rule: 'l * w * h', back: { l: 'V / (w * h)', w: 'V / (l * h)', h: 'V / (l * w)' }, idea: 'Multiply length, width and height.', nudge: 'How many cubes lie in the bottom layer, and how many layers are there?', why: 'Length times width is one layer of cubes, and the height counts the layers.', slips: [[(v) => v.l * v.w, 'That is only the bottom layer. How many layers are there?'], [(v) => v.l + v.w + v.h, 'Adding lengths gives a length. A volume comes from multiplying.'], [(v) => 2 * (v.l * v.w + v.w * v.h + v.l * v.h), 'That is the area of the outside. A volume counts the cubes inside.']], size: { l: [5, 12], w: [2, 6], h: [3, 9] } },
+  tube: { ...shape, title: 'Volume of a cylinder', thing: 'cylinder', letters: { V: ['volume', 'cm³'], r: ['radius', 'cm'], h: ['height', 'cm'] }, rule: 'π * r^2 * h', back: { h: 'V / (π * r^2)' }, idea: 'Find the area of the round bottom, then multiply by the height.', nudge: 'What shape is one thin slice, and how many slices are stacked up?', why: 'The bottom is a circle, and the height says how far it is stacked.', slips: [[(v) => 2 * Math.PI * v.r * v.h, 'That is the area of the curved side. The volume starts from the area of the circle.'], [(v) => Math.PI * v.r * v.h, 'The radius has to be squared, because the bottom is an area.'], [(v) => Math.PI * v.r ** 2, 'That is only the bottom. How high is it stacked?']], size: { r: [2, 8], h: [5, 14] } },
+  speed: { subject: 'Physics', title: 'Speed, distance and time', thing: 'trip', letters: { v: ['speed', 'km/h'], d: ['distance', 'km'], t: ['time', 'h'] }, rule: 'd / t', back: { d: 'v * t', t: 'd / v' }, idea: 'Speed is the distance covered in one unit of time, so divide the distance by the time.', nudge: 'Read the unit of speed out loud. What does “per” tell you to do?', why: 'Dividing by the time gives the distance for one unit of time.', slips: [[(v) => v.t / v.d, 'That is the time for one unit of distance. Turn the division around.'], [(v) => v.d * v.t, 'Going the same distance in more time is slower, so the time cannot multiply.']], size: { v: [30, 90], t: [2, 6] } },
+  density: { subject: 'Physics', title: 'Density', thing: 'block', letters: { D: ['density', 'g/cm³'], m: ['mass', 'g'], V: ['volume', 'cm³'] }, rule: 'm / V', back: { m: 'D * V', V: 'm / D' }, idea: 'Density is the mass of one unit of volume, so divide the mass by the volume.', nudge: 'If you cut the block into cubes of 1 cm³, how heavy is each one?', why: 'Dividing by the volume gives the mass of one unit of volume.', slips: [[(v) => v.V / v.m, 'That is the volume of one gram. Turn the division around.'], [(v) => v.m * v.V, 'The same mass in a bigger block is less dense, so the volume cannot multiply.']], size: { D: [2, 12], V: [5, 40] } },
+  force: { subject: 'Physics', title: 'Force', thing: 'object', letters: { F: ['force', 'N'], m: ['mass', 'kg'], a: ['acceleration', 'm/s²'] }, rule: 'm * a', back: { m: 'F / a', a: 'F / m' }, idea: 'Force is mass times acceleration.', nudge: 'What needs a bigger push: a heavier object, or the same object sped up faster?', why: 'Twice the mass or twice the acceleration needs twice the force.', slips: [[(v) => v.m / v.a, 'A faster start needs a bigger force, so the acceleration cannot divide.']], size: { m: [2, 30], a: [2, 9] } },
+  ohm: { subject: 'Physics', title: 'Voltage, current and resistance', thing: 'resistor', letters: { V: ['voltage', 'V'], I: ['current', 'A'], R: ['resistance', 'Ω'] }, rule: 'I * R', back: { I: 'V / R', R: 'V / I' }, idea: 'Voltage is current times resistance.', nudge: 'What takes more voltage: more current, or the same current through more resistance?', why: 'More current or more resistance both need more voltage.', slips: [[(v) => v.I / v.R, 'More resistance needs more voltage, so the resistance cannot divide.']], size: { I: [2, 9], R: [3, 20] } },
+}
+const letters = /(?<![A-Za-z√])[A-Za-z](?![A-Za-z])/g
+/** The row's own rule, read by the same reader that reads the student. */
+export function solve(k: string, want: string, v: Env): number {
+  const all = Object.keys(rules[k].letters)
+  const names: Names = [[/^π/, 'pi'], ...all.map((l): Names[0] => [new RegExp(`^${l}`), l])]
+  return value(readLine(want === all[0] ? rules[k].rule : rules[k].back[want], names).parts[0][0], { ...v, pi: Math.PI })
+}
+const near = (v: number) => show(v, 4).replace('−', '-')
+
+export function formula(p: Ref['p']): Page {
+  const k = String(p.k)
+  const r = rules[k]
+  const all = Object.keys(r.letters)
+  const out = all[0]
+  const v: Env = { pi: Math.PI }
+  for (const l of all) if (p[l] !== undefined) v[l] = Number(p[l])
+  if (p.dia !== undefined) v.r = Number(p.dia) / 2
+  const want = all.find((l) => v[l] === undefined)!
+  v[want] = solve(k, want, v)
+  const known = all.filter((l) => l !== want)
+  const put = (text: string) => text.replace(letters, (l) => (l === want ? l : near(v[l])))
+  const unit = (l: string) => (k === 'speed' ? { d: String(p.du ?? 'km'), t: String(p.tu ?? 'h'), v: `${p.du ?? 'km'}/${p.tu ?? 'h'}` }[l]! : r.letters[l][1])
+  const size = (l: string) => `${show(v[l], 4)}${unit(l) ? ` ${unit(l)}` : ''}`
+  const word = (l: string) => r.letters[l][0]
+  const an = (w: string) => `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w}`
+  const given = known.map((l) => (l === 'r' && p.dia !== undefined ? `a diameter of ${show(Number(p.dia))} ${unit('r')}` : `${an(word(l))} of ${size(l)}`))
+  const ends = near(v[want]).length > 6 || !same(Number(near(v[want])), v[want], 1e-9)
+  const answer = ends ? show(v[want]) : show(v[want], 4)
+  const line = `${want === out ? out : near(v[out])} = ${put(r.rule)}`
+  /** 30/8 is still the sum when 30 and 8 are the numbers of the problem. */
+  const raw = (n: Node) => { const m = bare(n); return want !== out && m.k === 'bin' && m.op === '/' && [m.a, m.b].every((q) => known.some((l) => same(value(q, {}), v[l]))) }
+  const pi = { pi: Math.PI }
+  if (v.r !== undefined) v.dia = 2 * v.r
+  /** The numbers a line may be built from. 25 is as good as 5² in a rule with a square in it. */
+  const mine = [...known.map((l) => v[l]), ...(v.r === undefined ? [] : [v.r ** 2, v.dia])]
+  const moves: Move[] = []
+  if (p.dia !== undefined)
+    moves.push({ id: 'half', name: 'Get the radius', ask: 'The rule uses the radius. Write it, starting r =', nudge: 'The problem gives the distance all the way across. Is that what the rule needs?', idea: 'The radius is half of the diameter.', ink: `r = ${near(v.r)}`, why: 'The diameter goes all the way across, and the radius stops at the middle.', needs: [], match: (l) => !has(l, want) && (reaches(l, 'r') || l.parts.some((q) => q.length > 1 && q.every((n) => same(value(n, {}), v.r)))) })
+  moves.push({
+    id: 'put',
+    name: 'Put the numbers into the rule',
+    ask: `Write the rule for the ${word(out)} with the numbers of this problem in it.`,
+    nudge: r.nudge,
+    idea: r.idea,
+    ink: line,
+    why: r.why,
+    needs: moves.map((m) => m.id),
+    match: (l) => (has(l, want) || want !== out || l.parts.some((q) => same(value(q[0], pi), v[want], 0.004))) && !(p.dia !== undefined && reaches(l, 'r')) && !l.parts.some((q) => q.some((n) => isName(n, want)) && q.length === 2 && q.some(isPlain)) && (want === out ? uses(l, ...mine) : has(l, want) && uses(l, v[out])) && (has(l, want) || l.parts[0].length > 1) && (want === out || !l.parts.some((q) => q.some((n) => isName(n, want)))),
+  })
+  if (want !== out)
+    moves.push({
+      id: 'alone',
+      name: `Get the ${word(want)} on its own`,
+      ask: `You have ${put(r.rule) && line.replace(/\*/g, '·').replace(/\^2/g, '²')}. Get ${want} on its own.`,
+      nudge: `What is being done to ${want}, and what undoes it?`,
+      idea: `Undo whatever stands next to ${want}, on both sides.`,
+      ink: `${want} = ${put(r.back[want])}`,
+      why: 'Doing the same to both sides keeps them equal.',
+      needs: ['put'],
+      match: (l) => l.parts.some((q) => q.some((n) => isName(n, want)) && q.some((n) => (!isPlain(n) || raw(n)) && Number.isFinite(value(n, { pi: Math.PI })))) && uses(l, ...Object.values(v)),
+    })
+  moves.push({
+    id: 'value',
+    name: 'Work it out',
+    ask: `You have ${moves[moves.length - 1].ink.replace(/ ?\* ?/g, ' · ').replace(/\^2/g, '²')}. Finish: ${want} =`,
+    nudge: 'Which part of this has to be worked out first?',
+    idea: 'Work out powers and brackets first, then multiply and divide.',
+    ink: `${want} = ${answer.replace('−', '-')}`,
+    why: ends ? 'Two decimals are close enough here.' : `Check the size: does ${size(want)} fit the problem?`,
+    needs: [moves[moves.length - 1].id],
+    match: (l) => (reaches(l, want) && !l.parts.every((q) => q.filter(isPlain).every(raw))) || only(l, v[want]),
+  })
+  const clash = (l: string) => all.some((o) => o !== l && o.toLowerCase() === l.toLowerCase())
+  const names: Names = [[/^(π|pi)/i, 'pi'], ...(v.r === undefined ? [] : [[/^(diameter|d)/i, 'dia'] as Names[0]]), ...all.map((l): Names[0] => (clash(l) ? [new RegExp(`^(${word(l)}|${l})`), l] : letter(l, word(l))))]
+  return {
+    ref: { family: 'formula', p },
+    title: r.title,
+    subject: r.subject,
+    prompt: `${an(r.thing)[0].toUpperCase()}${an(r.thing).slice(1)} has ${given.join(' and ').replace(/ and (?=.* and )/g, ', ')}. Find ${r.subject === 'Geometry' ? 'its' : 'the'} ${word(want)}.`,
+    names,
+    units: ['km/h', 'mi/h', 'mph', 'km', 'miles?', 'mi', 'hours?', 'hrs?', 'h', 'min', 's', 'g/cm³', 'g/cm\\^3', 'kg/m\\^3', 'kg', 'g', 'N', 'V', 'A', 'Ω', 'ohms?', 'mm', 'm'].filter((u) => !all.includes(u) || /^[VA]$/.test(u)),
+    kinds: r.subject === 'Geometry' ? Object.fromEntries(all.map((l) => [l, /³/.test(unit(l)) ? 'volume' : /²/.test(unit(l)) ? 'area' : 'length'])) : undefined,
+    cases: [[v]],
+    loose: ends || /π/.test(r.rule) ? 0.0015 : 0,
+    keys: [...(/π/.test(r.rule) ? ['π'] : []), want, ...(want === out ? [] : [out]), ...(p.dia === undefined ? [] : ['r']), '(', ')'],
+    // "25π" on its own is the answer to the only question here.
+    read: (raw) => {
+      if (/[=<>≤≥≈]/.test(raw)) return raw
+      try {
+        const q = readLine(raw, names).parts
+        return q.length === 1 && !isPlain(q[0][0]) && same(value(q[0][0], pi), v[want], 0.004) ? `${want} = ${raw}` : raw
+      } catch {
+        return raw
+      }
+    },
+    partly: (l) => (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
+    figure: figure(k, v, (l) => (l === want ? l : l === 'r' && p.dia !== undefined ? 'r' : show(v[l]))),
+    answer: `${answer} ${unit(want)}`.trim(),
+    facts: [[/why|half|square|multipl|divid/, r.why], [/unit|squared|cubed/, 'Multiply the units along with the numbers. Centimetres times centimetres are square centimetres.']],
+    asks: want,
+    terms: [...(/π/.test(r.rule) ? [[/\bpi\b|π/, 'π is a little more than 3.14. It says how many diameters fit around a circle.'] as [RegExp, string]] : []), ...all.map((l): [RegExp, string] => [new RegExp(`\\b${word(l)}\\b|\\b${l}\\b`), `${l} stands for the ${word(l)}${l === want ? ', which is what you are looking for' : ` here, and it is ${size(l)}`}.`])],
+    moves,
+    wrong: (l, done = []) => {
+      const said = l.parts.flat().filter((n) => !isName(n, want)).map((n) => value(n, pi))
+      const about = l.parts.some((q) => q.some((n) => isName(n, want)))
+      if (p.dia !== undefined && l.parts[0].some((n) => isName(n, 'r')) && said.some((w) => same(w, 2 * v.r))) return 'That is the diameter, all the way across. The radius stops at the middle.'
+      if (want === out && about) for (const [f, note] of r.slips) if (said.some((w) => same(w, f(v), 0.004))) return note
+      if (want === out && p.dia !== undefined && said.some((w) => same(w, solve(k, out, { ...v, r: 2 * v.r }), 0.004))) return 'That uses the diameter where the rule needs the radius.'
+      if (want !== out && about) {
+        const w = said.find(Number.isFinite)
+        if (w !== undefined && w > 0) return `Put it back into the rule. With ${want} = ${show(w)} the ${word(out)} would be ${show(solve(k, out, { ...v, [want]: w }))}, and it is ${show(v[out], 4)}.`
+      }
+      if (done.includes('put') && about && l.parts.every((q) => q.every((n) => isName(n, want) || bare(n).k === 'num'))) return 'The rule and its numbers were right. Work the sum out again.'
+      if (want === out && about) return `The rule does not give that with ${known.map((q) => show(v[q])).join(' and ')} in it. Write the rule with the numbers in it first.`
+      const other = known.find((q) => l.parts.some((s) => s.some((n) => isName(n, q)) && s.some(isPlain)))
+      if (other) return `The problem gives the ${word(other)} as ${show(v[other])}.`
+    },
+  }
+}
+
+function figure(k: string, v: Env, name: (l: string) => string): Page['figure'] {
+  if (k === 'tri') return { kind: 'shape', pts: [[0, 0], [v.b, 0], [v.b * 0.34, v.h]], inner: [[v.b * 0.34, v.h], [v.b * 0.34, 0]], labels: [[[v.b / 2, 0], name('b'), 0, 24], [[v.b * 0.34, v.h * 0.42], name('h'), 20, 0]] }
+  if (k === 'rect' || k === 'per') return { kind: 'shape', pts: [[0, 0], [v.l, 0], [v.l, v.w], [0, v.w]], labels: [[[v.l / 2, 0], name('l'), 0, 24], [[v.l, v.w / 2], name('w'), 24, 0]] }
+  if (k === 'trap') return { kind: 'shape', pts: [[0, 0], [v.b, 0], [v.a + (v.b - v.a) * 0.3, v.h], [(v.b - v.a) * 0.3, v.h]], inner: [[(v.b - v.a) * 0.3, v.h], [(v.b - v.a) * 0.3, 0]], labels: [[[v.b / 2, 0], name('b'), 0, 24], [[(v.b - v.a) * 0.3 + v.a / 2, v.h], name('a'), 0, -20], [[(v.b - v.a) * 0.3, v.h * 0.5], name('h'), 20, 0]] }
+  if (k === 'circle' || k === 'round') return { kind: 'shape', pts: [[-v.r, -v.r], [v.r, v.r]] as Pt[], round: v.r, inner: [[0, 0], [v.r, 0]], labels: [[[v.r / 2, 0], name('r'), 0, -18]] }
+}

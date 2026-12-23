@@ -188,8 +188,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
               const fall = lifted && !gone && (leaning.has(e.id) || (!!e.move && falls.has(e.move)))
               const told = loan && e.by === 'you' && !isPaid
               return (
-                <li key={e.id} className={`line ${e.by === 'you' ? 'you' : 'lent'} ${told ? 'told' : ''} ${gone ? 'gone' : ''} ${fall ? 'falls' : ''} ${isPaid ? 'paid' : ''}`} style={{ '--n': n, '--tilt': `${[-3.5, 4.5, -2.5, 5][n % 4]}deg` } as React.CSSProperties}>
-                  <span className="tag">{isPaid ? 'paid back' : told ? 'idea borrowed' : who[e.by]}</span>
+                <li key={e.id} className={`line ${e.by === 'you' ? 'you' : 'lent'} ${told ? 'told' : ''} ${gone ? 'gone' : ''} ${fall ? 'falls' : ''} ${isPaid ? 'paid' : ''}`} style={{ '--n': n, '--tilt': `${[-6, 7, -4, 8][n % 4]}deg` } as React.CSSProperties}>
+                  <span className="tag">{isPaid ? 'paid back' : told ? 'idea borrowed' : e.by === 'you' && readOnly && !alone ? 'student' : who[e.by]}</span>
                   <div className="body">
                     {isPaid && e.by !== 'you' && e.kind === 'line' ? <><Ink text={e.text} page={page} /><Slip loan={loan} /></> : e.kind === 'stroke' ? <span className="ink">{e.text.split(' ').map((w, i) => <span key={i} className="tk" style={{ '--i': i } as React.CSSProperties}>{w}&nbsp;</span>)}</span> : <Ink text={e.text} page={page} />}
                     {e.by !== 'you' && !lifted && !isPaid && e.note && <p className="why">{e.note}</p>}
@@ -287,6 +287,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
           </p>
         )}
         {lifted && <p className="tally">{falls.size && taken.some((s) => falls.has(s.id)) ? 'The lines that fell were built on borrowed ink. Your sums can be right and still have nothing under them.' : 'This is the page without your tutor. The gap is the part a test would ask you for.'}</p>}
+        {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key"><b>✓</b> finishes a step. <b>true</b> is right, but it does not finish a step yet.</p>}
         {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
         {lifted && (
           <ul className="owed">

@@ -84,6 +84,9 @@ async function fileText(file: File) {
   return text
 }
 
+/** Where a built-in problem stands in the list. */
+const shelf = (r: Ref) => { const s = build(r).subject; return s === 'Trigonometry' ? 'Geometry' : /Word|Fractions/.test(s) ? 'Numbers' : s }
+
 export function Bring({ close, take }: { close: () => void; take: (ref: Ref) => void }) {
   const [text, setText] = useState('')
   const [name, setName] = useState('')
@@ -109,15 +112,23 @@ export function Bring({ close, take }: { close: () => void; take: (ref: Ref) => 
             {name || 'Open a study guide (PDF or text)'}
           </label>
           <p className="fine">Files are read in this browser and never uploaded.</p>
+          {!text.trim() && <p className="reads"><b>It can check</b> equations, inequalities, pairs of equations, lines, quadratics, expanding, factoring, fractions, sale prices, triangles, areas, volumes, speed, density, force, voltage, launches, slopes and tangents. Anything else is listed with the reason.</p>}
           {error && <p className="note bad">{error}</p>}
           {text.trim() && !found.length && <p className="note bad">I found no problem in this that I can check. Try one equation with an x in it.</p>}
           {good.length > 0 && <h4>{good.length} {good.length === 1 ? 'problem' : 'problems'} I can check</h4>}
-          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{f.text}{/^(launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
+          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{f.text}{/^(formula|launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
           {bad.length > 0 && <details open><summary>{bad.length} I cannot check</summary><ul className="refused">{bad.map((f) => <li key={f.text}><span>{f.text}</span><small>{f.why}</small></li>)}</ul></details>}
         </section>
         <section>
           <h3>Or take one of these</h3>
-          <ul className="found">{starters.map((r) => { const p = build(r); return <li key={p.title}><button onClick={() => take(r)}><span>{p.title}</span><small>{p.subject}</small></button></li> })}</ul>
+          <div className="found kinds">
+            {[...new Set(starters.map(shelf))].map((name) => (
+              <div key={name}>
+                <h4>{name}</h4>
+                <p>{starters.filter((r) => shelf(r) === name).map((r) => <button key={build(r).title} onClick={() => take(r)}>{build(r).title}</button>)}</p>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </Dialog>

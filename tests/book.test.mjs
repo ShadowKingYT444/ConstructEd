@@ -70,7 +70,7 @@ test('a study guide becomes problems, with a reason for every line that does not
 
 test('homework in other letters, pairs of equations and right triangles become pages', () => {
   const got = readGuide('Solve 3n - 7 = 11.\n2x + y = 11\nx - y = 1\nSolve 3x + 2y = 16 and x + 2y = 8.\nA right triangle has legs of 6 cm and 8 cm. Find the hypotenuse.\nThe hypotenuse of a right triangle is 13 cm and one leg is 5 cm. Find the other leg.\nFind the area of a right triangle with legs 3 and 4.\n2a + 3b = 6')
-  assert.deepEqual(got.map((f) => (f.ref ? f.ref.family : 'refused')), ['linear', 'system', 'system', 'right', 'right', 'refused', 'refused'])
+  assert.deepEqual(got.map((f) => (f.ref ? f.ref.family : 'refused')), ['linear', 'system', 'system', 'right', 'right', 'formula', 'refused'])
   assert.deepEqual(got[3].ref.p, { a: 6, b: 8 })
   assert.deepEqual(got[4].ref.p, { a: 5, c: 13 })
   assert.match(build(got[0].ref).prompt, /3n/)

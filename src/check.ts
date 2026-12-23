@@ -3,6 +3,7 @@ import { holds, isName, isPlain, mentions, poly, readLine, same, show, Unreadabl
 import type { Env, Line, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
 import { evidence, lastSlip } from './prove.ts'
+import { judgeWhole } from './whole.ts'
 import { judgeUnequal, tryNumber } from './unequal.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
@@ -18,24 +19,29 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
 const anywhere = (page: Page, k: number): Env => Object.fromEntries([...page.names.map(([, n]) => n), 'x'].map((n, i) => [n, k * (i + 1.3) + i * i * 0.17]))
 
 const kinds: Record<string, Record<string, string>> = { triangle: { h: 'length', A: 'area' }, right: { x: 'length' }, ladder: { h: 'length' }, launch: { t: 'time', y: 'speed' } }
-const kindOf = (u: string) => (/\/s²/.test(u) ? 'rate' : /\/s/.test(u) ? 'speed' : /²|square|sq/i.test(u) ? 'area' : /^s(ec|$)/i.test(u) ? 'time' : /°|deg/i.test(u) ? 'angle' : 'length')
+const kindOf = (u: string) => (/³|\^3|cubic/.test(u) ? 'volume' : /\/s²/.test(u) ? 'rate' : /\/s/.test(u) ? 'speed' : /²|square|sq/i.test(u) ? 'area' : /^s(ec|$)/i.test(u) ? 'time' : /°|deg/i.test(u) ? 'angle' : 'length')
 
 function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (page.ref.family === 'slope' && /[xy]_?[12](?!\d)/i.test(raw) && /y_?[12]/i.test(raw)) return { status: 'huh', note: 'That is the rule for any two points. Put the numbers of these two points in.' }
+  // Many students carry on with "= x² + x − 12" under the line before.
+  if (page.whole) raw = raw.replace(/^\s*=\s*/, '')
   let line: Line
   try {
-    line = readLine(page.read?.(raw) ?? raw, page.names, page.units)
+    // h = 4,53 is how much of the world writes 4.53. On a quadratic, x = 2,3 is two answers.
+    const said = page.ref.family === 'quadratic' ? raw : raw.replace(/([=≈<>≤≥]\s*[-−]?\d+),(\d{1,2})(?![\d,])/g, '$1.$2')
+    line = readLine(page.read?.(said) ?? said, page.names, page.units)
   } catch (error) {
     const said = raw.replace(/\s/g, '').replace(/²/g, '^2')
     if (/4ac/i.test(said)) return { status: 'huh', note: 'That is the formula for any quadratic. Put this equation’s own numbers in.' }
     const lost = error instanceof Unreadable && error.message.match(/^“([a-z])” is not on this page/i)
     const mine = page.keys.filter((k) => /^[a-z]$/i.test(k))
     if (lost && mine.length && !/a\^2\+b\^2/i.test(said)) return { status: 'huh', note: `“${lost[1]}” is not on this page. The ${mine.length > 1 ? 'letters' : 'letter'} here ${mine.length > 1 ? 'are' : 'is'} ${mine.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` }
-    if (/a\^2\+b\^2=c\^2|c\^2=a\^2\+b\^2/i.test(said)) return { status: 'huh', note: 'That is Pythagoras for any triangle. Put this problem’s own sides in.' }
+    if (/a\^2\+b\^2=c\^2|c\^2=a\^2\+b\^2/i.test(said)) return { status: 'huh', note: 'That is Pythagoras for any right triangle. Put this problem’s own numbers in.' }
     if (error instanceof Unreadable) return { status: 'huh', note: error.message }
     throw error
   }
   if (page.ref.family === 'inequality') return judgeUnequal(page, line, done)
+  if (page.whole) return judgeWhole(page, line, done, seen)
   if (line.rel.some((r) => /[<>≤≥]/.test(r))) return { status: 'huh', note: 'This problem is about things that are equal, so use an equals sign.' }
   // "x = 2 or 3" says x = 3 as well, so every number after the first has to be checked too.
   const lead = line.parts[0].length > 1 ? line.parts[0].find((n) => page.names.some(([, x]) => isName(n, x))) : undefined
@@ -69,7 +75,7 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   }
   // "A = 60 cm" has the right number and the wrong kind of unit.
   for (const c of claims) {
-    const kind = Object.entries(kinds[page.ref.family] ?? {}).find(([n]) => c.some((s) => isName(s, n)))?.[1]
+    const kind = Object.entries(page.kinds ?? kinds[page.ref.family] ?? {}).find(([n]) => c.some((s) => isName(s, n)))?.[1]
     const given = c.find((s) => s.k === 'unit' && isPlain(s))
     if (kind && given?.k === 'unit' && kindOf(given.s) !== kind) return { status: 'huh', note: `The number fits, but ${/^a/.test(kind) ? 'an' : 'a'} ${kind} is not measured in ${given.s}.` }
   }
@@ -145,6 +151,7 @@ export function judgeStroke(page: Page, pts: Pt[]): Stroke {
     const left = Math.abs(start[0]) < f.tip[0] / 2
     return { status: 'ok', move: 'draw', note: '', snap: left ? [[0, 0], [0, f.tip[1]]] : [[f.tip[0], 0], f.tip] }
   }
+  if (f.kind !== 'graph') return note('')
   const m = 2 * f.a * f.x + f.b
   const at: Pt = [f.x, f.a * f.x * f.x + f.b * f.x + f.c]
   if (offLine(at, start, end) > 0.45) return no('The line has to pass through the marked point.')
@@ -190,6 +197,12 @@ export function answer(page: Page, question: string, lastDone?: string, next?: M
 function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (/^(ok(ay)?|thanks?|thank you|thx|ty|cool|nice|got it|great|yes|yep|no|hi|hey|hello|lol|sure|alright|i see|oh)\b/.test(q) && q.split(/\s+/).length <= 5 && !/how|what|why|\?/.test(q))
     return { say: 'You are welcome. Nothing borrowed.' }
+  // "Is it x² − 12?" is a line with a question mark, so it gets the same check as a line.
+  const guess = page.whole || page.asks ? q.match(/^(?:so )?(?:is|could|would|should) (?:it|this|that|the answer|[a-z]'?)(?: be| equal| just)? ?=? ?(.*\d.*?)\s*\??$/)?.[1] : undefined
+  if (guess) {
+    const mark = judgeLine(page, page.asks && !/=/.test(guess) ? `${page.asks} = ${guess}` : guess)
+    return { say: mark.status === 'no' ? `No. ${mark.note}` : mark.status === 'huh' ? mark.note : 'Yes, that is true. Write it as a line to put it on the page.' }
+  }
   const world = Object.keys(worlds).find((w) => q.includes(w))
   if (world && page.figure?.kind === 'launch') {
     const ratio = 9.8 / worlds[world]
