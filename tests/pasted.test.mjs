@@ -193,3 +193,22 @@ test('two ± signs, one term at a time, and the start of a flight', () => {
   for (const l of ['v₀y = 11.47', 'v0y = 11.47', 'vy = 11.47']) assert.equal(judgeLine(flight, l).move, 'part')
   assert.equal(judgeLine(flight, '2 × 1.17 = 2.34').move, 'total')
 })
+
+test('a typed unit is read in the unit of the homework', () => {
+  const judge = (q, l) => judgeLine(page(q), l).status
+  for (const u of ['m', 'ft', 'in', 'mm', 'km', 'cm', 'inches', 'feet', 'meters', 'yards', 'miles']) {
+    const jobs = [
+      [`Find the area of a rectangle with length 8 ${u} and width 3 ${u}`, [`A = 8 ${u} × 3 ${u} = 24 ${u}²`, `A = 24 square ${u}`], [`A = 11 ${u}²`]],
+      [`Two sides of a triangle are 13 ${u} and the third is 10 ${u}. Find its area.`, [`h = 12 ${u}`, `h² = (13 ${u})² - (5 ${u})²`, `A = 1/2 × 10 ${u} × 12 ${u} = 60 ${u}²`], [`h = 13 ${u}`, `A = 65 ${u}²`]],
+      [`A right triangle has legs 6 ${u} and 8 ${u}. Find the hypotenuse.`, [`c = 10 ${u}`, `c² = (6 ${u})² + (8 ${u})²`], [`c = 14 ${u}`, `c = 100 ${u}`]],
+    ]
+    for (const [q, right, wrong] of jobs) {
+      for (const l of right) assert.match(judge(q, l), /ok|work/, `${q} ${l}`)
+      for (const l of wrong) assert.equal(judge(q, l), 'no', `${q} ${l}`)
+    }
+  }
+  // 144 in = 12 ft, and 0.12 m = 12 cm
+  assert.equal(judge('Two sides of a triangle are 13 ft and the third is 10 ft. Find its area.', 'h = 144 in'), 'ok')
+  assert.equal(judge(0, 'h = 0.12 m'), 'ok')
+  assert.equal(judge(0, 'h = 12 m'), 'no')
+})

@@ -1299,7 +1299,7 @@ function measured(page: Page, u: string): Page {
     say,
     prompt: say(page.prompt),
     answer: say(page.answer),
-    units: [`${u}²`, u, ...(u === 'ft' ? ['feet', 'foot'] : u === 'in' ? ['inches', 'inch'] : [])],
+    units: [...page.units, `${u}²`, u, ...(u === 'ft' ? ['feet', 'foot'] : u === 'in' ? ['inches', 'inch'] : [])],
     moves: page.moves.map((m) => ({ ...m, ask: say(m.ask), nudge: say(m.nudge), idea: say(m.idea), why: say(m.why) })),
     terms: page.terms.map(([t, text]) => [t, say(text)]),
     facts: page.facts.map(([t, text]) => [t, say(text)]),

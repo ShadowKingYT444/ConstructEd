@@ -5,13 +5,13 @@ import type { Env, Line, Names, Node } from './math.ts'
 import type { Move, Page, Pt } from './pages.ts'
 import { evidence, lastSlip } from './prove.ts'
 import { judgeWhole } from './whole.ts'
+import { inOwn } from './units.ts'
 import { judgeUnequal, tryNumber } from './unequal.ts'
 
 /** ok: takes a step. work: true, but no new step. no: false. huh: could not be read. */
 export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: string; line?: Line; also?: string[] }
 
 /** `done` holds the steps already on the page and `seen` its lines, for steps that depend on what came before. */
-const lengths: Record<string, number> = { mm: 0.1, cm: 1, m: 100, km: 100000 }
 /** 453 cm is 4.53 m on a page in metres, and "1 and 3/20" is 1 3/20. */
 function plainly(page: Page, raw: string) {
   const { family, p } = page.ref
@@ -43,7 +43,7 @@ function plainly(page: Page, raw: string) {
     text = text.replace(/^\s*[≈~]\s*(?=[\d$.])/, '')
     if (/^(part|off|up|grow|drop)$/.test(String(p.k))) text = text.replace(/\s*percent\b/gi, '%').replace(/%\s*(?:increase|decrease|rise|drop|more|less|up|down)\s*$/i, '%')
   }
-  return own ? text.replace(/(\d+(?:\.\d+)?) ?(mm|cm|km|m)(?![a-z²³^\d])/g, (all, n, u) => (u === own ? all : `${Number(((Number(n) * lengths[u]) / lengths[own]).toFixed(6))} ${own}`)) : text
+  return own ? inOwn(text, String(p.u ?? own), own) : text
 }
 
 /** Only a value, with no sum that leads to it: "x = 4", "60" or "x = 2 or x = 3". */

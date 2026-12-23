@@ -205,7 +205,8 @@ export function formula(p: Ref['p']): Page {
         const l = all.find((q) => at[q]?.kind === got.kind)
         if (lone && !many && !side.slice(start + all_.length).trim() && at[lone]!.kind !== got.kind) throw new Unreadable(`${u} measures ${kindName[got.kind] ?? 'something else'}, and ${lone} is ${an(word(lone))}.`)
         if (!l) throw new Unreadable(`Nothing on this page is measured in ${u}.`)
-        const times = got.size / at[l]!.size
+        // Homework without a unit takes any unit of length as its own.
+        const times = p.u === 'units' && /^length/.test(got.kind) ? 1 : got.size / at[l]!.size
         if (same(times, 1)) return `${num ?? end}${pie ?? ''}`
         if (num === undefined) {
           scale = times

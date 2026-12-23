@@ -105,7 +105,7 @@ export function systemRef(text: string): { ref?: Ref; why?: string } | null {
 }
 
 /** The unit the homework measures in, when it is not the one the page would use. */
-const unitOf = (text: string) => (/\d[- ]?(?:ft|feet|foot)\b/i.test(text) ? 'ft' : /\d ?inch(es)?\b|\d ?in\b(?! (?:the|a|an|front)\b)/i.test(text) ? 'in' : (text.match(/\d ?(mm|km|cm|m|yd)\b(?!\/)/i)?.[1].toLowerCase() ?? ''))
+const unitOf = (text: string) => unitsIn(clock(text).replace(/(\d) in (?=(?:the|a|an|front)\b)/gi, '$1 ')).length?.[0] ?? ''
 function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   const found = storyRef(text)
   const [u, own] = [unitOf(text), found?.ref?.family === 'ladder' ? 'm' : 'cm']

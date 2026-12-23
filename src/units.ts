@@ -37,6 +37,27 @@ export function unitOf(text: string): Unit | null {
   return { kind: Object.entries(powers).filter(([, p]) => p).sort().map(([k, p]) => `${k}${p}`).join(' '), size }
 }
 
+/**
+ * Lengths in the unit the page thinks in. A page about feet still works with cm inside, so 12 ft becomes 12 cm there,
+ * and 24 in becomes 2 cm. `own` is the unit of the homework, or "units" when it names none.
+ */
+export function inOwn(text: string, own: string, inside: string) {
+  const one = unitOf(own)?.size
+  const found = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+|\\)|π)(\\s*)(${unitText})(?![a-z0-9²³'(^])`, 'gi')
+  return text
+    .replace(/(?<=[\d)π])\s*(?:square |sq\.? ?)units?\b|(?<=[\d)π])\s*units?(?:²| ?\^ ?2| squared)/gi, ` ${inside}²`)
+    .replace(/(?<=[\d)π])\s*units?\b/gi, ` ${inside}`)
+    .replace(found, (all: string, end: string, gap: string, u: string) => {
+      const got = unitOf(u)
+      const power = Number(got?.kind.match(/^length([123])$/)?.[1])
+      if (!got || !power) return all
+      const times = one ? got.size / one ** power : 1
+      const mark = ['', '²', '³'][power - 1]
+      if (Math.abs(times - 1) < 1e-9) return `${end}${gap}${inside}${mark}`
+      return /\d/.test(end) ? `${Number((Number(end.replace(/,/g, '')) * times).toFixed(6))} ${inside}${mark}` : all
+    })
+}
+
 /** The names of the common kinds, for a reply such as "km measures a length". */
 export const kindName: Record<string, string> = { length1: 'a length', length2: 'an area', length3: 'a volume', time1: 'a time', mass1: 'a mass', 'length1 time-1': 'a speed', 'length1 time-2': 'an acceleration', 'length-3 mass1': 'a density', force1: 'a force', voltage1: 'a voltage', current1: 'a current', resistance1: 'a resistance' }
 
