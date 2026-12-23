@@ -811,7 +811,7 @@ function quadratic(p: Ref['p']): Page {
     ],
     way: (q) => (q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' && bare(w.a).k !== 'var' }) && roots[0] !== roots[1] ? 'Completing the square is a full method, so nothing is missing.' : undefined),
     skips: ['split'],
-    instead: (text) => (roots[0] !== roots[1] && /√|sqrt|±|\+\/?-|\([a-z][-+][\d./]+\)(\^2|²)/.test(tight(text)) ? 'split' : undefined),
+    instead: (text) => (roots[0] !== roots[1] && /√|sqrt|±|\+\/?-|\([a-z][-+][\d./]+\)(\^2|²)|^(?:d|δ|delta|disc[a-z]*|b(?:\^2|²)-4ac)=/i.test(tight(text)) ? 'split' : undefined),
     first: [[/discriminant/, 'The discriminant is b² − 4ac, the part under the root in the quadratic formula. Its sign tells you how many answers there are.'], [/complet\w* the square/, 'Completing the square means writing x² + bx as (x + b/2)² minus the extra (b/2)².'], [/formula/, 'For ax² + bx + c = 0 the formula gives x = (−b ± √(b² − 4ac)) / (2a). It only works when one side is 0. Factoring works too, and I check both.'], [/how many (answers|solutions|roots)/, 'A quadratic has two answers, one or none.']],
     terms: [[/\bx\b/, 'x is the number you are looking for. A quadratic can have two.'], [/factor/, 'Factors are things that multiply together. 3 and 4 are factors of 12, and a whole bracket can be a factor too.'], [/root|solution/, 'A root is a value of x that makes the equation true.']],
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),

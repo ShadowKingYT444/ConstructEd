@@ -69,6 +69,7 @@ export function Ink({ text, page }: { text: string; page: Page }) {
       </span>
     )
   } catch {
-    return <span className="ink">{t(text)}</span>
+    // A side note such as "D = 2^2 - 4*1" is not about x, but it can still look like maths.
+    return <span className="ink">{t(text.replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\s*\*\s*/g, ' · ').replace(/-/g, '−'))}</span>
   }
 }

@@ -250,6 +250,18 @@ test('repeating an answer is not working', () => {
   assert.deepEqual(['A = 60', 'A = 60 = 60', 'A = 120/2 = 60'].map(bare), [true, true, false])
   assert.match(judgeLine(page, 'A = sqrt(s(s-a)(s-b)(s-c))').note, /Heron/)
 })
+test('side notes a student writes are checked too', () => {
+  const quad = build(readGuide('Solve x^2 + 2x - 15 = 0')[0].ref)
+  // 2² − 4 · 1 · (−15) = 4 + 60 = 64
+  for (const line of ['D = 64', 'D = 4 + 60 = 64', 'Δ = 64', 'b^2 - 4ac = 64', 'D = (2)^2 - 4(1)(-15)']) assert.equal(judgeLine(quad, line).status, 'work', line)
+  for (const line of ['D = -56', 'D = 4 - 60']) assert.equal(judgeLine(quad, line).status, 'no', line)
+  const sum = build(readGuide('Work out 5/6 - 1/4')[0].ref)
+  assert.equal(judgeLine(sum, 'LCD = 12').status, 'work')
+  assert.equal(judgeLine(sum, 'LCD = 10').status, 'no')
+})
+test('hours and minutes are read together', () => {
+  for (const [text, want] of [['A car travels 180 km in 2 h 15 min. Find its speed.', '80 km/h'], ['A car travels 180 km in 2h 15m. Find its speed.', '80 km/h'], ['A bus goes 90 km in 1 hr 30 min. What is its average speed?', '60 km/h']]) assert.equal(build(readGuide(text)[0].ref).answer, want)
+})
 test('a percent shorthand says how it was read', () => {
   const page = build(starters.find((r) => r.family === 'percent'))
   for (const line of ['48 = 80%', '80% = 48', '80% = $48']) assert.match(judgeLine(page, line).note, /80% of the price before is \$48/)

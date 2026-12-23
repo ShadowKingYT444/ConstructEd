@@ -113,7 +113,7 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   // Homework without a unit gets none invented for it.
   if (found?.ref && !u && /^(right|triangle)$/.test(found.ref.family)) found.ref.p.u = 'units'
   if (found?.ref?.family === 'formula' && !u && /^(tri|rect|per|trap|circle|round|box|tube)$/.test(String(found.ref.p.k))) found.ref.p.u = 'units'
-  if (found?.ref && /^(ladder|triangle|right|formula)$/.test(found.ref.family) && (unitsIn(text).length ?? []).length > 1) return { why: 'The units do not match. Change them first, so that everything is in the same unit.' }
+  if (found?.ref && /^(ladder|triangle|right|formula)$/.test(found.ref.family) && (unitsIn(clock(text)).length ?? []).length > 1) return { why: 'The units do not match. Change them first, so that everything is in the same unit.' }
   const wants = found?.ref && Object.entries(unitsIn(clock(text).replace(/\bin (?=(?:square |cubic )?[a-z]+(?: ?\/ ?| per )?[a-z]*(?:\^?[23]|[²³])? ?[?.]?\s*$)/i, 'in 1 ')))
   const has = unitsIn(clock(text))
   if (wants?.some(([kind, list]) => has[kind] && list.some((u) => !has[kind].includes(u)))) return { why: 'It asks for the answer in another unit than its numbers have. Change the numbers first.' }

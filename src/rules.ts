@@ -103,7 +103,7 @@ const words: Record<string, string> = { A: 'area', P: 'perimeter', C: 'circumfer
 /** Homework that is one rule with numbers in it: an area, a volume, a speed, a force. */
 /** 2 hours 30 minutes is 2.5 hours. 20 minutes is no short decimal, so that one is left alone. */
 export const clock = (text: string) => {
-  const one = text.replace(/(\d+) ?h(?:ou)?rs? ?(?:and )?(\d+) ?min(?:ute)?s?/i, (all, h, m) => (Number(m) % 3 ? all : `${Number(h) + Number(m) / 60} hours`))
+  const one = text.replace(/(\d+) ?h(?:(?:ou)?rs?)?\.? ?(?:and )?(\d+) ?m(?:in(?:ute)?s?)?\b/i, (all, h, m) => (Number(m) % 3 ? all : `${Number(h) + Number(m) / 60} hours`))
   // Miles and kilometres go with hours: 60 miles in 90 minutes is 40 miles per hour.
   return /\b(?:km|kilomet\w+|miles?|mi|mph|kph)\b/i.test(one) && !/(?:per|a|an|each|\/) ?min/i.test(one) ? one.replace(/(\d+) ?min(?:ute)?s?\b/i, (all, m) => (Number(m) % 3 ? all : `${Number(m) / 60} hours`)) : one
 }

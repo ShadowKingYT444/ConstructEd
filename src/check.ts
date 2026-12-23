@@ -46,6 +46,30 @@ function plainly(page: Page, raw: string) {
 /** Only a value, with no sum that leads to it: "x = 4", "60" or "x = 2 or x = 3". */
 export const bareAnswer = (line?: Line) => !!line && line.parts.every((q) => q.every((n) => n.k === 'var' || isPlain(n)) && (q.length < 3 || new Set(line.raw.split('=').map((t) => t.trim())).size < 3))
 
+/** Side notes students write that are not lines about x: "D = 64" and "LCD = 12". */
+function beside(page: Page, raw: string): Mark | undefined {
+  const bottom = raw.match(/^\s*(?:the\s+)?(?:lcd|lcm|(?:(?:lowest|least)\s+)?common\s+(?:bottom|denominator|multiple))\s*(?:=|:|is)?\s*(\d+)\s*$/i)
+  if (bottom && page.common) {
+    const says = page.common(Number(bottom[1]))
+    return says.startsWith('Yes') ? { status: 'work', note: `True. ${says.replace(/^Yes, (.)/, (_, c: string) => c.toUpperCase())}` } : { status: 'no', note: says }
+  }
+  const root = raw.match(/^\s*(?:D|Δ|delta|disc(?:riminant)?\.?|b\s*(?:\^\s*2|²)\s*[-−]\s*4\s*[*·]?\s*a\s*[*·]?\s*c)\s*=\s*(.+)$/i)
+  if (!root || page.ref.family !== 'quadratic') return
+  try {
+    const [l, r] = readLine(String(page.ref.p.eq), page.names).parts[0].map((n) => poly(n)!)
+    const [a, b, c] = l.map((v, i) => v - r[i])
+    if (/^\s*b\s*(?:\^\s*2|²)\s*[-−]\s*4\s*[*·]?\s*a\s*[*·]?\s*c\s*$/i.test(root[1])) return { status: 'work', note: 'True. Now put the numbers in.' }
+    const sums = root[1].split('=').map((t) => readLine(`1 = ${t.replace(/(\d)\s*x\s*(?=[-−(\d])/gi, '$1*')}`, page.names).parts[0][1])
+    const worth = sums.map((n) => value(n, {}))
+    if (!worth.every(Number.isFinite)) return
+    return worth.every((v) => Math.abs(v - (b * b - 4 * a * c)) < 1e-6)
+      ? { status: 'work', note: 'True. That is the number under the root.' }
+      : { status: 'no', note: `The number under the root is b² − 4ac, and here a = ${show(a)}, b = ${show(b)} and c = ${show(c)}.` }
+  } catch {
+    return
+  }
+}
+
 export function judgeLine(page: Page, raw: string, done: string[] = [], seen: string[] = []): Mark {
   if (raw.length > 400) return { status: 'huh', note: 'That is too long for one line. Write one step on each line.' }
   // "m = 3, b = −1" is two lines in one.
@@ -54,6 +78,8 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
     const marks = [judgeLine(page, `${two[1]} = ${two[2]}`, done, seen), judgeLine(page, `${two[3]} = ${two[4]}`, done, seen)]
     return marks.find((m) => m.status === 'no' || m.status === 'huh') ?? marks[two[1].toLowerCase() === 'b' ? 0 : 1]
   }
+  const aside = beside(page, raw)
+  if (aside) return aside
   let mark = judge(page, plainly(page, raw), done, seen)
   // "4.5 m" on its own answers the question when that is what the page asks for.
   if ((mark.status === 'huh' || (mark.status === 'no' && page.ref.family === 'derive')) && /^\s*[=≈~]?\s*\d+(?:\.\d+)?\s*[a-z²³/]*\s*$/i.test(raw)) {
