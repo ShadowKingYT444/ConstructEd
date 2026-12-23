@@ -107,8 +107,15 @@ export const clock = (text: string) => {
   // Miles and kilometres go with hours: 60 miles in 90 minutes is 40 miles per hour.
   return /\b(?:km|kilomet\w+|miles?|mi|mph|kph)\b/i.test(one) && !/(?:per|a|an|each|\/) ?min/i.test(one) ? one.replace(/(\d+) ?min(?:ute)?s?\b/i, (all, m) => (Number(m) % 3 ? all : `${Number(m) / 60} hours`)) : one
 }
+/** The short school forms, in the words the rules below know. */
+const short = (text: string) =>
+  text
+    .replace(/^\s*increase\s+[$£€]?\s?(\d+(?:\.\d+)?)\s+by\s+(\d+(?:\.\d+)?) ?(?:%|percent)\.?\s*$/i, 'Something costs $$$1 and goes up by $2%. What does it cost now?')
+    .replace(/^\s*(?:decrease|reduce)\s+[$£€]?\s?(\d+(?:\.\d+)?)\s+by\s+(\d+(?:\.\d+)?) ?(?:%|percent)\.?\s*$/i, 'Something costs $$$1 and is $2% off. What does it cost now?')
+    .replace(/^\s*(?:write|express|give)\s+(\d+(?:\.\d+)?)\s+(?:out of|as a percent(?:age)? of)\s+(\d+(?:\.\d+)?)(?:\s+as a percent(?:age)?)?\.?\s*$/i, 'What percent of $2 is $1?')
+
 export function formulaRef(text: string): Read {
-  const t = clock(text).replace(/²/g, '^2').replace(/³/g, '^3').replace(/(\d) ?ml\b/gi, '$1 cm^3')
+  const t = short(clock(text)).replace(/²/g, '^2').replace(/³/g, '^3').replace(/(\d) ?ml\b/gi, '$1 cm^3')
   const is = (w: RegExp) => w.test(t)
   const asks = (w: string) => new RegExp(`^(?:the )?(?:${w})\\b|(?:find|what|calculate|work out|how)[^.?]*\\b(?:${w})\\b|\\b(?:${w})\\b[^.?]*\\?`, 'i').test(t)
   const right = is(/right[- ](?:angled )?triangle/i) && is(/\blegs?\b/i) && asks('area')
