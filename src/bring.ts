@@ -239,7 +239,8 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
     for (let i = 0; i < words.length; i++)
       for (let j = words.length; j > i; j--) {
         const bit = words.slice(i, j).join(' ').replace(/[.,;:]$/, '')
-        if (!signs.test(bit) || (best && bit.length <= best.text.length)) continue
+        // "At x = 2" must not turn into "= 2".
+        if (!signs.test(bit) || (i && /^[=<>≤≥]/.test(bit)) || (best && bit.length <= best.text.length)) continue
         const mark = judgeLine(page, bit, done, lines.map((l) => l.text))
         if (mark.status !== 'huh') best = { text: bit, mark }
       }

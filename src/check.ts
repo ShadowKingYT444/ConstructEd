@@ -195,15 +195,27 @@ export function answer(page: Page, question: string, lastDone?: string, next?: M
   return page.say ? { ...reply, say: page.say(reply.say) } : reply
 }
 
+/** "Is the radius 5?" and "is 2 and 5 right?" as the line they ask about. */
+function guessIn(page: Page, q: string) {
+  if (page.common && /^\D*\d+\s*\??$/.test(q)) return
+  const it = q.match(/^(?:so )?(?:is|could|would|should) (?:it|this|that|the answer)(?: be| equal| just)? ?=? ?(.*\d.*?)\s*\??$/)?.[1]
+  if (it) return page.asks && !/=/.test(it) ? `${page.asks} = ${it}` : it
+  const [, name, value] = q.match(/^(?:so )?(?:is|could|would|should) (?:the )?([a-z]+'?)(?: be| equal| just)? ?=? ?([-$√(.]?\d.*?)\s*\??$/) ?? []
+  if (name && page.names.some(([p]) => name.match(p)?.[0].length === name.length)) return `${name} = ${value}`
+  return q.match(/^(?:is|are) (.*\d.*?) (?:right|correct|ok(?:ay)?|true)\s*\??$/)?.[1]
+}
+
 function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (/^(ok(ay)?|thanks?|thank you|thx|ty|cool|nice|got it|great|yes|yep|no|hi|hey|hello|lol|sure|alright|i see|oh)\b/.test(q) && q.split(/\s+/).length <= 5 && !/how|what|why|\?/.test(q))
     return { say: 'You are welcome. Nothing borrowed.' }
   // "Is it x² − 12?" is a line with a question mark, so it gets the same check as a line.
-  const guess = page.whole || page.asks ? q.match(/^(?:so )?(?:is|could|would|should) (?:it|this|that|the answer|[a-z]'?)(?: be| equal| just)? ?=? ?(.*\d.*?)\s*\??$/)?.[1] : undefined
-  if (guess) {
-    const mark = judgeLine(page, page.asks && !/=/.test(guess) ? `${page.asks} = ${guess}` : guess)
-    return { say: mark.status === 'no' ? `No. ${mark.note}` : mark.status === 'huh' ? mark.note : 'Yes, that is true. Write it as a line to put it on the page.' }
+  const line = page.whole || page.asks ? guessIn(page, q) : undefined
+  if (line) {
+    const mark = judgeLine(page, line)
+    return { say: mark.status === 'no' ? `No. ${mark.note}` : mark.status === 'huh' || (mark.status === 'work' && !/^True\. Kept/.test(mark.note)) ? mark.note : 'Yes, that is true. Write it as a line to put it on the page.' }
   }
+  const bottom = page.common && q.match(/^(?:so )?(?:is|could|would|should|can) (?:it|this|that|the (?:common |new |same )?(?:bottom(?: number)?|denominator))(?: be)? ?(\d+)\s*\??$/)?.[1]
+  if (bottom) return { say: page.common!(Number(bottom)) }
   const world = Object.keys(worlds).find((w) => q.includes(w))
   if (world && page.figure?.kind === 'launch') {
     const ratio = 9.8 / worlds[world]
@@ -243,6 +255,7 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
     }
   }
   if (/(is|am|are).*(right|correct|true|ok)\b|check/.test(q)) return { say: 'Every line gets checked as you write it. A tick means it is true, and a false line never gets on the page.' }
+  if (/^(what('?s| is| are)?|how much is|how many|calculate|work out)\b.*\d/.test(q) && /\d ?(%|percent|[-+*x×·÷/^])|times|plus|minus|squared|cubed|root|decimal|\b(lcm|gcd|gcf|hcf|sin|cos|tan)\b/.test(q) && !(page.whole ? /answer|mean/ : /x ?[-+=]|answer|mean/).test(q)) return { say: 'That is a sum you can do here. Write it as a line with your result after an equals sign, and I check it for free.' }
   const asksHow = /formula|\bhow (do|can|should|would|to)\b/.test(q)
   if (!asksHow && !why && /what('?s| is| does| are|s)?\b|mean|define|remind/.test(q)) {
     const term = page.terms.find(([p]) => p.test(q)) ?? words.find(([p]) => p.test(q))

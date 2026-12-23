@@ -15,6 +15,9 @@ export const write = (all: Term[]) =>
 const at = (all: Term[], p: number) => all.find((t) => t[1] === p)?.[0] ?? 0
 const part = (p: number) => (p === 0 ? 'plain number' : `${pretty(power(p))} term`)
 const terms: [RegExp, string][] = [
+  [/foil/, 'FOIL is a way to remember the four products of two brackets: first, outer, inner, last.'],
+  [/expand|multipl(y|ied) out/, 'To expand means to multiply out, so that no bracket is left.'],
+  [/simplif|like terms|\balike\b/, 'To simplify means to join the terms that are alike. 3x and 2x are alike. 3x and 2 are not.'],
   [/\bx\b/, 'x stands for any number. The expression has to say the same thing for every x.'],
   [/like terms|alike/, 'Like terms have the same letter with the same power, such as 3x and 5x. 3x and 5 are not alike.'],
   [/bracket/, 'What stands in front of a bracket multiplies everything inside it.'],
@@ -91,7 +94,7 @@ export function expand(p: Ref['p']): Page {
     prompt: `${open ? (moves.length > 1 ? 'Expand and simplify' : 'Expand') : 'Simplify'} ${pretty(given)}.`,
     answer: pretty(write(end)),
     facts: [
-      [/sign|minus|negative/, 'A minus in front of a bracket is the same as −1 times the bracket, so every sign inside changes.'],
+      [/sign|minus|negative/, /-\s*\d*\(/.test(given) ? 'A minus in front of a bracket is the same as −1 times the bracket, so every sign inside changes.' : 'Each term keeps the sign in front of it. A positive number times a negative one is negative, and two negatives make a positive.'],
       [/bracket|every|distribut|expand|multipl|both/, 'A bracket is one thing. Two lots of (x + 3) is two lots of x and two lots of 3.'],
       [/middle|four|cross/, 'The x of each bracket also meets the number in the other one. Those two products make the middle term.'],
       [/like|collect|add|join|combine/, 'Terms can be added when they count the same thing. 3x + 2x is five lots of x, but 3x + 2 is not five of anything.'],
@@ -391,6 +394,7 @@ export function fraction(p: Ref['p']): Page {
     names: [],
     keys: ['(', ')'],
     ref: { family: 'fraction', p },
+    common: /[-+]/.test(String(p.op)) ? (n) => (n && n % Number(p.b) === 0 && n % Number(p.d) === 0 ? `Yes, ${p.b} and ${p.d} both go into ${n}. Write both fractions again with ${n} at the bottom.` : `No. ${n % Number(p.b) ? p.b : p.d} does not go into ${n}, so that fraction cannot be written with ${n} at the bottom.`) : undefined,
     // 15/20 / 8/20 is one fraction over another, and not three divisions in a row.
     read: (raw) => raw.replace(/(\d+ ?\/ ?\d+)\s+\/\s+(\d+ ?\/ ?\d+)/, '($1)/($2)'),
     title: adds ? (op === '+' ? 'Add fractions' : 'Subtract fractions') : op === '*' ? 'Multiply fractions' : 'Divide fractions',

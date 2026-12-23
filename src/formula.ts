@@ -191,9 +191,13 @@ export function formula(p: Ref['p']): Page {
     partly: (l) => (/\d/.test(l.raw) ? undefined : 'True. That is the rule. Now put the numbers of this problem in it.'),
     figure: figure(k, v, (l) => (l === want ? l : l === 'r' && p.dia !== undefined ? 'r' : show(v[l]))),
     answer: unit(want) === '$' ? `$${answer}` : `${answer}${unit(want) === '%' ? '' : ' '}${unit(want)}`.trim(),
-    facts: [[/why|half|square|multipl|divid/, r.why], [/unit|squared|cubed/, 'Multiply the units along with the numbers. Centimetres times centimetres are square centimetres.']],
+    facts: [
+      ...(/^(off|up)$/.test(k) ? [[/subtract|take|minus|\badd\b/, 'A percent is not an amount of money yet. It is a part of the old price, so work out how much that part is first.'] as [RegExp, string]] : []),
+      [/\bunits?\b/, r.subject === 'Geometry' ? 'Multiply the units along with the numbers. Centimetres times centimetres are square centimetres.' : unit(want) && !/[$%]/.test(unit(want)) ? `The ${word(want)} is measured in ${unit(want)} here.` : 'Keep the kind of number the problem uses.'],
+      [/why|half|square|multipl|divid/, r.why],
+    ],
     asks: want,
-    terms: [...(/π/.test(r.rule) ? [[/\bpi\b|π/, 'π is a little more than 3.14. It says how many diameters fit around a circle.'] as [RegExp, string]] : []), ...all.map((l): [RegExp, string] => [new RegExp(`\\b${word(l)}\\b|\\b${l}\\b`), `${l} stands for the ${word(l)}${l === want ? ', which is what you are looking for' : ` here, and it is ${size(l)}`}.`])],
+    terms: [...(/^(off|up|part)$/.test(k) ? [[/%|percent/, 'Percent means out of every 100. One percent of an amount is that amount divided by 100.'] as [RegExp, string]] : []), ...(p.dia === undefined ? [] : [[/radius|\br\b/, 'The radius goes from the middle of the circle to its edge. Compare that with the distance the problem gives.'] as [RegExp, string]]), ...(/π/.test(r.rule) ? [[/\bpi\b|π/, 'π is a little more than 3.14. It says how many diameters fit around a circle.'] as [RegExp, string]] : []), ...all.map((l): [RegExp, string] => [new RegExp(`\\b${word(l)}\\b|\\b${l}\\b`), `${l} stands for the ${word(l)}${l === want ? ', which is what you are looking for' : ` here, and it is ${size(l)}`}.`])],
     moves,
     // 40 − 25 = 15 is a true sum, but the 25 was a percent and not dollars.
     trap: (l) => (/^(off|up)$/.test(k) && !has(l, want) && uses(l, v.p) && l.parts.some((q) => q.some((n) => same(value(n, pi), r.slips[0][0](v)))) ? r.slips[0][1] : undefined),

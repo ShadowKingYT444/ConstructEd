@@ -75,6 +75,8 @@ export type Page = {
   whole?: Whole
   /** The letter the problem asks for, so "is it 60?" has something to be about. */
   asks?: string
+  /** Says if a number works as the shared bottom of two fractions. */
+  common?: (n: number) => string
   /** Adds what a unit was turned into to the reason a line is wrong. */
   turned?: (raw: string, note: string) => string
   /** Rewrites a shorthand this kind of page allows, such as "80% = 48". */

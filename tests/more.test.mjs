@@ -101,3 +101,15 @@ test('a number on its own is never called true, and intervals are read', () => {
   for (const line of ['(-∞, 3)', '(-inf,3)', '{x | x < 3}', 'x ∈ (−∞, 3)']) assert.equal(judgeLine(less, line).move, 'value', line)
   assert.equal(judgeLine(less, '(3, ∞)').status, 'no')
 })
+test('free questions on the new pages get a check or a meaning, and never the hidden step', () => {
+  const page = (f, k) => build(starters.find((s) => s.family === f && (!k || s.p.k === k)))
+  const say = (p, q) => answer(p, q, undefined, p.moves[0]).say
+  assert.doesNotMatch(say(page('formula', 'circle'), 'what is the radius?'), /5/)
+  assert.match(say(page('formula', 'circle'), 'is the radius 5?'), /^Yes/)
+  assert.match(say(page('formula', 'circle'), 'is the radius 10?'), /^No\. That is the diameter/)
+  assert.match(say(page('fraction'), 'is it 20?'), /^Yes, 4 and 5 both go into 20/)
+  assert.match(say(page('fraction'), 'is it 12?'), /^No\. 5 does not go into 12/)
+  assert.doesNotMatch(say(page('factor'), 'is 1 and 10 right?'), /^Yes/)
+  assert.match(say(page('expand'), 'what does expand mean?'), /multiply out/)
+  assert.match(say(page('formula', 'off'), 'what is 25% of 40?'), /I check it for free/)
+})
