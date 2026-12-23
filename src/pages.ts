@@ -60,6 +60,8 @@ export type Page = {
   trap?: (line: Line) => string | undefined
   /** Plain words and symbols on this page, for "what is ...?" */
   terms: [RegExp, string][]
+  /** Answered before anything else, because a word in them also means something on this page. */
+  first?: [RegExp, string][]
   /** Things students ask "why" about here. The first pattern found in the question answers it. */
   facts: [RegExp, string][]
   /** A complete method that does not need every step on this page, named in a sentence. */
@@ -197,6 +199,7 @@ function triangle(p: Ref['p']): Page {
       const area = !mentions(l.parts[0], 'h') && l.parts[0].some((n) => same(value(n, {}), (b * h) / 2, 0.01))
       return area && /sqrt|√/i.test(l.raw) && (new RegExp(`(^|[^\\d.])${Number(p.s) + Number(p.b) / 2}([^\\d.]|$)`).test(l.raw) || /s/.test(l.raw.replace(/sqrt|sin/gi, ''))) ? 'Heron’s formula needs no height, so nothing is missing.' : area && /sin/i.test(l.raw) ? 'Two sides and the angle between them are enough, so nothing is missing.' : undefined
     },
+    first: [[/heron/, 'Heron’s formula works here too, and it needs no height. Write it and it will be checked.'], [/why.*(right angle|90)/, 'The height is the shortest way from the corner to the other side. The shortest way always meets it at 90°.']],
     terms: [[/\bh\b|height|altitude/, 'h is the height: the line from a corner to the opposite side that meets it at 90°.'], [/area|(is|does) a( mean)?\??$/, 'A is the area: how much flat space the triangle covers.'], [/\bb\b|base/, `The base is the side the height stands on. Here that is the ${b} cm side.`]],
     trap: (l) => {
       if (either(l.parts[0], (n) => same(value(n, { h, b }), (s * h) / 2, 0.006))) return `The height stands on the ${b} cm side, so that side is the base to use.`
@@ -252,6 +255,7 @@ function launch(p: Ref['p']): Page {
       [/gravity|9\.8|\bg\b|divid/, `Gravity takes ${g} m/s from the upward speed every second. Dividing by it counts how many seconds that lasts.`],
       [/sideways|horizontal/, 'Gravity only pulls down, so the sideways speed never changes and does not decide the time.'],
     ],
+    first: [[/how far|distance|\brange\b/, 'The question only asks for the time. How far it goes would need the sideways speed as well.']],
     terms: [[/v_?y|vertical|upward/, 'vy is the upward part of the launch speed. It is the part gravity works against.'], [/v_?x|horizontal|sideways/, 'vx is the sideways part of the launch speed. Nothing changes it during the flight.'], [/\bt\b|time/, 't is time in seconds, counted from the launch.'], [/\bg\b|gravity/, `g is how much speed gravity takes away each second: ${g} m/s every second.`], [/sine?\b/, 'The sine of an angle is the side across from it divided by the longest side.']],
     figure: { kind: 'launch', speed: v, angle, tail: [0, 0], tip },
     answer: `${show(2 * up)} s`,
@@ -357,6 +361,7 @@ function tangent(p: Ref['p']): Page {
       [/point|height|y.?value|f\(|both/, 'Many parallel lines share one slope. The point picks out the one that touches the curve.'],
       [/two points|rise|secant/, 'Two points on the curve give the slope of a line that cuts through it. The tangent needs the slope at a single point.'],
     ],
+    first: [[/power rule/, 'The power rule is a quick way to write a derivative. It is what this step is about, so to see it, borrow the idea.'], [/(what|which|where).*(point|touch)/, 'The problem gives you x at that point. The curve itself tells you how high it is there.']],
     terms: [[/f'|y'|dy|derivative/, "f'(x) is the derivative: a rule that gives the steepness of the curve at any x."], [/\bm\b|slope|gradient/, 'm is the slope of the line: how far it rises for each step to the right.'], [/\bb\b|intercept/, 'b is where the line crosses the y-axis.'], [/tangent/, 'A tangent touches a curve at one point and has the same steepness there.']],
     figure: { kind: 'graph', a, b, c, x: x0 },
     answer: `y = ${curve(0, m, y0 - m * x0)}`,
@@ -787,6 +792,7 @@ function quadratic(p: Ref['p']): Page {
       [/root|formula/, 'Taking a root works once x appears only inside one square. Completing the square gets you there, and the formula does it for you.'],
     ],
     way: (q) => (q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' && bare(w.a).k !== 'var' }) && roots[0] !== roots[1] ? 'Completing the square is a full method, so nothing is missing.' : undefined),
+    first: [[/discriminant/, 'The discriminant is b² − 4ac, the part under the root in the quadratic formula. Its sign tells you how many answers there are.'], [/complet\w* the square/, 'Completing the square means writing x² + bx as (x + b/2)² minus the extra (b/2)².'], [/formula/, 'For ax² + bx + c = 0 the formula gives x = (−b ± √(b² − 4ac)) / (2a). It only works when one side is 0. Factoring works too, and I check both.'], [/how many (answers|solutions|roots)/, 'A quadratic has two answers, one or none.']],
     terms: [[/\bx\b/, 'x is the number you are looking for. A quadratic can have two.'], [/factor/, 'Factors are things that multiply together. 3 and 4 are factors of 12, and a whole bracket can be a factor too.'], [/root|solution/, 'A root is a value of x that makes the equation true.']],
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),
     moves,

@@ -262,7 +262,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
                   onSubmit={(e) => {
                     e.preventDefault()
                     if (!question.trim()) return
-                    setReply(answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move, next))
+                    setReply(answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move, next, note?.bad && draft.trim() ? { line: draft.trim(), note: note.text } : undefined))
                     setQuestion('')
                   }}
                 >

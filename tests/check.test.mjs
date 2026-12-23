@@ -361,3 +361,21 @@ test('what the tenth judge typed gets the right reply', () => {
   assert.equal(judgeLine(build({ family: 'formula', p: { k: 'speed', d: 150, t: 2.5 } }), '150 = 2.5s').move, 'put')
   assert.match(answer(lin('6x - 5 = 2x + 11'), 'is the answer 7?').say, /With x = 7|with x = 7/)
 })
+
+test('a line inside a question gets the same check as a line', () => {
+  const lin = build({ family: 'linear', p: { eq: '3(x - 4) = x + 6' } })
+  const quad = build({ family: 'quadratic', p: { eq: 'x^2 - 5x + 10 = 4' } })
+  const tri = build({ family: 'triangle', p: { s: 13, b: 10 } })
+  const ask = (p, q, refused) => answer(p, q, undefined, p.moves[0], refused).say
+  assert.match(ask(lin, 'is 3x-12 = x+6 correct?'), /^Yes/)
+  assert.match(ask(lin, 'is 3x - 12 right?'), /same as the left side/)
+  assert.match(ask(lin, 'is 3x - 4 right?'), /^No/)
+  assert.match(ask(lin, 'is 3x - 4 = x + 6 right?'), /^No.*bracket/)
+  assert.match(ask(quad, 'is it 2 and 3?'), /^Yes/)
+  assert.match(ask(quad, 'is it 1 and 6?'), /^No/)
+  assert.match(ask(quad, 'what is the quadratic formula'), /b² − 4ac/)
+  assert.match(ask(tri, 'is the base 10'), /^Yes/)
+  assert.match(ask(tri, 'why is it a right angle'), /shortest way/)
+  assert.match(ask(lin, 'why is that wrong?', { line: '2x = 6', note: 'A plain number changed sides and kept its sign.' }), /You wrote 2x = 6\. A plain number/)
+  assert.match(ask(lin, 'why is that wrong?'), /Nothing on the page is wrong/)
+})

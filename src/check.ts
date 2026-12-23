@@ -197,7 +197,10 @@ function claimIn(page: Page, q: string) {
   return { number, name: name ?? (/\b(t|m)\b/.test(q) ? q.match(/\b(t|m)\b/)![0] : undefined) }
 }
 
-export function answer(page: Page, question: string, lastDone?: string, next?: Move): Reply {
+/** `refused` is the line that is still in the box because it was not true. */
+export function answer(page: Page, question: string, lastDone?: string, next?: Move, refused?: { line: string; note: string }): Reply {
+  const asked = question.trim().toLowerCase()
+  if (/\bwrong\b|mistake|\berror\b|\bwhy (?:not|isn.?t|is (?:it|that|this) not)\b/.test(asked) && !/\d/.test(asked)) return { say: refused ? `You wrote ${refused.line.replace(/-/g, '−')}. ${refused.note}` : 'Nothing on the page is wrong. A line that is not true stays in the box, with the reason under it.' }
   const reply = respond(page, question.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/−/g, '-'), lastDone, next)
   return page.say ? { ...reply, say: page.say(reply.say) } : reply
 }
@@ -212,6 +215,38 @@ function guessIn(page: Page, q: string) {
   return q.match(/^(?:is|are) (.*\d.*?) (?:right|correct|ok(?:ay)?|true)\s*\??$/)?.[1]
 }
 
+const sayLine = (page: Page, line: string, seen: string[] = []): string | undefined => {
+  const mark = judgeLine(page, line, [], seen)
+  if (mark.status === 'huh') return
+  if (mark.status === 'no') return `No. ${mark.note}`
+  return mark.status === 'work' && !/^True\. Kept/.test(mark.note) ? mark.note : 'Yes, that is true. Write it as a line to put it on the page.'
+}
+
+/** "Is 3x − 12 right?", "is it y = 2x − 6?" and "is it 2 and 3?" get the same check as a line. */
+function lineIn(page: Page, q: string): string | undefined {
+  const it = (q.match(/^(?:so |and |then )?(?:is|are|does|would|could|can|should) (?:it |this |that |they |the (?:answer|next line|equation|line) )?(?:be |equal )?(.*?)(?:,? (?:right|correct|ok(?:ay)?|true|good|valid|allowed|fine|(?:the|an|one) (?:right |correct )?(?:answers?|line|next line|next step|solutions?)))?\s*\??$/)?.[1] ?? q.match(/^(.*=.*?),? (?:right|correct|ok(?:ay)?|yes)\s*\??$/)?.[1])?.trim()
+  if (!it || !/\d/.test(it)) return
+  const pair = page.ref.family === 'quadratic' ? it.match(/^(?:x ?= ?)?(-?[\d./]+) (?:and|or) (?:x ?= ?)?(-?[\d./]+)$/) : null
+  if (pair) return sayLine(page, `x = ${pair[1]} or x = ${pair[2]}`)
+  const left = it.replace(/sqrt|sin|cos|tan|pi|\bor\b|\band\b/g, ' ').match(/[a-z]+/g) ?? []
+  if (!left.every((w) => page.names.some(([p]) => w.match(p)?.[0].length === w.length) || /^[xy]$/.test(w))) return
+  if (/=/.test(it)) return sayLine(page, it)
+  const curve = page.ref.family === 'quadratic'
+  if (!/x/.test(it) || !/[-+*/(²^]/.test(it) || !(curve || page.ref.family === 'linear')) return
+  // A side without its other side: compare it with what the problem has.
+  try {
+    const n = readLine(it, page.names).parts[0][0]
+    const sides = readLine(String(page.ref.p.eq), page.names).parts[0]
+    const [mine, ...own] = [n, ...sides].map((m) => poly(m))
+    if (!mine) return
+    const at = own.findIndex((m) => m && m.every((v, i) => same(v, mine[i])))
+    if (at >= 0) return `Yes, that is the same as the ${at ? 'right' : 'left'} side. Write the whole line, with both sides.`
+    if (curve) return own[0] && own[1] && own[0].every((v, i) => same(v - own[1]![i], mine[i])) ? 'Yes, with a 0 on the other side. Write the whole line.' : sayLine(page, `${it} = 0`)
+    const side = own.findIndex((m) => m && same(m[1], mine[1]))
+    return `No. With x = 2 the ${side > 0 ? 'right' : 'left'} side of the problem is ${show(value(sides[Math.max(0, side)], { x: 2 }))}, and yours is ${show(value(n, { x: 2 }))}.`
+  } catch { return }
+}
+
 function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (/^(ok(ay)?|thanks?|thank you|thx|ty|cool|nice|got it|great|yes|yep|no|hi|hey|hello|lol|sure|alright|i see|oh)\b/.test(q) && q.split(/\s+/).length <= 5 && !/how|what|why|\?/.test(q))
     return { say: 'You are welcome. Nothing borrowed.' }
@@ -221,6 +256,17 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
     const mark = judgeLine(page, line)
     return { say: mark.status === 'no' ? `No. ${mark.note}` : mark.status === 'huh' || (mark.status === 'work' && !/^True\. Kept/.test(mark.note)) ? mark.note : 'Yes, that is true. Write it as a line to put it on the page.' }
   }
+  const told = page.whole || page.asks || page.ref.family === 'inequality' ? undefined : lineIn(page, q)
+  if (told) return { say: told }
+  const first = /\d/.test(q.replace(/90/g, '')) ? undefined : page.first?.find(([p]) => p.test(q))
+  if (first) return { say: first[1] }
+  if (page.ref.family === 'triangle' && /^is (?:the )?(?:base|bottom)\b/.test(q)) { const n = Number(q.match(/\d+(\.\d+)?/)?.[0]); if (n) return { say: n === Number(page.ref.p.b) ? `Yes, the side of ${n} cm is the base in this picture.` : `No. The base in this picture is the side of ${page.ref.p.b} cm.` } }
+  const left = next ? page.moves.length - page.moves.findIndex((m) => m.id === next.id) : 0
+  if (/how many (?:more )?(?:steps|lines)|how much (?:is )?left/.test(q) && left > 0) return { say: `${left === 1 ? 'One step is' : `${left} steps are`} left if you take the usual way. A shorter way counts too.` }
+  if (/^(?:is|will|can|could) (?:it|x|h|t|the answer|that) (?:be )?(?:an? )?(?:negative|positive|fraction|decimal|whole|bigger|smaller|big|small|zero)/.test(q)) return { say: 'It can be any number that makes the first line true. When you have one, put it back in there and see.' }
+  if (page.ref.family === 'quadratic' && /divid\w* .*\bx\b/.test(q)) return { say: 'Only when x cannot be 0. If x could be 0, dividing by it loses an answer.' }
+  // "Do I subtract 4?" may always be tried.
+  if (/linear|quadratic|system/.test(page.ref.family) && /^(?:so )?(?:should|do|can|could|may|must) (?:i|we|you) (?:first )?(?:add|subtract|take|move|bring)\b/.test(q)) return { say: 'You may always do that, as long as both sides get the same. Write the line you get, and I check it for free.' }
   const bottom = page.common && q.match(/^(?:so )?(?:is|could|would|should|can) (?:it|this|that|the (?:common |new |same )?(?:bottom(?: number)?|denominator))(?: be)? ?(\d+)\s*\??$/)?.[1]
   if (bottom) return { say: page.common!(Number(bottom)) }
   const world = Object.keys(worlds).find((w) => q.includes(w))
