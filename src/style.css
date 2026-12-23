@@ -299,7 +299,7 @@ dialog::backdrop { background: #35586ab3; }
 .found button { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; padding: 10px 6px; border-bottom: 1.5px solid var(--rule); text-align: left; font-weight: 600; }
 .found button:hover { background: #e8f0f4; }
 .upcoming { margin-top: 8px; }
-.clear { margin-left: 18px; }
+.source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
 .found .owing { color: var(--lent); font-weight: 600; }
 .found small { font-weight: 400; color: var(--soft); white-space: nowrap; font-size: 14px; }
 summary { margin-top: 14px; font-weight: 600; cursor: pointer; }

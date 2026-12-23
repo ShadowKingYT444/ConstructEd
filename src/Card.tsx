@@ -110,11 +110,13 @@ export function Bring({ book, keep, close, take }: { book: Book; keep: (guide?: 
         <section onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); load(e.dataTransfer.files[0]) }}>
           <h3>Bring your own homework</h3>
           <textarea rows={5} value={text} onChange={(e) => change(e.target.value)} aria-label="Type or paste problems" placeholder={'4(x + 3) = 2x + 20\nA ball is kicked at 18 m/s at 50°. How long is it in the air?'} />
-          <label className="file">
-            <input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/*" onChange={(e) => load(e.target.files?.[0])} />
-            {name || 'Open a study guide (PDF or text)'}
-          </label>
-          {text.trim() ? <button className="link clear" onClick={() => change('')}>Clear this worksheet</button> : null}
+          <div className="source">
+            <label className="file">
+              <input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/*" onChange={(e) => load(e.target.files?.[0])} />
+              {name || 'Open a study guide (PDF or text)'}
+            </label>
+            {text.trim() ? <button className="link" onClick={() => change('')}>Clear this worksheet</button> : null}
+          </div>
           <p className="fine">Files are read in this browser and never uploaded.</p>
           {!text.trim() && <p className="reads"><b>It can check</b> equations, inequalities, pairs of equations, lines, quadratics, expanding, factoring, fractions, sale prices, triangles, areas, volumes, speed, density, force, voltage, launches, slopes and tangents. Anything else is listed with the reason.</p>}
           {error && <p className="note bad">{error}</p>}
