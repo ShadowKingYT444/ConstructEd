@@ -129,7 +129,7 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
               {result.ok ? (
                 <>
                   <div className="stamp">{early ? 'Still yours' : 'Paid back'}<span>{date(result.t)}</span></div>
-                  <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You {loan.whole ? 'did it' : 'made that decision'} with nobody in the room.</p>
+                  <p className="say"><b>{loan.whole ? 'The whole problem' : move.name}.</b> You {loan.whole ? 'did it' : 'made that decision'} with no help at all.</p>
                   {after.length > 0 && <p className="rest">The rest follows from your step: {after.map((m) => <Ink key={m.id} text={m.ink} page={page} />)}</p>}
                   <p className="next-check">You’ve got it for now. {example ? 'On your own pages' : 'This'}{example ? ', a step like this comes' : loan.whole ? ' problem comes' : ' step comes'} back {dueText(loan.due, result.t)}, {story(page, seed) ? 'in a different setting' : 'with different numbers'}.</p>
                   <button className="solid big" onClick={leave}>Tape it into my page</button>
