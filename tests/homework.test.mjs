@@ -337,6 +337,6 @@ test('on a launch, T is the whole flight and t the way up', () => {
 })
 test('acceleration from rest is read, and an equation without one answer gets a reason', () => {
   for (const from of ['rest', '0', '0 m/s']) assert.equal(build(readGuide(`A car accelerates from ${from} to 20 m/s in 5 s. Find its acceleration.`)[0].ref).answer, '4 m/s²')
-  assert.match(readGuide('Solve 2x + 3 = 2x + 5')[0].why, /no number works/)
-  assert.match(readGuide('Solve 2(x+1) = 2x + 2')[0].why, /every number works/)
+  assert.match(readGuide('Solve 2x + 3 = 2x + 5')[0].why, /two different numbers are left/)
+  assert.match(readGuide('Solve 2(x+1) = 2x + 2')[0].why, /the same number is left on both sides/)
 })

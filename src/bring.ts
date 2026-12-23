@@ -62,7 +62,7 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
     if (!l || !r) return { why: 'I can check linear and quadratic equations so far.' }
     const [a, b, c] = l.map((v, i) => v - r[i])
     if (parts[0].some((n) => isName(n, 'x')) && parts[0].some(isPlain)) return { why: 'This one is already solved.' }
-    if (a === 0) return b === 0 ? { why: c === 0 ? 'Both sides are always the same, so every number works. There is no single x to find.' : 'x cancels out and leaves two different numbers, so no number works. “No solution” is the whole answer.' } : { ref: { family: 'linear', p: { eq, ...v } } }
+    if (a === 0) return b === 0 ? { why: `x cancels out of this one, and ${c === 0 ? 'the same number is left on both sides' : 'two different numbers are left'}. What does that say about x? I can only check equations with one answer.` } : { ref: { family: 'linear', p: { eq, ...v } } }
     return b * b - 4 * a * c < 0 ? { why: 'This one has no real answer.' } : { ref: { family: 'quadratic', p: { eq, ...v } } }
   } catch (error) {
     return { why: error instanceof Error ? error.message : 'I cannot read this.' }
@@ -399,10 +399,28 @@ export function readAnswer(page: Page, text: string): { lines: Pasted[]; idea: b
       if (mark.move) done.push(mark.move)
     }
   }
-  for (const row of plain(text).replace(/\be\.\s?g\.,?/gi, 'example').replace(/\bi\.\s?e\.,?/gi, 'so').split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)|,?\s+(?:so|then|therefore|thus|hence|which gives|giving)\s+/i)) {
+  // On a page about an expression, an answer has no equals sign: "so the answer is (x + 2)(x + 5)".
+  const bare = (row: string) => {
+    const words = row.trim().split(/\s+/)
+    let best: { text: string; from: number; to: number; mark: Mark } | undefined
+    for (let i = 0; i < words.length; i++)
+      for (let j = Math.min(words.length, i + 24); j > i; j--) {
+        const bit = words.slice(i, j).join(' ').replace(/[\s.,;:✔✓✅*]+$/, '')
+        if (bit.length < 5 || bit.length <= (best?.text.length ?? 0) || !/x/i.test(bit) || !/[-−+(]/.test(bit.slice(1))) continue
+        const mark = judged(bit)
+        if (mark.status !== 'huh') best = { text: bit, from: i, to: j, mark }
+      }
+    if (!best) return
+    const before = words[best.from - 1] ?? ''
+    // Part of an expression is not a wrong answer. It has to be offered as the result.
+    if (best.mark.status === 'no' && !(best.from ? /:$|^(?:is|are|get|gives?|giving|becomes?|leaves?|have|obtain|to)$/i.test(before) : best.to === words.length)) return
+    lines.push({ text: best.text, mark: best.mark })
+    if (best.mark.move) done.push(best.mark.move)
+  }
+  for (const row of plain(text).replace(/\(([^()=]*=[^()]*)\)/g, '\n$1\n').replace(/\be\.\s?g\.,?/gi, 'example').replace(/\bi\.\s?e\.,?/gi, 'so').split(/\n+|(?<=[a-z\d)²])[.;:](?=\s)|,?\s+(?:so|then|therefore|thus|hence|which gives|giving)\s+/i)) {
     // A row that starts with "=" goes on from the row above it.
     if (!(/^\s*[=≈]/.test(row) && sum(`${above.split(/[=≈]/).pop()} ${row.trim()}`))) pull(row.replace(bullet, '').trim().split(/\s+/))
-    if (!/[=≈]/.test(row)) told(row)
+    if (!/[=≈]/.test(row)) (/^(expand|factor)$/.test(page.ref.family) ? bare : told)(row)
     if (row.trim()) above = row
   }
   return { lines: lines.slice(0, 14), idea: /altitude|height from|perpendicular|bisect|component|split|sketch|half the base/i.test(text) }

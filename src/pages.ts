@@ -263,7 +263,7 @@ function launch(p: Ref['p']): Page {
       let raw = typed
       if (!/[a-zθ]/i.test(plain) && /=/.test(typed)) {
         try {
-          const first = value(readLine(typed, []).parts[0][0], {})
+          const first = value(readLine(typed.replace(/(?<=\d)\s*(?:s|sec|seconds?)\b/gi, ''), []).parts[0][0], {})
           if (same(first, up, 0.011) || same(first, 2 * up, 0.011)) raw = `t = ${typed}`
         } catch {
           // It stays as it was typed.
