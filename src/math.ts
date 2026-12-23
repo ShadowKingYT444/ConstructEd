@@ -11,7 +11,7 @@ export type Node =
   | { k: 'unit'; a: Node; s: string }
 
 /** One line can hold several statements ("x = 2 or x = 3"). Each statement is a chain of equal sides. */
-export type Line = { raw: string; parts: Node[][] }
+export type Line = { raw: string; parts: Node[][]; both?: boolean }
 export type Env = Record<string, number>
 /** Names a page understands: what the student may type, and the quantity it stands for. */
 export type Names = [RegExp, string][]
@@ -32,6 +32,8 @@ export function tidy(raw: string) {
     .replace(/³/g, '^3')
     .replace(/½/g, '1/2')
     .replace(/≈|≃|~=/g, '=')
+    .replace(/\+ ?\/? ?-(?= ?[\d(√s])|±/g, '±')
+    .replace(/(?<=[\d%)]) of (?=[a-z\d$(])/gi, ' · ')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -64,6 +66,17 @@ class Reader {
     if (!found || found.index !== 0 || !found[0]) return null
     this.i += found[0].length
     return found[0]
+  }
+  /** Letters written side by side multiply, as in bh, as long as every one of them means something here. */
+  known(run: string) {
+    let left = this.rest
+    const end = left.length - run.length
+    while (left.length > end) {
+      const hit = left.match(fns)?.[0] ?? this.names.map(([p]) => left.match(p)?.[0]).find(Boolean)
+      if (!hit) return false
+      left = left.slice(hit.length)
+    }
+    return true
   }
   sum(): Node {
     let a = this.product()
@@ -116,10 +129,8 @@ class Reader {
       if (!this.eat(')')) throw new Unreadable('A bracket is still open.')
       return { k: 'par', a }
     }
-    for (const [pattern, n] of this.names) {
-      const s = this.take(pattern)
-      if (s) return { k: 'var', n, s }
-    }
+    const run = this.rest.match(/^[a-zθ']+/i)?.[0]
+    if (run && !this.known(run)) throw new Unreadable(`“${run}” is not on this page.`)
     const fn = this.take(fns)
     if (fn) {
       const n = (fn === '√' ? 'sqrt' : fn.toLowerCase()) as 'sin'
@@ -127,8 +138,10 @@ class Reader {
       this.eat(')')
       return { k: 'fn', n, a }
     }
-    const word = this.take(/^[a-zθ']+/i)
-    if (word) throw new Unreadable(`“${word}” is not on this page.`)
+    for (const [pattern, n] of this.names) {
+      const s = this.take(pattern)
+      if (s) return { k: 'var', n, s }
+    }
     if (!this.rest) throw new Unreadable('This line is not finished.')
     throw new Unreadable(`I cannot read “${this.rest[0]}”.`)
   }
@@ -144,6 +157,11 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = []): 
     .replace(/(?<=[\d)]) ?x ?(?=[\d(a-wyz])/gi, times)
     .split(/\s*(?:\bor\b|\band\b|;|,(?=\s*[a-z]\s*=)|,(?=\s+-?\d))\s*/i)) {
     if (!piece) continue
+    // "x = (5 ± 1)/2" is two statements written as one.
+    if (piece.includes('±')) {
+      for (const sign of ['+', '-']) parts.push(readLine(piece.replace(/= ?±/, sign === '+' ? '= ' : '= -').replace('±', sign), names, shortUnits).parts[0])
+      continue
+    }
     const reader = new Reader(piece.replace(/^(so|then|therefore|∴|=>|→)[\s:,]*/i, ''), names, shortUnits)
     const sides = [reader.sum()]
     while (reader.eat('=')) sides.push(reader.sum())
@@ -152,7 +170,7 @@ export function readLine(raw: string, names: Names, shortUnits: string[] = []): 
     parts.push(sides)
   }
   if (!parts.length) throw new Unreadable('Write a line first.')
-  return { raw, parts }
+  return { raw, parts, both: /±|\+ ?\/? ?-/.test(tidy(raw)) }
 }
 
 const rad = Math.PI / 180
@@ -223,6 +241,7 @@ function rounding(sides: Node[]) {
 const reach = (n: Node, env: Env): number =>
   n.k === 'bin' && (n.op === '+' || n.op === '-') ? Math.max(reach(n.a, env), reach(n.b, env)) : Math.abs(value(n, env))
 export function holds(sides: Node[], env: Env, loose = 0) {
+  if (sides.length < 2) return false
   const v = sides.map((s) => value(s, env))
   const slack = Math.max(rounding(sides), loose && loose * Math.max(...sides.map((s) => reach(s, env))))
   return v.every((x) => same(x, v[0], loose) || Math.abs(x - v[0]) <= slack)

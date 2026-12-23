@@ -1,5 +1,5 @@
 // Turns other people's text into pages: a study guide becomes problems, a pasted answer becomes borrowed lines.
-import { mentions, poly, readLine } from './math.ts'
+import { isName, isPlain, mentions, poly, readLine } from './math.ts'
 import { judgeLine } from './check.ts'
 import type { Mark } from './check.ts'
 import { xNames } from './pages.ts'
@@ -36,6 +36,7 @@ export function equationRef(text: string): { ref?: Ref; why?: string } {
     const [l, r] = parts[0].map((s) => poly(s))
     if (!l || !r) return { why: 'I can check linear and quadratic equations so far.' }
     const [a, b, c] = l.map((v, i) => v - r[i])
+    if (parts[0].some((n) => isName(n, 'x')) && parts[0].some(isPlain)) return { why: 'This one is already solved.' }
     if (a === 0) return b === 0 ? { why: 'x cancels out of this one.' } : { ref: { family: 'linear', p: { eq } } }
     return b * b - 4 * a * c < 0 ? { why: 'This one has no real answer.' } : { ref: { family: 'quadratic', p: { eq } } }
   } catch (error) {

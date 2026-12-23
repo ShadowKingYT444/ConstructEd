@@ -44,6 +44,10 @@ export type Page = {
   keys: string[]
   answer: string
   wrong?: (line: Line) => string | undefined
+  /** What to say about a line that is true but does not finish a step. */
+  partly?: (line: Line) => string | undefined
+  /** Rewrites a shorthand this kind of page allows, such as "80% = 48". */
+  read?: (raw: string) => string
 }
 
 const either = (nodes: Node[], test: (n: Node) => boolean) => nodes.some(test)
@@ -53,7 +57,7 @@ const settles = (line: Line, name: string) =>
 const relates = (line: Line, name: string) =>
   line.parts.some((p) => p.length > 1 && mentions(p, name)) && !settles(line, name)
 const pick = <T>(list: T[], seed: number) => list[Math.abs(Math.floor(seed)) % list.length]
-const letter = (l: string, also = ''): [RegExp, string] => [new RegExp(`^(${also ? also + '|' : ''}${l})(?![a-z])`, 'i'), l]
+const letter = (l: string, also = ''): [RegExp, string] => [new RegExp(`^(${also ? also + '|' : ''}${l})`, 'i'), l]
 
 const triples = [[13, 10], [17, 16], [10, 12], [25, 14], [15, 18], [20, 24], [26, 20], [29, 40], [37, 24], [25, 48], [13, 24], [17, 30]]
 
@@ -68,9 +72,9 @@ function triangle(p: Ref['p']): Page {
     title: 'Area of a triangle',
     subject: 'Geometry',
     prompt: `Two sides of a triangle are ${s} cm and the third is ${b} cm. Find its area.`,
-    names: [letter('h', 'height|altitude'), letter('A', 'area'), letter('b', 'base')],
+    names: [letter('h', 'height|altitude'), letter('A', 'area'), letter('b', 'base'), letter('s')],
     units: [],
-    cases: [[{ h, A: (b * h) / 2, b }]],
+    cases: [[{ h, A: (b * h) / 2, b, s: s + b / 2 }]],
     loose: Number.isInteger(h) ? 0 : 0.006,
     keys: ['h', 'A'],
     figure: { kind: 'triangle', a: spin([0, h * 0.62]), b: spin([-b / 2, -h * 0.38]), c: spin([b / 2, -h * 0.38]), foot: spin([0, -h * 0.38]), side: s, base: b },
@@ -117,9 +121,10 @@ function triangle(p: Ref['p']): Page {
         ink: `A = 1/2 * ${b} * ${show(h)} = ${show((b * h) / 2)}`,
         why: 'A triangle is half of the box with the same base and height.',
         needs: ['solve'],
-        match: (l) => l.parts.some((x) => mentions(x, 'A') || (!mentions(x, 'h') && either(x, (n) => same(value(n, { b }), (b * h) / 2, 0.006)))),
+        match: (l) => l.parts.some((x) => (mentions(x, 'A') && x.some((n) => !['A', 'h', 'b', 's'].some((q) => mentions([n], q)))) || (!mentions(x, 'h') && either(x, (n) => same(value(n, { b }), (b * h) / 2, 0.006)))),
       },
     ],
+    partly: (l) => (mentions(l.parts[0], 'A') ? 'True. Put the numbers in to finish this step.' : undefined),
     wrong: (l) => {
       const text = l.raw.replace(/\s/g, '')
       if (mentions(l.parts[0], 'h') && holds(l.parts[0], { h: Math.sqrt(Math.abs(s * s - b * b)) }, 0.01))
@@ -180,7 +185,7 @@ function launch(p: Ref['p']): Page {
         ink: `vy = ${v} sin(${angle}) = ${vyText}`,
         why: 'Sine is the side across from the angle over the longest side.',
         needs: ['draw'],
-        match: (l) => l.parts.some((x) => mentions(x, 'y') && !mentions(x, 't')),
+        match: (l) => l.parts.some((x) => (mentions(x, 'y') && !mentions(x, 't')) || (x.length === 1 && same(value(x[0], { v, q: angle }), vy, 0.011))),
       },
       {
         id: 'time',
@@ -223,7 +228,7 @@ function tangent(p: Ref['p']): Page {
   const f = (x: number) => a * x * x + b * x + c
   const m = 2 * a * x0 + b
   const y0 = f(x0)
-  const at = (x: number): Env => ({ x, D: 2 * a * x + b, y: m * (x - x0) + y0, m, f: f(x), P: y0 })
+  const at = (x: number): Env => ({ x, D: 2 * a * x + b, y: m * (x - x0) + y0, m, f: f(x), P: y0, i: y0 - m * x0 })
   const near = (k: number) => (k < 0 ? `+ ${show(-k)}` : `- ${show(k)}`)
   return {
     ref: { family: 'tangent', p },
@@ -231,10 +236,11 @@ function tangent(p: Ref['p']): Page {
     subject: 'Calculus',
     prompt: `Find the equation of the line that touches y = ${curve(a, b, c)} at x = ${show(x0)}.`,
     names: [
-      [new RegExp(`^(f'\\(${x0 < 0 ? '\\s*-\\s*' : ''}${Math.abs(x0)}\\)|slope|gradient|m)(?![a-z])`, 'i'), 'm'],
+      [new RegExp(`^(f'\\(${x0 < 0 ? '\\s*-\\s*' : ''}${Math.abs(x0)}\\)|slope|gradient|m)`, 'i'), 'm'],
       [/^(f'\(x\)|f'|y'|dy\/dx)/i, 'D'],
       [new RegExp(`^(f\\(${x0 < 0 ? '\\s*-\\s*' : ''}${Math.abs(x0)}\\))`, 'i'), 'P'],
       [/^f\(x\)/i, 'f'],
+      [/^b/i, 'i'],
       letter('x'),
       letter('y'),
     ],
@@ -286,9 +292,10 @@ function tangent(p: Ref['p']): Page {
         ink: `y ${near(y0)} = ${show(m).replace('−', '-')}(x ${near(x0)})`,
         why: 'Every point on the line keeps the same slope back to the touching point.',
         needs: ['slope'],
-        match: (l) => mentions(l.parts[0], 'y') && (mentions(l.parts[0], 'x') || m === 0),
+        match: (l) => mentions(l.parts[0], 'y') && (mentions(l.parts[0], 'x') || m === 0) && !mentions(l.parts[0], 'm') && !mentions(l.parts[0], 'i'),
       },
     ],
+    partly: (l) => (mentions(l.parts[0], 'y') ? 'True for every line. Put this line’s own numbers in.' : undefined),
     wrong: (l) => {
       if (mentions(l.parts[0], 'm') && holds(l.parts[0], { m: y0 })) return 'That is the height of the curve at that point. The slope comes from the derivative.'
       if (mentions(l.parts[0], 'y') && [0.4, 2.2].every((x) => holds(l.parts[0], { ...at(x), y: f(x) }))) return 'That is the curve itself. Here y stands for the straight line that touches it.'
@@ -336,7 +343,7 @@ function ladder(p: Ref['p']): Page {
         ink: `h = ${show(h)}`,
         why: `Multiplying by ${length} leaves h alone.`,
         needs: ['ratio'],
-        match: (l) => settles(l, 'h') || (l.parts[0].length === 1 && holds([l.parts[0][0]], {}) && same(value(l.parts[0][0], {}), h, 0.006)),
+        match: (l) => settles(l, 'h') || (l.parts[0].length === 1 && same(value(l.parts[0][0], {}), h, 0.006)),
       },
     ],
     wrong: (l) => {
@@ -347,7 +354,7 @@ function ladder(p: Ref['p']): Page {
 }
 
 const fixed = (n: number) => show(n, 4).replace('−', '-')
-const sum = (a: number, b: number, name = 'x') => `${a === 1 ? '' : a === -1 ? '-' : fixed(a)}${a ? name : ''}${b ? (a ? (b < 0 ? ` - ${fixed(-b)}` : ` + ${fixed(b)}`) : fixed(b)) : a ? '' : '0'}`
+const sum = (a: number, b: number, name = 'x') => a === 0 ? fixed(b) : `${a === 1 ? '' : a === -1 ? '-' : fixed(a)}${a ? name : ''}${b ? (a ? (b < 0 ? ` - ${fixed(-b)}` : ` + ${fixed(b)}`) : fixed(b)) : a ? '' : '0'}`
 export const xNames: Names = [letter('x')]
 
 function linear(p: Ref['p']): Page {
@@ -356,7 +363,7 @@ function linear(p: Ref['p']): Page {
   const [, a1, b1] = poly(l)!
   const [, a2, b2] = poly(r)!
   const x = (b2 - b1) / (a1 - a2)
-  const flip = a1 - a2 < 0 && a1 === 0
+  const flip = a1 - a2 < 0
   const a = flip ? a2 - a1 : a1 - a2
   const d = flip ? b1 - b2 : b2 - b1
   let bracket = false
@@ -375,7 +382,7 @@ function linear(p: Ref['p']): Page {
       needs: [],
       match: (q) => !/\(/.test(q.raw) && !settles(q, 'x') && q.parts[0].every((n) => poly(n)) && mentions([q.parts[0][0]], 'x') && (a2 === 0 || mentions([q.parts[0][1]], 'x')) && !(b1 !== 0 && bare(q.parts[0][0]).k === 'bin' && poly(q.parts[0][0])![2] === 0 && !mentions([q.parts[0][1]], 'x')),
     })
-  if (a !== 1 || true)
+  if (![l, r].some((n) => bare(n).k === 'num' || isPlain(n)) || ![poly(l)!, poly(r)!].some((q) => q[1] !== 0 && q[2] === 0))
     moves.push({
       id: 'gather',
       name: a1 && a2 ? 'Gather x on one side' : 'Move the loose number',
@@ -395,7 +402,7 @@ function linear(p: Ref['p']): Page {
     idea: a === 1 ? 'Work out the plain numbers.' : `Divide both sides by ${fixed(a)}.`,
     ink: `x = ${whole}`,
     why: `Put ${whole} back into the first line and both sides agree.`,
-    needs: ['gather'],
+    needs: moves.length ? [moves[moves.length - 1].id] : [],
     match: (q) => settles(q, 'x'),
   })
   return {
@@ -464,7 +471,7 @@ function quadratic(p: Ref['p']): Page {
     ink: neat ? `${a === 1 ? '' : fixed(a)}${roots[0] === roots[1] ? `${factor(roots[0])}^2` : factor(roots[0]) + factor(roots[1])} = 0` : `${surd('+')} or ${surd('-')}`,
     why: neat ? 'If the brackets multiply to zero, one of them is zero.' : 'The formula solves every quadratic, including the ones that do not factor.',
     needs: zeroed ? [] : ['zero'],
-    match: (q) => q.parts[0].some(product) || (/sqrt|√/i.test(q.raw) && !q.parts.every((x) => x.some(isPlain))),
+    match: (q) => q.parts[0].some(product) || ((/sqrt|√/i.test(q.raw) || q.parts.length > 1) && !q.parts.every((x) => x.some((n) => isPlain(n) && value(n, {}) !== 0))),
   })
   moves.push({
     id: 'roots',
@@ -477,7 +484,7 @@ function quadratic(p: Ref['p']): Page {
     needs: ['split'],
     match: (q) => {
       const got = q.parts.flatMap((x) => x.filter((n) => isPlain(n)).map((n) => value(n, {})))
-      return q.parts.some((x) => x.some((n) => isName(n, 'x'))) && roots.every((x) => got.some((v) => same(v, x, 0.006)))
+      return q.parts.some((x) => x.some((n) => isName(n, 'x'))) && roots.every((x) => got.some((v) => same(v, x, 0.006) || Math.abs(v - x) < 0.0051))
     },
   })
   return {
@@ -492,6 +499,7 @@ function quadratic(p: Ref['p']): Page {
     keys: ['x', '(', ')', 'or'],
     answer: moves[moves.length - 1].ink.replace(/-/g, '−'),
     moves,
+    partly: (q) => (roots[0] !== roots[1] && q.parts.length === 1 && settles(q, 'x') ? 'True, but this equation has another answer too. Write both on one line, with “or”.' : undefined),
     wrong: (q) => {
       if (q.parts.length === 1 && roots.some((x) => holds(q.parts[0], { x: -x }))) return 'The sign is the wrong way round. Put your value back into the bracket and see if it makes zero.'
       if (q.parts[0].some(product)) return `Multiply your brackets out again. They do not give ${curve(a, b, c)}.`
@@ -537,9 +545,10 @@ function percent(p: Ref['p']): Page {
         ink: `p = ${show(was)}`,
         why: `${fixed(k)} of $${show(was)} is $${show(after)}, so it fits the story.`,
         needs: ['setup'],
-        match: (l) => settles(l, 'p') || (!mentions(l.parts[0], 'p') && either(l.parts[0], (n) => same(value(n, {}), was, 0.0002))),
+        match: (l) => settles(l, 'p') || either(l.parts[0], (n) => same(value(n, {}), was, 0.0002)),
       },
     ],
+    read: (raw) => raw.replace(/(\d+(?:\.\d+)?) ?% ?(?==)/g, '$1% p ').replace(/= ?(\d+(?:\.\d+)?) ?% ?$/, '= $1% p'),
     wrong: (l) => {
       const trap = up ? after * (1 - rate / 100) : after * (1 + rate / 100)
       if (either(l.parts[0], (n) => same(value(n, {}), trap, 0.0002)) || holds(l.parts[0], { p: trap }, 0.0002)) return `That takes ${rate}% of the price now. The story took ${rate}% of the price before.`

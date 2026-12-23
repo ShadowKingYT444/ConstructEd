@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build, fresh, starters } from '../src/pages.ts'
+import { equationRef } from '../src/bring.ts'
 import { answer, judgeLine, judgeStroke } from '../src/check.ts'
 
 const page = (family) => build(starters.find((s) => s.family === family))
@@ -13,24 +14,24 @@ const cases = {
   triangle: [
     ['h^2 + 5^2 = 13^2', 'ok:setup'], ['13² − 5² = h²', 'ok:setup'], ['h = sqrt(169 - 25)', 'ok:setup'], ['h = 12 cm', 'ok:solve'],
     ['A = 1/2 * 10 * 12 = 60', 'ok:area'], ['area = 60 cm^2', 'ok:area'], ['60', 'ok:area'], ['A = sqrt(18*5*5*8)', 'ok:area'],
-    ['10/2 = 5', 'work'], ['5 x 12 = 60', 'ok:area'], ['h^2 + 10^2 = 13^2', 'no'], ['h = 13', 'no'], ['A = 1/2*10*13', 'no'], ['A = 120', 'no'], ['h^2 + ', 'huh'], ['k = 4', 'huh'],
+    ['10/2 = 5', 'work'], ['5 x 12 = 60', 'ok:area'], ['h^2 + 10^2 = 13^2', 'no'], ['h = 13', 'no'], ['A = 1/2*10*13', 'no'], ['A = 120', 'no'], ['h^2 + ', 'huh'], ['k = 4', 'huh'], ['A = bh/2', 'work'], ['A = 1/2bh', 'work'], ['s = 18', 'work'], ['h = ±12', 'ok:solve'], ['altitude = 12', 'ok:solve'],
   ],
   launch: [
     ['vy = 20 sin 35', 'ok:part'], ['vy = 20sin(35°) = 11.5 m/s', 'ok:part'], ['0 = 11.5 - 9.8t', 'ok:time'], ['t = 2*11.5/9.8', 'ok:time'],
-    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'ok:time'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
+    ['t = 2.34 s', 'ok:total'], ['t = 2.3', 'ok:total'], ['t = 1.17', 'ok:time'], ['v sin(35)', 'ok:part'], ['vsin35', 'ok:part'], ['v cos(35)', 'work'], ['vy = 20 cos 35', 'no'], ['t = 2*20/9.8', 'no'],
   ],
   tangent: [
     ["f'(x) = 2x - 4", 'ok:derive'], ['dy/dx = 2x − 4', 'ok:derive'], ['m = 2(3) - 4 = 2', 'ok:slope'], ["f'(3) = 2", 'ok:slope'],
-    ['y - 0 = 2(x - 3)', 'ok:line'], ['y = 2x - 6', 'ok:line'], ["f'(x) = 2x", 'no'], ['y = 2x', 'no'], ['y = x^2 - 4x + 3', 'no'],
+    ['y - 0 = 2(x - 3)', 'ok:line'], ['y = 2x - 6', 'ok:line'], ["f'(x) = 2x", 'no'], ['y = 2x', 'no'], ['y = mx + b', 'work'], ['0 = 2*3 + b', 'work'], ['b = 6', 'no'], ['y = x^2 - 4x + 3', 'no'],
   ],
   ladder: [['sin(65) = h/5', 'ok:ratio'], ['h = 5 sin 65', 'ok:ratio'], ['h = 4.53 m', 'ok:value'], ['cos(65) = h/5', 'no'], ['h = 4.5', 'ok:value']],
   linear: [
     ['3x - 12 = x + 6', 'ok:open'], ['3x - 4 = x + 6', 'no'], ['2x = 18', 'ok:gather'], ['2x - 12 = 6', 'work'], ['x = 9', 'ok:value'], ['x = 18/2', 'ok:value'], ['x = -9', 'no'], ['x = x', 'work'],
   ],
   quadratic: [
-    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x = 2', 'work'], ['x = 5', 'no'],
+    ['x^2 - 5x + 6 = 0', 'ok:zero'], ['(x - 2)(x - 3) = 0', 'ok:split'], ['(x+2)(x+3) = 0', 'no'], ['x = 2 or x = 3', 'ok:roots'], ['x = 2, x = 3', 'ok:roots'], ['x = 2', 'work'], ['x - 2 = 0 or x - 3 = 0', 'ok:split'], ['x = (5 ± 1)/2', 'ok:split'], ['x = (5 ± 3)/2', 'no'], ['x = 5', 'no'],
   ],
-  percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 57.60', 'no'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
+  percent: [['0.8p = 48', 'ok:setup'], ['p - 20%p = 48', 'ok:setup'], ['48 / 0.8 = 60', 'ok:solve'], ['p = $60', 'ok:solve'], ['p = 57.60', 'no'], ['80% of p = 48', 'ok:setup'], ['80% = 48', 'ok:setup'], ['1% = 0.6', 'ok:setup'], ['100% = 60', 'ok:solve'], ['20% = 48', 'no'], ['48 * 1.2 = 57.6', 'no'], ['p = 38.4', 'no']],
 }
 for (const [family, list] of Object.entries(cases))
   for (const [line, want] of list) test(`${family}: ${line} is ${want}`, () => assert.equal(mark(family, line), want))
@@ -48,6 +49,19 @@ test('every tutor line is true, takes its own step, and gives nothing away in th
         done.push(m.id)
       }
     }
+})
+test('homework equations of many shapes all get true tutor lines', () => {
+  for (const eq of ['x/2 + 1 = 5', '2(x+1) - 3(x-2) = 4', '7 - 2(x + 1) = x', '0.5x = 3', '3 = 7 - 2x', '-x + 4 = 2', 'x^2 = 16', 'x^2+2x-1=0', '2x^2 - 8 = 0', 'x(x+2) = 15', 'x^2 - 6x + 9 = 0', '5 - x = 3x - 1']) {
+    const { ref } = equationRef(eq)
+    const p = build(ref)
+    const done = []
+    for (const m of p.moves) {
+      const got = judgeLine(p, m.ink, done)
+      assert.equal(got.move, m.id, `${eq} | ${m.id}: ${m.ink} | ${got.status} ${got.note}`)
+      done.push(m.id)
+    }
+  }
+  assert.ok(equationRef('5 = x').why)
 })
 test('a new problem never repeats the numbers it came from', () => {
   for (const start of starters) for (let seed = 1; seed < 80; seed++) assert.notDeepEqual(fresh(start, seed).p, start.p)

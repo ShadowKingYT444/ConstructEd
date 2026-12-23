@@ -9,13 +9,15 @@ export type Mark = { status: 'ok' | 'work' | 'no' | 'huh'; move?: string; note: 
 export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
   let line: Line
   try {
-    line = readLine(raw, page.names, page.units)
+    line = readLine(page.read?.(raw) ?? raw, page.names, page.units)
   } catch (error) {
     if (error instanceof Unreadable) return { status: 'huh', note: error.message }
     throw error
   }
-  const claims = line.parts.filter((p) => p.length > 1)
   const truth = (sides: Line['parts'][0]) => page.cases.some((all) => all.every((env) => holds(sides, env, page.loose)))
+  // "h = ±12" on a page where only one sign makes sense keeps the sign that does.
+  if (line.both && page.cases.length === 1 && line.parts.some(truth)) line = { ...line, parts: line.parts.filter(truth) }
+  const claims = line.parts.filter((p) => p.length > 1)
   const move = [...page.moves].reverse().find((m) => m.match?.(line))
   if (claims.length && !claims.every(truth)) {
     const why = page.wrong?.(line)
@@ -37,7 +39,7 @@ export function judgeLine(page: Page, raw: string, done: string[] = []): Mark {
   if (!move) {
     // Sums that are right but answer a different question, such as adding the discount back on.
     const why = page.names.some(([, n]) => mentions(line.parts[0], n)) ? undefined : page.wrong?.(line)
-    return why ? { status: 'no', line, note: why } : { status: 'work', line, note: 'True. Kept as working.' }
+    return why ? { status: 'no', line, note: why } : { status: 'work', line, note: page.partly?.(line) ?? 'True. Kept as working.' }
   }
   if (done.includes(move.id)) return { status: 'work', line, note: 'True, and that step is already on the page.' }
   const early = page.ref.family === 'launch' && move.id === 'time' && /^\s*t\w*\s*=\s*[\d.]+\s*s?\s*$/i.test(raw)
