@@ -190,7 +190,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     }
     // The right answer alone proves nothing, so it waits for one line that it can come from.
     const last = page.moves[page.moves.length - 1]
-    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !holdsUp(sheet.entries, page.prompt) && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
+    const oneStep = page.ref.family === 'quadratic' && /^\s*x\s*(?:\^\s*2|²)\s*=\s*\d+(?:\.\d+)?\s*$/.test(String(page.ref.p.eq))
+    if (by === 'you' && mark.move === last.id && last.needs.length > 0 && !oneStep && !holdsUp(sheet.entries, page.prompt) && (bareAnswer(mark.line) || /^(slope|tangent)$/.test(page.ref.family))) {
       if (sheet.entries.some((e) => e.waits)) return setNote({ text: 'You’ve already got that answer. Now write one line that shows where it came from.' })
       const ask = 'That’s right! Now write one line that shows how you got it, and you’re done.'
       add([entry({ text, by, status: 'work', waits: last.id, note: '' })])

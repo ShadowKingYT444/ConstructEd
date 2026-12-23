@@ -831,7 +831,7 @@ function quadratic(p: Ref['p']): Page {
       [/divid/, 'x could be 0, and dividing by it would throw that answer away.'],
       [/root|formula/, 'Taking a root works once x appears only inside one square. Completing the square gets you there, and the formula does it for you.'],
     ],
-    way: (q) => (/±|\+\/?-/.test(q.raw) && !/√|sqrt/i.test(q.raw) ? 'Taking the root of both sides is a full method, so nothing is missing.' : q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' && bare(w.a).k !== 'var' }) && roots[0] !== roots[1] ? 'Completing the square is a full method, so nothing is missing.' : undefined),
+    way: (q) => (/±|\+\/?-/.test(q.raw) && !/√|sqrt/i.test(q.raw) ? /\/\s*\(?\d/.test(q.raw) ? 'The quadratic formula is a full method, so nothing is missing.' : 'Taking the root of both sides is a full method, so nothing is missing.' : q.parts[0].some((n) => { const w = bare(n); return w.k === 'bin' && w.op === '^' && bare(w.a).k !== 'var' }) && roots[0] !== roots[1] ? 'Completing the square is a full method, so nothing is missing.' : undefined),
     skips: ['split'],
     instead: (text) => (roots[0] !== roots[1] && /√|sqrt|±|\+\/?-|\([a-z][-+][\d./]+\)(\^2|²)|^(?:d|δ|delta|disc[a-z]*|b(?:\^2|²)-4ac)=/i.test(tight(text)) ? 'split' : undefined),
     first: [[/discriminant/, 'The discriminant is b² − 4ac, the part under the root in the quadratic formula. Its sign tells you how many answers there are.'], [/complet\w* the square/, 'Completing the square means writing x² + bx as (x + b/2)² minus the extra (b/2)².'], [/formula/, 'For ax² + bx + c = 0 the formula gives x = (−b ± √(b² − 4ac)) / (2a). It only works when one side is 0. Factoring works too, and I check both.'], [/how many (answers|solutions|roots)/, 'A quadratic has two answers, one or none.']],
@@ -1085,6 +1085,15 @@ function right(p: Ref['p']): Page {
     title: 'Side of a right triangle',
     subject: 'Geometry',
     prompt: leg ? `The longest side of a right triangle is ${k} cm and a short side is ${a} cm. How long is the other short side? Call it x.` : `The two short sides of a right triangle are ${a} cm and ${k} cm. How long is the longest side? Call it x.`,
+    // With both known sides in the line, any one letter stands for the side we want. So does √(169 − 25) on its own.
+    read: (raw) => {
+      const bare1 = raw.replace(/sqrt|\b(?:cm|mm|km|ft|in|m|or|and)\b/gi, ' ')
+      const ls = [...new Set((bare1.match(/[a-z]/gi) ?? []).map((q) => q.toLowerCase()))]
+      const has = (v: number) => new RegExp(`(?<![\\d.])(?:${v}|${v * v})(?![\\d.])`).test(raw)
+      if (ls.length === 1 && ls[0] !== 'x' && !/[a-z]{2}/i.test(bare1) && has(a) && has(k)) return raw.replace(new RegExp(`(?<![a-z])${ls[0]}(?![a-z])`, 'gi'), 'x')
+      if (!ls.length && !/[=<>≈]/.test(raw) && /√|sqrt/i.test(raw) && has(a) && has(k)) return `x = ${raw}`
+      return raw
+    },
     names: [leg ? letter('x', 'b|(?:other |missing |short |unknown |third )?(?:leg|side)') : letter('x', 'hypotenuse|c|(?:missing |long |longest |third )?side')],
     units: [],
     cases: [[{ x }]],
@@ -1523,8 +1532,10 @@ export function proof(page: Page): string | undefined {
     if (family === 'system') return 'On a test, put both numbers back into both equations. Each one has to be true.'
     const [[l, r]] = readLine(String(eqs[0]), xNames).parts
     const xs = [...new Set(page.cases.map((c) => (c as unknown as Env[]).find((e) => typeof e === 'object' && 'x' in e)?.x ?? (c as unknown as Env).x))].filter((x): x is number => Number.isFinite(x))
-    if (!xs.length || !xs.every((x) => same(value(l, { x }), value(r, { x })) && String(show(x)).length < 6)) return
-    return `On a test, put ${xs.map((x) => show(x)).join(' and then ')} back in for ${v}. ${xs.length > 1 && xs.some((x) => !same(value(l, { x }), value(l, { x: xs[0] }))) ? 'Both sides have to match each time.' : `Both sides come to ${show(value(l, { x: xs[0] }))}${xs.length > 1 ? ' each time' : ''}.`}`
+    // 1/3 has to be put back as 1/3. With 0.33 the two sides would not match.
+    const exact = (v: number) => { const d = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].find((k) => Math.abs(v * k - Math.round(v * k)) < 1e-6); return d === undefined ? '' : d === 1 || d === 2 || d === 4 || d === 5 || d === 10 ? show(v) : `${show(Math.round(v * d))}/${d}` }
+    if (!xs.length || !xs.every((x) => same(value(l, { x }), value(r, { x })) && exact(x)) || !exact(value(l, { x: xs[0] }))) return
+    return `On a test, put ${xs.map(exact).join(' and then ')} back in for ${v}. ${xs.length > 1 && xs.some((x) => !same(value(l, { x }), value(l, { x: xs[0] }))) ? 'Both sides have to match each time.' : `Both sides come to ${exact(value(l, { x: xs[0] }))}${xs.length > 1 ? ' each time' : ''}.`}`
   } catch {
     return
   }

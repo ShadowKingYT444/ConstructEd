@@ -222,7 +222,8 @@ test('what the fifth judge typed is read correctly', () => {
   assert.equal(judgeLine(page('linear'), '2x=18, x=9').move, 'value')
   assert.equal(judgeLine(page('quadratic'), 'x=(5+-sqrt(1))/2').move, 'split')
   assert.equal(judgeLine(eq('7x = 3'), 'x = 0.4').status, 'no')
-  assert.equal(judgeLine(eq('7x = 3'), 'x = 0.43').move, 'value')
+  // Rounded is not wrong, but an equation asks for the number itself.
+  assert.match(judgeLine(eq('7x = 3'), 'x = 0.43').note, /Right, but rounded/)
   assert.match(judgeLine(page('linear'), '1/0 = 1/0').note, /divides by zero/)
   assert.match(answer(page('linear'), 'why do I multiply the 4 by 3?').say, /everything inside/)
 })

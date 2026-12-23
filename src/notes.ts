@@ -94,6 +94,8 @@ const asks = (t: string) => /\?$/.test(t) || (order.test(t) && !/^[^.?!]{2,60}?(
 const verb = '(?:is|are|was|were|means|refers to|consists? of|occurs?|happens?|describes?|states?|includes?|contains?|produces?|causes?|stands for)'
 
 const subject = /^(?:(?:ap|ib|honou?rs|gcse|a-?level) )?(?:bio(?:logy)?|chem(?:istry)?|physics|science|(?:(?:us|u\.s\.|world|european|american|art) )?hist(?:ory)?|apush|geo(?:graphy|logy)?|econ(?:omics)?|psych(?:ology)?|gov(?:ernment)?|civics|sociology|english|lit(?:erature)?|spanish|french|german|latin|music|art|health|anatomy|astronomy)\s*(?:[–—-]|:)\s+(.{3,60})$/i
+/** What a teacher adds about the test itself: when it is, what to bring, how long it takes. */
+const chores = /^(?:(?:the |your |our |this )?(?:unit |chapter |final |math |next )?(?:test|quiz|exam|final|mid-?term|homework|hw|assignment|project|review session)\s*(?::|(?:is|will be|on|due|at|this|next|covers|has|starts|date|tomorrow|mon|tues|wednes|thurs|fri|satur|sun)\b)|(?:please |(?:do not|don[’']?t) forget (?:to )?|remember (?:to )?)?(?:bring|turn in|hand in|submit|show (?:all )?(?:your |of your )?work|study (?:for|hard|all|the|your)|review (?:the|your|all|chapters?|pages?|notes)|read (?:pages?|chapters?)|good luck|email me|see me|ask me|get (?:some )?sleep|your (?:notes|calculator|pencil))\b|(?:don[’']?t forget|remember) your\b|(?:due|date|room|format|covers|time limit)\s*:|(?:no|you (?:may|can|will)(?: not)?|calculators?|open|closed|one)\b.{0,30}\b(?:allowed|permitted|calculators?|notes?|book|cheat ?sheet|index card|phones?|minutes|questions?)\b|\d+ (?:multiple[- ]choice|questions?|points|minutes|problems)\b)/i
 /** Finds the things worth remembering in a page of notes: terms, questions with an answer, and what stands under a heading. */
 export function pointsIn(text: string, skip: string[] = []): Point[] {
   const lines: { text: string; item: boolean; head: boolean; gap: boolean }[] = []
@@ -115,7 +117,7 @@ export function pointsIn(text: string, skip: string[] = []): Point[] {
       open = false
       continue
     }
-    if (junk.test(t) || skip.some((s) => s && (t.includes(s) || s.includes(t)))) { open = false; continue }
+    if (junk.test(t) || (chores.test(t) && t.split(' ').length <= 16) || skip.some((s) => s && (t.includes(s) || s.includes(t)))) { open = false; continue }
     const item = bullet.test(raw)
     const last = lines.at(-1)
     // A sentence that runs on over the edge of the page.

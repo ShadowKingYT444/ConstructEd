@@ -127,7 +127,7 @@ export function chance(p: Ref['p']): Page {
       if (counted.some((v) => same(v, n - good))) return `That leaves out ${many}. They could be picked too, so count them as well.`
       if (counted.length) return die ? 'Count the sides again.' : `Add the numbers in the problem again: ${adds}.`
       if (is(good / (n - good))) return `That compares ${many} with the rest. They can be picked too, so they count at the bottom as well.`
-      if (is((n - good) / n)) return die ? 'That’s the chance that it doesn’t happen.' : `That’s the chance of not getting ${one}.`
+      if (is((n - good) / n)) return die ? 'That’s the chance that it doesn’t happen.' : not ? `That’s the chance for the ${names} ones. The question is about all the others.` : `That’s the chance of not getting ${one}.`
       if (is(n / good)) return 'That’s upside down. A probability is never more than 1.'
       if (is(good)) return `That’s how many there are. A probability also says out of how many.`
       if (good > 1 && is(1 / n)) return die ? 'That’s the chance of one side. More than one fits here.' : 'That’s the chance of one of them in particular. More than one fits here.'

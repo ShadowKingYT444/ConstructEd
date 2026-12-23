@@ -259,7 +259,13 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     // (−3 ± √65)/4 is exact, so there is no number left to work out.
     const sum = !(page.ref.family === 'quadratic' && page.loose) && line.parts.some((p) => p.some((n) => page.names.some(([, x]) => isName(n, x))) && p.some((n) => Number.isFinite(value(n, {})) && !isPlain(n)))
     const left = page.ref.family === 'system' && ['x', 'y'].filter((l) => mentions(line.parts[0], l))
-    return { status: 'work', line, note: sum ? 'True. Now work it out to one number.' : left && left.length === 1 && !line.parts[0].some((n) => isName(n, left[0])) ? `True. Only ${left[0]} is left in this line, so you can find it from here.` : 'That’s true. You’ve done this step already, so it counts as working.' }
+    return { status: 'work', line, note: sum ? (/±|\+\/?-/.test(raw) ? 'True. Now work out both numbers, one with + and one with −.' : 'True. Now work it out to one number.') : left && left.length === 1 && !line.parts[0].some((n) => isName(n, left[0])) ? `True. Only ${left[0]} is left in this line, so you can find it from here.` : seen.some((t) => t.replace(/\s/g, '') === raw.replace(/\s/g, '')) ? 'That’s true. You’ve done this step already, so it counts as working.' : 'True, and it’s on the way. It doesn’t finish the next step yet, so I’ll keep it as working.' }
+  }
+  // 0.33 is close to 1/3, but an equation asks for the number itself.
+  const goal = page.cases[0]?.[0]?.x
+  if (/^(linear|story|turn)$/.test(page.ref.family) && page.cases.length === 1 && goal !== undefined && move.id === page.moves[page.moves.length - 1].id) {
+    const plain = line.parts.flat().filter((n) => isPlain(n)).map((n) => value(n, {}))
+    if (plain.length && !plain.some((v) => Math.abs(v - goal) < 1e-6 * Math.max(1, Math.abs(goal)))) return { status: 'huh', note: 'Right, but rounded. Write the exact answer as a fraction, and you’re done.' }
   }
   return { status: 'ok', line, move: move.id, note: '' }
 }

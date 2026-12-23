@@ -94,7 +94,7 @@ export function NewProblem({ book, edit, take, dropped, taken, example, next, fo
   const good = found.filter((f) => f.ref)
   const only = found.length === 1 ? found[0] : undefined
   // Whatever isn't a problem may still be worth knowing by heart.
-  const facts = useMemo(() => (text.trim().includes('\n') || text.length > 60 ? pointsIn(text, found.filter((f) => f.ref).map((f) => f.text)) : []), [text, found])
+  const facts = useMemo(() => (text.trim().includes('\n') || (text.length > 60 && !(/\d/.test(text) && /\?|\b(?:find|solve|calculate|work out|how (?:long|far|many|much|fast|high))\b/i.test(text))) ? pointsIn(text, found.filter((f) => f.ref).map((f) => f.text)) : []), [text, found])
   const notes = facts.length > 1 || (facts.length === 1 && !good.length)
   const study = () => learn(from?.name.replace(/\.\w{2,5}$/, '') ?? (text.trim().split('\n')[0].replace(/[:.]$/, '').slice(0, 48) || 'My notes'), facts)
   const guides = [...(book.guides ?? [])].sort((a, b) => b.t - a.t)

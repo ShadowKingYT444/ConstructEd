@@ -1,5 +1,5 @@
 // Pages about an expression: expand or simplify it, factor it, differentiate it, or add up fractions.
-import { bare, isName, isPlain, mentions, putInto, readLine, same, value, walk } from './math.ts'
+import { bare, isName, isPlain, mentions, putInto, readLine, same, show, value, walk } from './math.ts'
 import type { Line, Names, Node } from './math.ts'
 import { fixed, gcd, lcm, letter, ratio, spell, xNames } from './pages.ts'
 import type { Move, Page, Ref } from './pages.ts'
@@ -251,6 +251,7 @@ export function factor(p: Ref['p']): Page {
     subject: 'Algebra',
     prompt: `Factor ${pretty(given)}.`,
     answer: pretty(moves[moves.length - 1].ink),
+    first: b && c ? [[/(?:two|which|what) numbers|numbers do i/, `Two numbers that multiply to ${show((a * c) / (g * g))} and add up to ${show(b / g)}. List the pairs that multiply to it, and look at their sums.`]] : [],
     facts: [
       [/check|right|know/, 'Multiply the brackets out again. If the problem comes back, the factoring is right.'],
       [/two numbers|pair|multipl|add/, 'Multiply (x + m)(x + n) out on paper and look at where m and n end up. One pair of numbers has to do both jobs.'],
