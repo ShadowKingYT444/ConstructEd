@@ -112,7 +112,7 @@ export function Bring({ close, take }: { close: () => void; take: (ref: Ref) => 
           {error && <p className="note bad">{error}</p>}
           {text.trim() && !found.length && <p className="note bad">I found no problem in this that I can check. Try one equation with an x in it.</p>}
           {good.length > 0 && <h4>{good.length} {good.length === 1 ? 'problem' : 'problems'} I can check</h4>}
-          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{f.text}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
+          <ul className="found">{good.map((f) => <li key={f.text}><button onClick={() => take(f.ref!)}><span>{f.text}{/^(launch|percent|ladder|right|triangle|tangent|slope)$/.test(f.ref!.family) && <em>I read this as: {build(f.ref!).prompt}</em>}</span><small>{build(f.ref!).subject}</small></button></li>)}</ul>
           {bad.length > 0 && <details open={!good.length}><summary>{bad.length} I cannot check</summary><ul className="refused">{bad.map((f) => <li key={f.text}><span>{f.text}</span><small>{f.why}</small></li>)}</ul></details>}
         </section>
         <section>

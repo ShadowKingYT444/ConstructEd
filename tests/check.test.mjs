@@ -253,7 +253,7 @@ test('testing the student’s number never names the right one', () => {
   for (const [f, line, answer] of [['linear', 'x = 5', /\b9\b/], ['percent', 'p = 50', /\b60\b/], ['right', 'x = 10', /\b12\b/], ['system', 'x = 5', /\b4\.|\b3\b/], ['ladder', 'h = 4', /4\.5/], ['slope', 'm = 4', /slope 3/], ['tangent', 'm = 3', /slope 2/]]) assert.doesNotMatch(judgeLine(page(f), line).note, answer, f)
 })
 table('inequality', page('inequality'), [['-2x > -6', 'ok:gather'], ['2x < 6', 'ok:gather'], ['x < 3', 'ok:value'], ['3 > x', 'ok:value'], ['x < -6/-2 = 3', 'ok:value'], ['x = 3', 'work'], ['x', 'huh'], ['1 < x < 3', 'huh'], ['x < x + 1', 'work'], ['-2x > -6 => x < 3', 'huh'], ['x is less than 3', 'ok:value'], ['x < 3 + 0', 'work']])
-table('equation of a line', page('slope'), [['m = (8-2)/(3-1)', 'ok:setup'], ['m = 6/2 = 3', 'ok:slope'], ['2 = 3*1 + b', 'ok:place'], ['b = 2 - 3', 'ok:place'], ['b = -1', 'work'], ['y = 3x + b', 'work'], ['y = 3x - 1', 'ok:line'], ['y - 2 = 3(x - 1)', 'ok:line'], ['3x - y = 1', 'ok:line'], ['m = (y2 - y1)/(x2 - x1)', 'huh']])
+table('equation of a line', page('slope'), [['m = (8-2)/(3-1)', 'ok:setup'], ['m = 6/2 = 3', 'ok:slope'], ['2 = 3*1 + b', 'ok:place'], ['b = 2 - 3', 'ok:place'], ['b = -1', 'ok:place'], ['m + b = 2', 'work'], ['3m + b = 8', 'work'], ['y = 3x + b', 'work'], ['y = 3x - 1', 'ok:line'], ['y - 2 = 3(x - 1)', 'ok:line'], ['3x - y = 1', 'ok:line'], ['m = (y2 - y1)/(x2 - x1)', 'huh']])
 test('an inequality sign has no place in an equation, and fractions below zero are finished', () => {
   assert.equal(judgeLine(page('linear'), 'x > 3').status, 'huh')
   assert.equal(judgeLine(eq('3x = -5'), 'x = -5/3').move, 'value')
@@ -286,4 +286,37 @@ test('homework keeps its words, its order and its unit', () => {
   const feet = build(fresh({ family: 'ladder', p: { length: 10, angle: 70, want: 'top', u: 'ft' } }, 5))
   assert.match(feet.prompt, / ft ladder/)
   assert.equal(judgeLine(build({ family: 'ladder', p: { length: 10, angle: 70, want: 'top', u: 'ft' } }), 'h = 9.4 ft').move, 'value')
+})
+
+test('homework with a condition the page would drop is refused with a reason', () => {
+  const got = (t) => { const f = readGuide(t)[0]; return f?.ref ? build(f.ref).prompt : `NO ${f?.why}` }
+  for (const t of ['A ball is thrown at 20 m/s at 30° from a cliff 50 m high. How long is it in the air?', 'A 10 m ladder makes an angle of 20° with the wall. How high does it reach?', 'A jacket costs $48 after 20% off and then another 10% off. What was the original price?', 'A ball is kicked at 20 m/s at 30° on the Moon. How long is it in the air?', 'Two sides of a triangle are 13 cm and the third is 10 cm. Find its perimeter.', 'A 5 m ladder makes an angle of 65° with the ground. A man climbs 2 m. How high is the top?', 'Factor x^2 + 5x + 6']) assert.match(got(t), /^NO [A-Z]/, t)
+  assert.match(got('A ball is kicked at 20 m/s at 30° on the Moon, where g = 1.6 m/s^2. How long is it in the air?'), /g = 1\.6 /)
+  assert.match(got('A ball is thrown at 25 m/s at 40 degrees. How long is it in the air? Use g = 9.8 m/s² and ignore drag.'), /25 m\/s/)
+  for (const s of starters) if (!/tangent|inequality/.test(s.family)) assert.equal(got(build(s).prompt), build(s).prompt, s.family)
+})
+test('help follows substitution once the student has started it', () => {
+  const p = page('system')
+  const start = p.follow(p.moves[0], ['x = y + 1'])
+  assert.equal(start.ink, '2(y + 1) + y = 11')
+  assert.equal(judgeLine(p, start.ink).move, 'combine')
+  assert.equal(p.follow(p.moves[1], ['x = y + 1', start.ink]).ink, 'y = 3')
+  const other = p.follow(p.moves[0], ['y = 11 - 2x']).ink
+  assert.equal(judgeLine(p, other).move, 'combine', other)
+  assert.equal(p.follow(p.moves[0], []).ink, p.moves[0].ink)
+  assert.match(page('triangle').aside(['s = 18']), /Heron/)
+  assert.equal(page('triangle').aside(['h^2 + 25 = 169']), undefined)
+})
+test('a right number in the wrong kind of unit is sent back', () => {
+  for (const [f, line] of [['triangle', 'A = 60 cm'], ['triangle', 'h = 12 cm²'], ['right', 'x = 12 cm^2'], ['launch', 't = 2.34 m/s']]) assert.equal(judgeLine(page(f), line).status, 'huh', line)
+  assert.equal(judgeLine(page('triangle'), 'A = 1/2 * 10 cm * 12 cm = 60 cm²').move, 'area')
+})
+test('free answers do not hand over a step', () => {
+  const q = page('quadratic')
+  assert.doesNotMatch(judgeLine(q, '(x-1)(x-1) = 0').note, /\+ 6/)
+  for (const s of starters) {
+    const p = build(s)
+    for (const [t, text] of [...p.terms, ...p.facts]) for (const m of p.moves) if (m.ink !== 'draw') assert.ok(!text.replace(/\s/g, '').includes(m.ink.replace(/\^2/g, '²').replace(/-/g, '−').replace(/\s/g, '')), `${s.family} ${t}: ${text}`)
+  }
+  assert.match(answer(page('triangle'), 'do i split the base in half?').say, /middle/)
 })

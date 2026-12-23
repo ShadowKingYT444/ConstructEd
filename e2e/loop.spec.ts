@@ -213,3 +213,14 @@ test('an inequality is borrowed, lifted and done again alone on a phone', async 
   await page.getByRole('button', { name: 'Tape it into my page' }).click()
   await expect(page.getByText('Yours, on a new problem', { exact: false })).toBeVisible()
 })
+
+test('Back closes the loan card, the new page window and the example, and stays in the app', async ({ page }) => {
+  await page.goto('/')
+  for (const open of [/^Loan card/, 'New page', 'See it on an example']) {
+    await page.getByRole('button', { name: open }).click()
+    await page.waitForTimeout(150)
+    await page.goBack()
+    await expect(page.getByLabel('Write a line of working')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Area of a triangle' })).toBeVisible()
+  }
+})

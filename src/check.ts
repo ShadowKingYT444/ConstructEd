@@ -17,6 +17,9 @@ export function judgeLine(page: Page, raw: string, done: string[] = [], seen: st
 /** Made-up values for every letter on the page. Only an empty statement stays true with all of them. */
 const anywhere = (page: Page, k: number): Env => Object.fromEntries([...page.names.map(([, n]) => n), 'x'].map((n, i) => [n, k * (i + 1.3) + i * i * 0.17]))
 
+const kinds: Record<string, Record<string, string>> = { triangle: { h: 'length', A: 'area' }, right: { x: 'length' }, ladder: { h: 'length' }, launch: { t: 'time', y: 'speed' } }
+const kindOf = (u: string) => (/\/s²/.test(u) ? 'rate' : /\/s/.test(u) ? 'speed' : /²|square|sq/i.test(u) ? 'area' : /^s(ec|$)/i.test(u) ? 'time' : /°|deg/i.test(u) ? 'angle' : 'length')
+
 function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
   if (page.ref.family === 'slope' && /[xy]_?[12](?!\d)/i.test(raw) && /y_?[12]/i.test(raw)) return { status: 'huh', note: 'That is the rule for any two points. Put the numbers of these two points in.' }
   let line: Line
@@ -57,6 +60,12 @@ function judge(page: Page, raw: string, done: string[], seen: string[]): Mark {
     const [a, b] = slip.map((n) => value(n, page.cases[0][0]))
     const sums = !claims.some((c) => mentions(c, 'x') || page.names.some(([, n]) => mentions(c, n)))
     return { status: 'no', line, note: why ?? (!Number.isFinite(a) || !Number.isFinite(b) ? 'Something in this line divides by zero, or takes the root of a negative number.' : sums ? `The two sides do not match: ${show(a)} and ${show(b)}.` : (evidence(page, slip, claims, done) ?? 'Not true here. With this problem’s real numbers, the two sides come out different.')) }
+  }
+  // "A = 60 cm" has the right number and the wrong kind of unit.
+  for (const c of claims) {
+    const kind = Object.entries(kinds[page.ref.family] ?? {}).find(([n]) => c.some((s) => isName(s, n)))?.[1]
+    const given = c.find((s) => s.k === 'unit' && isPlain(s))
+    if (kind && given?.k === 'unit' && kindOf(given.s) !== kind) return { status: 'huh', note: `The number fits, but ${/^a/.test(kind) ? 'an' : 'a'} ${kind} is not measured in ${given.s}.` }
   }
   // h = h is true, and so is 3(x − 4) = 3x − 12, but neither says anything about this problem.
   const hollow = claims.some((c) => page.names.some(([, n]) => mentions(c, n) || mentions(c, 'x')) && [0.37, 1.91, 2.83].every((k) => holds(c, anywhere(page, k))))

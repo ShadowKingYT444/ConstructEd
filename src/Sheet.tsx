@@ -42,7 +42,10 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
 
   const loans = loansOn(book, sheet)
   const owed = loans.filter((l) => !paid(l))
-  const next = nextMove(sheet)
+  const seen = sheet.entries.filter((e) => e.kind === 'line' && e.status !== 'no').map((e) => e.text)
+  const planned = nextMove(sheet)
+  const next = planned && (page.follow?.(planned, seen) ?? planned)
+  const aside = page.aside?.(seen)
   const done = doneMoves(sheet)
   // Only ink that is on the page can be lifted. An idea waiting to be used is not there yet.
   const onPage = owed.filter((l) => done.includes(l.move))
@@ -222,6 +225,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, example, readOnly
               )}
               <section className="help" aria-label="Help with this step">
                 <h2>Stuck on this step?</h2>
+                {aside && <p className="fine">{aside}</p>}
                 <div className="help-row">
                   <button onClick={() => help('nudge')} disabled={!!nudged || !!idea}><b>Ask me a question</b><small>free</small></button>
                   <button onClick={() => help('idea')} disabled={!!idea}><b>Tell me the idea</b><small className="lent-text">borrowed</small></button>

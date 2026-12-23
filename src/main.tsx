@@ -28,17 +28,10 @@ function App() {
     if (!shared) setKept(save(book))
   }, [book])
 
-  // The Back button closes the exam book instead of leaving the app.
-  useEffect(() => {
-    const back = () => setTest(null)
-    addEventListener('popstate', back)
-    return () => removeEventListener('popstate', back)
-  }, [])
   const leave = (sheetId: string) => {
     setTest(null)
     if (!demo) show(sheetId)
     scrollTo(0, 0)
-    if (history.state?.exam) history.back()
   }
 
   const sheet = book.sheets.find((s) => s.id === book.open)!
@@ -48,13 +41,29 @@ function App() {
   const due = book.loans.filter((l) => isDue(l)).length
   const alone = (l: Loan) => {
     setTest(l.id)
-    history.pushState({ exam: true }, '')
     window.scrollTo(0, 0)
   }
   const show = (id: string) => {
     setBook((b) => ({ ...b, open: id }))
     setView('page')
   }
+  // The Back button closes whatever is open on top of the page, instead of leaving the app.
+  const away = !!loan || view === 'card' || bring || !!demo
+  useEffect(() => {
+    if (away && !history.state?.in) history.pushState({ in: true }, '')
+    else if (!away && history.state?.in) history.back()
+  }, [away])
+  useEffect(() => {
+    const back = () => {
+      if (history.state?.in) return
+      setTest(null)
+      setBring(false)
+      setDemo(null)
+      setView('page')
+    }
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [])
   return (
     <>
       <header className="top">

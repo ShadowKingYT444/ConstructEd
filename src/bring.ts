@@ -94,7 +94,25 @@ function sentenceRef(text: string): { ref?: Ref; why?: string } | null {
   const found = storyRef(text)
   const [u, own] = [unitOf(text), found?.ref?.family === 'ladder' ? 'm' : 'cm']
   if (found?.ref && /^(ladder|triangle|right)$/.test(found.ref.family) && u && u !== own) found.ref.p.u = u
-  return found
+  const why = found?.ref && cannot(text, found.ref)
+  return why ? { why } : found
+}
+/** A condition the page would drop makes it a different problem, and a wrong page is worse than none. */
+function cannot(text: string, { family, p }: Ref): string | undefined {
+  const bare = text.replace(/m\/s ?(?:\^ ?2|2|²)/g, 'm/s')
+  if (family === 'launch') {
+    const g = find(bare, `\\bg ?(?:=|is|of) ?${n}`)?.[0]
+    if (g && g !== 9.8) p.g = g
+    if (/cliff|building|roof|tower|balcony|bridge|window|\bhill|platform|below the horizontal|downward|with (?:drag|air resistance)/i.test(text)) return 'I can check launches from level ground, with no drag, so far.'
+    if (!g && /\bmoon\b|\bmars\b|jupiter|venus|planet/i.test(text)) return 'I need the value of g for this place.'
+  }
+  if (family === 'ladder' && /with the (?:wall|vertical)|slid|slip/i.test(text)) return 'I can check ladders with the angle at the ground so far.'
+  if (family === 'triangle' && (/perimeter/i.test(text) || (/\bangles?\b|height|altitude/i.test(text) && !/area/i.test(text)))) return 'I can check the area of this triangle so far.'
+  if (family === 'percent' && /another|again|\bthen\b|twice/i.test(text)) return 'I can check one change of price at a time so far.'
+  if (family === 'tangent') return
+  const used = [...Object.values(p).filter((v) => typeof v === 'number').map(Math.abs), ...(family === 'launch' ? [9.8, 9.81] : family === 'right' ? [90] : [])]
+  const left = (bare.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((v) => Number(v.replace(/,/g, ''))).find((v) => !used.includes(v))
+  return left === undefined ? undefined : `I would not know what to do with the ${left} in this one, so I will not guess.`
 }
 function storyRef(text: string): { ref?: Ref; why?: string } | null {
   const launch = find(text, `${n} ?m/s[^.]*?${n} ?(?:°|deg)`)
@@ -173,7 +191,7 @@ export function readGuide(text: string): Found[] {
     }
     const eq = line.replace(/^(solve|find [a-z]|solve for [a-z]|factor and solve)( for [a-z])?( if| when)?\s*[:.]?\s*/i, '').replace(/[.?]$/, '')
     if (!/[=<>≤≥]/.test(eq)) {
-      if (/[?]|find|solve|calculate/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
+      if (/[?]|find|solve|calculate|factor|simplif|expand|evaluat|graph|sketch|prove|show that/i.test(line)) out.push({ text: line, why: 'No equation or figure I can check.' })
       continue
     }
     const whole = equationRef(eq)
