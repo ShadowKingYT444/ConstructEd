@@ -8,6 +8,8 @@ export function titleOf(s: Sheet): string {
   if (s.name) return s.name
   const page = build(s.ref)
   const prompt = page.prompt.replace(/\.$/, '')
+  // Several word problems would all have the same name, so each is called by how its story starts.
+  if (page.ref.family === 'story' && prompt.length > 38) return `${prompt.slice(0, 36).replace(/[\s,.]+\S*$/, '')}…`
   return prompt.length <= 38 ? prompt : page.title
 }
 
