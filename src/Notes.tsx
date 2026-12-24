@@ -108,12 +108,12 @@ function One({ point, save, next, leave, last }: { point: Point; save: (had: num
             <>
               <p className="note" role="status">{had === of ? 'You had every key word.' : had ? `You had ${had} of ${plural(of, 'key word')}. The red ones came from your notes.` : said.trim() ? 'None of the key words were there yet, so this one is all borrowed.' : 'That’s fine. Read it through once, then try it without the red.'}{extra}</p>
               {had < of && had > 0 && <p className="fine">I only compare words, not meaning. If you said something in other words, tap the red word and it counts as yours.</p>}
-              <p className="tools">{had < of ? <button className="solid" onClick={() => { save(had, of); setStage('gaps') }}>Lift the red ink</button> : <button className="solid" onClick={() => { close(); next() }}>{last ? 'Finish' : 'Next one'}</button>}</p>
+              <p className="tools">{had < of ? <button className="solid" onClick={() => { save(had, of); setStage('gaps') }}>Take the red words away</button> : <button className="solid" onClick={() => { close(); next() }}>{last ? 'Finish' : 'Next one'}</button>}</p>
             </>
           )}
           {stage === 'gaps' && (
             <>
-              <p className="note" role="status">{tries ? `${plural(left.length, 'word')} still missing. ${left.map((i) => `One starts with “${all[i].text[0]}”`).slice(0, 1)}. One more try.` : 'The red ink is gone. Put the words back from memory.'}</p>
+              <p className="note" role="status">{tries ? `${plural(left.length, 'word')} still missing. ${left.map((i) => `One starts with “${all[i].text[0]}”`).slice(0, 1)}. One more try.` : 'Now put the words back from memory.'}</p>
               <p className="tools"><button className="solid" onClick={check}>Check the gaps</button></p>
             </>
           )}

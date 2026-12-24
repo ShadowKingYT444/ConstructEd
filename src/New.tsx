@@ -53,7 +53,7 @@ function Problems({ book, list, take }: { book: Book; list: Found[]; take: (ref:
 
 /** The whole idea in one click, for someone who has never been here. */
 /** One from each shelf, so the first screen shows the range without a wall of buttons. */
-const few = ['triangle', 'linear', 'story', 'right', 'quadratic', 'chance', 'launch', 'derive'].map((f) => starters.find((r) => r.family === f)!)
+const few = ['triangle', 'linear', 'story', 'chance', 'launch'].map((f) => starters.find((r) => r.family === f)!)
 
 function Idea({ example }: { example: () => void }) {
   const [up, setUp] = useState(false)
@@ -72,8 +72,8 @@ function Idea({ example }: { example: () => void }) {
         <p className="you"><small>you</small><span>x = 9</span></p>
       </div>
       <div>
-        <h2>{up ? 'That’s what happens on the test' : 'Get help, but find out what you really know'}</h2>
-        <p>{up ? 'Take the help away and the lines built on it fall. So you do that one step yourself, on new numbers, and it goes back in your own ink.' : 'Blue is what you wrote. Red is a step someone gave you. See what’s left of the page without it.'}</p>
+        <h2>{up ? 'That’s what happens on the test' : 'Got help? See what you can do without it'}</h2>
+        <p>{up ? 'Take the help away and the lines built on it fall. So you do that one step yourself, on new numbers, and it goes back in your own ink.' : 'Blue is what you wrote. Red is a step someone gave you. Take the red line away and see what’s left.'}</p>
         <p className="tools"><button className="quiet" onClick={() => setUp(!up)}>{up ? 'Put it back' : 'Take the red line away'}</button>{up && <button className="quiet" onClick={example}>See the full example</button>}</p>
       </div>
     </section>

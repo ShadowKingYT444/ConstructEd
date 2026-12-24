@@ -124,8 +124,8 @@ export function Sidebar({ book, view, waiting, go, open, set, learn, forget, edi
           {!list.length && !sets.length && <p className="nothing">{look ? `Nothing matches “${look}”.` : 'Your problems and notes will show up here once you start.'}</p>}
         </div>
         <nav aria-label="Review">
-          <button aria-pressed={view === 'exam'} onClick={() => { go('exam'); close() }}>Exam prep</button>
-          <button className="card-tab" aria-pressed={view === 'card'} onClick={() => { go('card'); close() }}>Loan card{waiting > 0 && <b>{waiting}</b>}</button>
+          <button aria-pressed={view === 'exam'} onClick={() => { go('exam'); close() }}><span>Exam prep<small>A plan and practice tests</small></span></button>
+          <button className="card-tab" aria-pressed={view === 'card'} onClick={() => { go('card'); close() }}><span>Loan card<small>Steps to do on your own</small></span>{waiting > 0 && <b>{waiting}</b>}</button>
         </nav>
       </aside>
     </>

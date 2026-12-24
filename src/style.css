@@ -276,9 +276,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .stamp.small { font-size: 14px; padding: 4px 9px 3px; margin: 0 8px 0 0; border-width: 3px; animation: none; }
 .stamp.open { color: var(--lent); border-color: var(--lent); }
 .empty { margin-top: 26px; padding: 30px 0; border-block: 1.5px solid var(--card-rule); font-size: 18px; max-width: 40em; }
-.counts { display: flex; flex-wrap: wrap; gap: 14px 44px; margin: 26px 0 24px; }
-.counts dt { font-size: 15px; }
-.counts dd { font: 800 26px var(--title); }
+.sum { margin: 22px 0 20px; font-size: 16px; }
 .loan-card footer { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Dialogs */
@@ -360,7 +358,8 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .blocks li { height: 20px; }
   .paper:not(.exam) .work::after { display: none; }
   .tally { font-size: 15px; margin-bottom: 9px; }
-  .desk:not(.is-lifted) .rail h2 { display: none; }
+  .desk:not(.is-lifted) .rail h2 { font-size: 19px; }
+  .desk:not(.untouched) .how, .owes:has(.line input):not(.is-lifted) .rail h2 { display: none; }
   .rail .quiet { min-height: 40px; border: 0; text-decoration: underline; margin: 2px 0 0; }
   .cover { margin: 0 -16px 18px; padding: 16px; flex-direction: column; gap: 12px; }
   .cover h1 { font-size: 30px; }
@@ -374,16 +373,11 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
   .loan-card thead { display: none; }
   /* One loan is one short block: the step and its stamp on top, the facts and the button below. */
   .loan-card table { margin-top: 14px; border-top: 3px double var(--print); }
-  .loan-card tbody tr { display: grid; grid-template: 'step next' auto 'from act' auto 'tries act' 1fr / minmax(0, 1fr) auto; gap: 5px 14px; padding: 14px 0; border-bottom: 1.5px solid var(--card-rule); }
+  .loan-card tbody tr { display: grid; grid-template: 'step act' auto 'next next' auto / minmax(0, 1fr) auto; gap: 5px 14px; padding: 14px 0; border-bottom: 1.5px solid var(--card-rule); }
   .loan-card td, .loan-card td:last-child { padding: 0; border: 0; text-align: left; }
   .loan-card td:nth-child(1) { grid-area: step; }
-  .loan-card td:nth-child(2) { grid-area: from; }
-  .loan-card td:nth-child(3) { grid-area: tries; }
-  .loan-card td:nth-child(4) { grid-area: next; max-width: 9.5em; font-size: 14px; text-align: right; }
-  .loan-card td:nth-child(5) { grid-area: act; align-self: end; }
-  .loan-card td:nth-child(4) .stamp { margin: 0 0 4px 8px; }
-  .loan-card td:nth-child(-n+3)[data-th]::before { content: attr(data-th) ': '; }
-  .counts { gap: 12px 26px; }
+  .loan-card td:nth-child(2) { grid-area: next; font-size: 15px; }
+  .loan-card td:nth-child(3) { grid-area: act; }
   .bring { grid-template-columns: 1fr; gap: 26px; }
   .dialog { padding: 18px 16px 24px; }
   .pasted li { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -663,7 +657,7 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 .one .said { font-size: 20px; line-height: 2.1; max-width: 62ch; }
 .one .said .you { font: 400 28px/1 var(--hand-you); color: var(--you); }
 .one .said .lent { padding: 0; border: 0; background: none; font: 700 29px/1 var(--hand-lent); color: var(--lent); }
-.one .said button.lent { cursor: pointer; border-bottom: 1.5px dotted var(--lent); }
+.one .said button.lent { margin-right: 5px; cursor: pointer; border-bottom: 1.5px dotted var(--lent); }
 .one .said button.lent:hover { background: #ffffff; border-bottom-style: solid; }
 .gap { position: relative; display: inline-block; }
 .gap input { height: 38px; padding: 0 6px; border: 0; border-bottom: 2px solid var(--print); background: #e3edf2; font: 400 26px/1 var(--hand-you); color: var(--you); }
@@ -719,3 +713,21 @@ summary { margin-top: 14px; font-weight: 600; cursor: pointer; }
 .board .gap { fill: none; stroke: var(--lent); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .board .group { fill: none; stroke: var(--print); stroke-width: 3.5; }
 .board .solid-line.wide { stroke-width: 4; }
+
+/* The panel keeps the three stages in sight and marks the one you are in. */
+.how li { color: var(--soft); }
+.how li[aria-current] { color: var(--print); font-weight: 600; }
+.how li[aria-current]::before { left: -3px; width: 21px; height: 21px; margin-top: 1px; border-radius: 50%; background: var(--print); color: #fff; font: 700 13px/21px var(--type); text-align: center; }
+.rail .blocks + .how { margin-top: 14px; }
+/* A laptop has these keys already. Only the ones it lacks are shown there. */
+@media (min-width: 821px) and (pointer: fine) { .keys .typed { display: none; } }
+.shelf nav small { display: block; margin-top: 1px; font-weight: 400; font-size: 13px; color: var(--soft); }
+.shelf nav button { padding-block: 7px; }
+.loan-card td b { font-size: 17px; }
+.loan-card td .link { display: block; }
+.loan-card .tries { margin-left: 10px; }
+@media (max-width: 820px) {
+  .untouched .how li { padding-left: 25px; }
+  .untouched .how li::before { left: 4px; }
+  .how li[aria-current]::before, .untouched .how li[aria-current]::before { left: 0; width: 18px; height: 18px; font-size: 12px; line-height: 18px; }
+}

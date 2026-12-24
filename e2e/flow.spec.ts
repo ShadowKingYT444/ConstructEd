@@ -45,7 +45,7 @@ test('a study guide ticks its own topics, and a missed question says why and lea
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.getByRole('button', { name: /^Threads/ }).click()
-  await page.getByRole('button', { name: 'Exam prep', exact: true }).click()
+  await page.getByRole('button', { name: /^Exam prep/ }).click()
   await page.getByLabel('Add a study guide').setInputFiles('e2e/files/sheet.docx')
   await expect(page.getByText('so I ticked Solve for x, Solve a quadratic')).toBeVisible()
   await expect(page.getByLabel('Solve a quadratic')).toBeChecked()

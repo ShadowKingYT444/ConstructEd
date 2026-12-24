@@ -85,8 +85,17 @@ test('strokes are measured, not guessed', () => {
 test('small talk is free, and the Moon gets a real answer', () => {
   assert.equal(answer(page('launch'), 'ok thanks').offer, undefined)
   assert.match(answer(page('launch'), 'what happens on the moon?').say, /1\.62.*6 times as long/)
-  assert.equal(answer(page('triangle'), 'how do i start').offer, true)
-  assert.match(answer(page('triangle'), 'who won the world cup?').say, /won’t guess/)
+  const [t, first] = [page('triangle'), page('triangle').moves[0]]
+  assert.equal(answer(t, 'how do i start', undefined, first).offer, true)
+  // Someone who is lost gets a question to think about, and the second time something else.
+  const lost = answer(t, 'i dont get it', undefined, first).say
+  assert.ok(lost.includes(first.nudge))
+  assert.match(answer(t, 'still confused', undefined, first, undefined, [lost]).say, /Tell me the idea/)
+  assert.match(answer(t, 'just give me the answer', undefined, first).say, /Draw it for me.*alone, with new numbers/)
+  // 12 is the height, not the area that the problem asks for.
+  assert.match(answer(t, 'is it 12?', undefined, first).say, /12 is right for h.*not the final answer/)
+  assert.match(answer(t, 'is it 60?', undefined, first).say, /^Yes/)
+  assert.match(answer(page('triangle'), 'who won the world cup?').say, /rather not guess/)
 })
 
 test('the wrong verdicts the first judge found stay fixed', () => {
@@ -159,7 +168,7 @@ test('a question with a claim in it gets checked, and a why gets a reason', () =
   assert.match(ask('triangle', 'is it 60?', 3), /^Yes/)
   assert.match(ask('triangle', 'why do we divide by 2?'), /half of that box/)
   assert.match(ask('triangle', 'what is the area of a circle?'), /part of this problem/)
-  assert.match(ask('launch', 'should i use sin or cos?', 1), /Let this decide it/)
+  assert.match(ask('launch', 'should i use sin or cos?', 1), /This should help you decide/)
   assert.match(ask('launch', 'why sin and not cos?', 1), /./)
   assert.match(ask('percent', 'why cant i just add 20% back?'), /different number/)
   assert.match(ask('linear', 'why does the sign change?'), /doesn’t jump/)

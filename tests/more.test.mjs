@@ -111,7 +111,7 @@ test('free questions on the new pages get a check or a meaning, and never the hi
   assert.match(say(page('fraction'), 'is it 12?'), /^No\. 5 doesn’t go into 12/)
   assert.doesNotMatch(say(page('factor'), 'is 1 and 10 right?'), /^Yes/)
   assert.match(say(page('expand'), 'what does expand mean?'), /multiply out/)
-  assert.match(say(page('formula', 'off'), 'what is 25% of 40?'), /I check it for free/)
+  assert.match(say(page('formula', 'off'), 'what is 25% of 40?'), /I’ll check it/)
 })
 test('a reply to a wrong line does not print the result of the step', () => {
   const circle = build(starters.find((s) => s.p.k === 'circle'))

@@ -53,7 +53,7 @@ export function ExamPrep({ book, edit, take, doTask, open, setOpen }: Props) {
       </section>
       {left > 1 && (
         <section>
-          <h2>The days after</h2>
+          <h2>After today</h2>
           <ol className="ahead">{days.slice(1).map((d) => <li key={d.t}><b>{nice(d.t)}</b><span>{d.tasks.map((t) => (t.kind === 'topic' ? t.topic!.title : t.kind === 'notes' ? t.text.replace(/^Write (.*) from memory$/, (_, x: string) => x[0].toUpperCase() + x.slice(1)) : t.kind === 'test' ? 'Practice test' : `Borrowed step: ${build(t.loan!.ref).title}`)).join(', ') || 'Nothing planned. Rest, or get ahead.'}</span></li>)}</ol>
           <p className="fine">Topics come back after a gap on purpose. Having to remember them is what makes them stick. The list changes as you work.</p>
         </section>
@@ -69,6 +69,9 @@ export function ExamPrep({ book, edit, take, doTask, open, setOpen }: Props) {
   )
 }
 
+/** What someone with no work in the app yet is most likely to need. */
+const common = ['linear', 'quadratic', 'story', 'right', 'triangle', 'percent', 'fractions', 'chance'].flatMap((f) => { const r = starters.find((s) => s.family === f); return r ? [topicOf(r)] : [] })
+
 function Setup({ book, edit, done }: { book: Book; edit: Props['edit']; done: () => void }) {
   const met = topics({ ...book, exam: undefined })
   const sets = (book.notes ?? []).map((s) => ({ key: `notes.${s.id}`, title: s.name }))
@@ -76,6 +79,9 @@ function Setup({ book, edit, done }: { book: Book; edit: Props['edit']; done: ()
   const [name, setName] = useState(book.exam?.name ?? '')
   const [day, setDay] = useState(book.exam?.day ?? '')
   const [keys, setKeys] = useState<string[]>(book.exam?.keys ?? [...met, ...sets].map((t) => t.key))
+  // Topics from the student's own work and from their study guide are in sight. The rest is one tap away.
+  const [near, setNear] = useState<string[]>(() => [...met.map((t) => t.key), ...(book.exam?.keys ?? [])])
+  const upFront = all.filter((t) => near.includes(t.key) || (!met.length && common.includes(t.key)))
   const pick = useRef<HTMLInputElement>(null)
   const [said, setSaid] = useState<{ bad?: boolean; text: string } | null>(null)
   /** Reads a study guide right here, and ticks the topics it is about. */
@@ -100,6 +106,7 @@ function Setup({ book, edit, done }: { book: Book; edit: Props['edit']; done: ()
         const now = [...new Set([...refs, ...names].map(topicOf))]
         edit((b) => ({ ...b, guides: [{ id: uid(), name: file.name, text: text.trim().slice(0, 40_000), t: Date.now() }, ...(b.guides ?? []).filter((g) => g.text !== text.trim().slice(0, 40_000))].slice(0, 12) }))
         setKeys((s) => [...new Set([...s, ...now])])
+        setNear((s) => [...s, ...now])
         const rest = list.length - refs.length
         setSaid({ text: `${refs.length ? `${refs.length === 1 ? 'One problem' : `${refs.length} problems`} in ${file.name}, so I ticked` : `From ${file.name} I ticked`} ${now.map((k) => build([...refs, ...names].find((r) => topicOf(r) === k)!).title).join(', ')}.${rest ? ` There ${rest === 1 ? 'is one more' : `are ${rest} more`} I can’t check yet.` : ''}${learnt}` })
       })
@@ -123,9 +130,12 @@ function Setup({ book, edit, done }: { book: Book; edit: Props['edit']; done: ()
         </p>
         {said && <p className={said.bad ? 'note bad' : 'note'} role="status">{said.text}</p>}
         {sets.length > 0 && <><p className="fine">Your notes</p><div className="chips">{sets.map(chip)}</div></>}
-        {met.length > 0 && <><p className="fine">From your threads and worksheets</p><div className="chips">{all.slice(0, met.length).map(chip)}</div></>}
-        <p className="fine">{met.length ? 'Other topics I can check' : 'Tick what’s on the test'}</p>
-        <div className="chips">{all.slice(met.length).map(chip)}</div>
+        {met.length > 0 && <p className="fine">From your threads and worksheets</p>}
+        <div className="chips">{upFront.map(chip)}</div>
+        <details className="more-kinds">
+          <summary>{met.length ? 'Add another topic' : 'More topics'}</summary>
+          <div className="chips">{all.filter((t) => !upFront.includes(t)).map(chip)}</div>
+        </details>
         <p className="tools">
           <button className="solid" disabled={!day || !keys.length}>Make my plan</button>
           {book.exam && <button type="button" className="link" onClick={done}>Never mind</button>}

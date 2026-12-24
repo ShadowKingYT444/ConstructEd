@@ -30,9 +30,9 @@ export function Keys({ keys, press, erase }: { keys: string[]; press: (k: string
   return (
     <div className="keys" aria-label="Maths keys" style={{ '--row': n > 10 || all.some((k) => k.length > 2) ? half : n, '--half': n > 7 ? half : n } as React.CSSProperties}>
       {all.map((k) => (
-        <button key={k} type="button" onClick={() => press(k === 'or' ? ' or ' : k)}>{k === '√(' ? '√' : k}</button>
+        <button key={k} type="button" className={/^[\w()/=+.,<>-]$/.test(k) ? 'typed' : undefined} onClick={() => press(k === 'or' ? ' or ' : k)}>{k === '√(' ? '√' : k}</button>
       ))}
-      <button type="button" onClick={erase} aria-label="Delete the last character">⌫</button>
+      <button type="button" className="typed" onClick={erase} aria-label="Delete the last character">⌫</button>
     </div>
   )
 }

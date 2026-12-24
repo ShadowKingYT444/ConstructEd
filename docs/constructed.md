@@ -8,7 +8,7 @@ In a [field experiment in high school maths](https://pmc.ncbi.nlm.nih.gov/articl
 
 ## The idea
 
-Treat every hint as a loan. Borrowed steps are written in red on the student's own page. Lift the red ink, and every line that rested on it falls. The student pays the step back by doing only that step, alone, on a new problem. The rest of that problem is already worked out for them. Later the step comes back in a different setting, because knowing it in one kind of question is not yet knowing it.
+Treat every hint as a loan. Borrowed steps are written in red on the student's own page. Take the red away, and every line that rested on it falls. The student pays the step back by doing only that step, alone, on a new problem. The rest of that problem is already worked out for them. Later the step comes back in a different setting, because knowing it in one kind of question is not yet knowing it.
 
 Showing the rest of the problem follows research on worked examples. [Renkl, Atkinson and Große](https://eric.ed.gov/?id=EJ732331) found that students learned most about the steps that had been removed from an example. Here, the step that is removed is the one that student borrowed.
 
@@ -22,13 +22,13 @@ We do not claim to be the first to track help. [Aristotle](https://www.heyaristo
 
 A static web app that works like a chat app, with threads, search and files, but with its own maths reader, a stroke checker for drawn lines, and a dependency graph for each kind of problem. It covers thirty-nine kinds of problem from algebra, word problems, geometry, calculus, probability, percents and physics, and students can type their own equations. The same numbers feed the figure, the tutor's line and the check. A wrong line is answered with a reason or with the student's own number tried in the problem, and never with the right line. No model grades anything, and nothing leaves the browser.
 
-The hardest part was deciding what counts as help. An earlier version marked the whole question as assisted after any chat message, even "ok thanks". Now a question from the tutor is free, small talk is free, and only an idea or a written line is a loan, on one step.
+The hardest part was deciding what counts as help. An earlier version marked the whole question as assisted after any chat message, even "ok thanks". Now a hint is free, small talk is free, and only an idea or a written line is a loan, on one step.
 
 ### Getting ready for a test
 
 A student sets a date and ticks topics, or drops in a study guide and lets the app tick them. Each day gets a short list. Borrowed steps come first, topics return after a gap, and practice tests mix new problems with missing words from the student's notes. A [review of ten study techniques](https://scholars.duke.edu/publication/954654) gave only two of them its highest rating: testing yourself, and spreading practice out. The plan is built from those two.
 
-The same red and blue work for any subject. The student writes a point from memory, and their notes appear with the words they had in blue and the words they missed in red. Then the red is lifted and they put those words back. Code compares words, not meaning, and the page says so. It does catch opposites that swapped places, a missing "not", and near misses such as nitrite for nitrate.
+The same red and blue work for any subject. The student writes a point from memory, and their notes appear with the words they had in blue and the words they missed in red. Then the red goes away and they put those words back. Code compares words, not meaning, and the page says so. It does catch opposites that swapped places, a missing "not", and near misses such as nitrite for nitrate.
 
 ### Checking for understanding
 

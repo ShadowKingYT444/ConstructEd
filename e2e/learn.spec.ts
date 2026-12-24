@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('someone new sees the idea in one click, asks a question, and finds it again later', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'What are you working on?' })).toBeVisible()
-  await page.getByRole('button', { name: 'Take the red line away' }).click()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
   await expect(page.getByText('Take the help away and the lines built on it fall.')).toBeVisible()
   await page.getByLabel('Type or paste a problem').fill('4(x + 3) = 2x + 20')
   await page.keyboard.press('Enter')
@@ -21,7 +21,7 @@ test('a check asks for a guess first, then marks what was built, and stays in th
   await page.goto('/')
   await page.getByText(/^All \d+ kinds of problem/).click()
   await page.getByRole('button', { name: 'Ladder on a wall', exact: true }).click()
-  await page.getByRole('button', { name: 'Check I get it' }).click()
+  await page.getByRole('button', { name: 'Check my understanding' }).click()
   await expect(page.getByRole('button', { name: 'Check it', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Twice as high' }).click()
   await expect(page.getByText('Not quite.')).toBeVisible()
@@ -40,7 +40,7 @@ for (const width of [390, 1440])
     const go = async (name: string) => {
       const drawer = page.getByRole('button', { name: /^Threads/ })
       if (await drawer.isVisible()) await drawer.click()
-      await page.getByRole('button', { name, exact: true }).click()
+      await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
     }
     await page.goto('/')
     await go('Exam prep')

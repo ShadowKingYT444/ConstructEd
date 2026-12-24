@@ -53,16 +53,16 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await expect(page.locator('.note.bad')).toBeVisible()
     await write(page, 'h = 12')
     await write(page, 'A = 1/2 * 10 * 12 = 60')
-    await expect(page.getByText('3 steps are yours. 1 is borrowed.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '3 of 4 steps are yours' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+    await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
     await expect(page.locator('.line.gone')).toHaveCount(1)
     await expect(page.locator('.line.falls')).toHaveCount(2)
-    await expect(page.getByRole('heading', { name: '1 of 4 steps still stands' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Without the help, 1 of 4 steps is left' })).toBeVisible()
     await fits(page)
 
     await page.getByRole('button', { name: 'Do line 2 alone' }).click()
-    await expect(page.getByRole('heading', { name: 'Exam book' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'On your own' })).toBeVisible()
     await expect(page.locator('.exam').getByRole('button', { name: /borrow|idea|for me|ask/i })).toHaveCount(0)
     const [side, base] = (await page.locator('.prompt').innerText()).match(/\d+/g)!.map(Number)
     expect([side, base]).not.toEqual([13, 10])
@@ -91,7 +91,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
 test('a borrowed line on the figure is paid back by drawing, and a slanted line is refused', async ({ page }) => {
   await first(page)
   await page.getByRole('button', { name: /Draw it for me/ }).click()
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
   await page.getByRole('button', { name: 'Do line 1 alone' }).click()
   await draw(page, 0.22)
   await expect(page.locator('.result')).toContainText('What angle does area need?')
@@ -109,7 +109,7 @@ test('small talk borrows nothing, and the Moon question gets the Moon', async ({
     await page.getByRole('button', { name: 'Ask', exact: true }).click()
   }
   await ask('ok thanks')
-  await expect(page.locator('.reply')).toHaveText('You are welcome. Nothing borrowed.')
+  await expect(page.locator('.reply')).toHaveText('You’re welcome!')
   await ask('what happens on the moon?')
   await expect(page.locator('.reply')).toContainText('g is 1.62')
   await expect(page.locator('.card-tab b')).toHaveCount(0)
@@ -137,7 +137,7 @@ test('a paid step comes back the next day', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-23T18:00:00') })
   await first(page)
   await page.getByRole('button', { name: /Draw it for me/ }).click()
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
   await page.getByRole('button', { name: 'Do line 1 alone' }).click()
   await draw(page)
   await page.getByRole('button', { name: 'Tape it into my page' }).click()
@@ -147,7 +147,7 @@ test('a paid step comes back the next day', async ({ page }) => {
   await card(page)
   await page.getByRole('button', { name: 'Check again' }).click()
   // It comes back in another setting, so the same words cannot give the step away.
-  await expect(page.getByText('A new setting.')).toBeVisible()
+  await expect(page.getByText('a new story')).toBeVisible()
   await expect(page.locator('.exam .prompt')).toContainText(/sail|flag/)
   await draw(page)
   await expect(page.getByText('Paid back')).toBeVisible()
@@ -170,9 +170,9 @@ test('the example falls apart in one tap, says what it is, and leaves the loan c
   await first(page)
   await page.getByRole('button', { name: 'See it on an example' }).click()
   await expect(page.getByText('Here’s an example.')).toBeVisible()
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
   await expect(page.locator('.line.falls')).toHaveCount(2)
-  await expect(page.getByRole('heading', { name: 'No step is left standing' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Without the help, nothing is left' })).toBeVisible()
   // The visitor pays the example back with their own line, on new numbers.
   await page.getByRole('button', { name: 'Do line 1 alone' }).click()
   // The numbers are random, so only the bracket is taken apart and the other side is copied.
@@ -188,7 +188,7 @@ test('the example falls apart in one tap, says what it is, and leaves the loan c
   await expect(page.locator('.card-tab b')).toHaveCount(0)
 })
 
-test('a line pasted into the blue pen asks who wrote it, and Back closes the exam book', async ({ page, context }) => {
+test('a line pasted into the blue pen asks who wrote it, and Back leaves the page for one step', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await first(page)
   await page.evaluate(() => navigator.clipboard.writeText('h^2 + 5^2 = 13^2'))
@@ -202,10 +202,10 @@ test('a line pasted into the blue pen asks who wrote it, and Back closes the exa
   await expect(page.getByText('That skips a step.')).toBeVisible()
   await page.getByLabel('Write a line of working').fill('h^2 = 144')
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
   await expect(page.locator('.line.falls')).toHaveCount(1)
   await page.getByRole('button', { name: 'Do line 1 alone' }).click()
-  await expect(page.getByRole('heading', { name: 'Exam book' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'On your own' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Area of a triangle' })).toBeVisible()
 })
@@ -223,7 +223,7 @@ test('an inequality is borrowed, lifted and done again alone on a phone', async 
   await line.press('Enter')
   await expect(page.getByText('This line allows x = 4. With that, the problem says −1 > 1.')).toBeVisible()
   await page.getByRole('button', { name: /Write it for me/ }).click()
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
   await page.getByRole('button', { name: 'Do line 2 alone' }).click()
   const [, k, sign, d] = (await page.locator('.exam').innerText()).match(/You have ([−\d]*)x ([<>≤≥]) ([−\d]+)\. Finish/)!
   const num = (t: string) => Number(t.replace('−', '-') + (/\d/.test(t) ? '' : '1'))
@@ -257,7 +257,7 @@ for (const [name, viewport] of Object.entries({ desktop: { width: 1440, height: 
       await line.fill(text)
       await line.press('Enter')
     }
-    await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+    await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
     await page.waitForTimeout(2300)
     const boxes = await page.locator('.line.falls .ink').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.bottom]))
     expect(boxes).toHaveLength(3)
@@ -296,8 +296,8 @@ test('lines that do not use the borrowed step stay on the page', async ({ page }
   await page.getByRole('button', { name: /Draw it for me/ }).click()
   const line = page.getByLabel('Write a line of working')
   for (const text of ['s = 18', 'A = sqrt(18*5*5*8)', 'A = 60']) { await line.fill(text); await line.press('Enter') }
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
-  await expect(page.getByText('1 of 2 steps still stands')).toBeVisible()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
+  await expect(page.getByText('Without the help, 1 of 2 steps is left')).toBeVisible()
   await expect(page.locator('.line.falls')).toHaveCount(0)
 })
 
@@ -307,7 +307,7 @@ test('a full method that was pasted is paid back with a whole new problem', asyn
   await page.getByRole('button', { name: /Paste an answer/ }).click()
   await page.locator('textarea').first().fill('s = (13 + 13 + 10)/2 = 18\nA = √(18 × 5 × 5 × 8) = √3600 = 60 cm²')
   await page.getByRole('button', { name: /in red/ }).click()
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
   await page.locator('.owed button, .rail button').first().click()
   await expect(page.getByText('Do the whole problem, any way you like.')).toBeVisible()
   const [side, base] = (await page.locator('.exam .prompt').innerText()).match(/\d+/g)!.map(Number)
@@ -334,8 +334,8 @@ test('substitution after a borrowed elimination step stands on its own', async (
   await page.getByRole('button', { name: /Write it for me/ }).click()
   const line = page.getByLabel('Write a line of working')
   for (const text of ['x = y + 1', '2(y + 1) + y = 11', 'y = 3', 'x = 4']) { await line.fill(text); await line.press('Enter') }
-  await page.getByRole('button', { name: 'Lift the borrowed ink' }).click()
-  await expect(page.getByText('2 of 3 steps still stand')).toBeVisible()
+  await page.getByRole('button', { name: /^Take the red lines? away$/ }).click()
+  await expect(page.getByText('Without the help, 2 of 3 steps are left')).toBeVisible()
   await expect(page.locator('.line.falls')).toHaveCount(0)
 })
 

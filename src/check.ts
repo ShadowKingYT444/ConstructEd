@@ -410,11 +410,11 @@ function claimIn(page: Page, q: string) {
 }
 
 /** `refused` is the line that is still in the box because it was not true. */
-export function answer(page: Page, question: string, lastDone?: string, next?: Move, refused?: { line: string; note: string }): Reply {
+export function answer(page: Page, question: string, lastDone?: string, next?: Move, refused?: { line: string; note: string }, before: string[] = []): Reply {
   question = question.slice(0, 300)
   const asked = question.trim().toLowerCase()
   if (/\bwrong\b|mistake|\berror\b|\bwhy (?:not|isn.?t|is (?:it|that|this) not)\b/.test(asked) && !/\d/.test(asked)) return { say: refused ? `You wrote ${refused.line.replace(/-/g, '−')}. ${refused.note}` : 'Nothing on the page is wrong. A line that isn’t true stays in the box, with the reason under it.' }
-  const reply = respond(page, question.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/−/g, '-'), lastDone, next)
+  const reply = respond(page, question.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/−/g, '-'), lastDone, next, before)
   return page.say ? { ...reply, say: page.say(reply.say) } : reply
 }
 
@@ -460,9 +460,13 @@ function lineIn(page: Page, q: string): string | undefined {
   } catch { return }
 }
 
-function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
+function respond(page: Page, q: string, lastDone?: string, next?: Move, before: string[] = []): Reply {
   if (/^(ok(ay)?|thanks?|thank you|thx|ty|cool|nice|got it|great|yes|yep|no|hi|hey|hello|lol|sure|alright|i see|oh)\b/.test(q) && q.split(/\s+/).length <= 5 && !/how|what|why|\?/.test(q))
-    return { say: 'You are welcome. Nothing borrowed.' }
+    return { say: /thank|thx|\bty\b/.test(q) ? 'You’re welcome!' : /^(hi|hey|hello)\b/.test(q) ? 'Hi! Write a line when you’re ready, or tell me where you’re stuck.' : 'OK. Write your next line when you’re ready.' }
+  // A hint is a question back. When it has been asked and didn't help, the next thing to offer is the idea.
+  const think = (lead: string): Reply => !next ? { say: 'This page is finished. Take the red away, or start a new problem.' }
+    : before.some((t) => t.includes(next.nudge)) ? { say: 'Then I’ll explain it. Press “Tell me the idea”. It counts as borrowed, so you’ll get to try the step alone later.', offer: true }
+    : { say: `${lead} ${next.nudge}`, offer: true }
   // What a word means is free. "What is the area?" on a page about an area asks for the answer.
   const word = meaning(q)
   if (word && !(word.the && page.names.some(([p]) => q.replace(/^.*\bthe /, '').match(p)?.index === 0))) {
@@ -495,7 +499,7 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (/^(?:is|will|can|could) (?:it|x|h|t|the answer|that) (?:be )?(?:an? )?(?:negative|positive|fraction|decimal|whole|bigger|smaller|big|small|zero)/.test(q)) return { say: 'It can be any number that makes the first line true. When you have one, put it back in there and see.' }
   if (page.ref.family === 'quadratic' && /divid\w* .*\bx\b/.test(q)) return { say: 'Only when x can’t be 0. If x could be 0, dividing by it loses an answer.' }
   // "Do I subtract 4?" may always be tried.
-  if (/linear|quadratic|system/.test(page.ref.family) && /^(?:so )?(?:should|do|can|could|may|must) (?:i|we|you) (?:first )?(?:add|subtract|take|move|bring)\b/.test(q)) return { say: 'You may always do that, as long as both sides get the same. Write the line you get, and I check it for free.' }
+  if (/linear|quadratic|system/.test(page.ref.family) && /^(?:so )?(?:should|do|can|could|may|must) (?:i|we|you) (?:first )?(?:add|subtract|take|move|bring)\b/.test(q)) return { say: 'You can always do that, as long as you do the same to both sides. Write the line you get and I’ll check it.' }
   const bottom = page.common && q.match(/^(?:so )?(?:is|could|would|should|can) (?:it|this|that|the (?:common |new |same )?(?:bottom(?: number)?|denominator))(?: be)? ?(\d+)\s*\??$/)?.[1]
   if (bottom) return { say: page.common!(Number(bottom)) }
   const world = Object.keys(worlds).find((w) => q.includes(w))
@@ -508,7 +512,7 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
   if (off && !page.prompt.toLowerCase().includes(off)) return { say: 'That isn’t part of this problem, and I only answer what I can check here.' }
   const why = /\bwhy\b|how come|reason/.test(q)
   // "should I use sine or cosine?" asks for the decision itself. A question back is free, the decision is a loan.
-  if (next && !why && /\b(should|do|can|could|shall) i\b.*\b(or|use|add|subtract|divide|multiply|square)\b|\bwhich\b|^(sin|cos|add|subtract).* or /.test(q) && !/\d/.test(q)) return { say: `Let this decide it: ${next.nudge}` }
+  if (next && !why && /\b(should|do|can|could|shall) i\b.*\b(or|use|add|subtract|divide|multiply|square)\b|\bwhich\b|^(sin|cos|add|subtract).* or /.test(q) && !/\d/.test(q)) return think('This should help you decide.')
   const fact = page.facts.find(([p]) => p.test(q))?.[1]
   // "is h 12?" and "why can't I use 13 as the height?" are claims, and checking a claim is free.
   const claim = claimIn(page, q)
@@ -529,6 +533,13 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
     if (!claim.name && mark.status !== 'ok' && unknown) mark = judgeLine(page, `${unknown} = ${claim.number}`)
     if (mark.status === 'work' && /^(True.*[.] |That’s (?:true.*[.] |the edge))/.test(mark.note) && !/already|I’ll keep/.test(mark.note)) return { say: mark.note }
     const yes = mark.status === 'ok' || mark.status === 'work'
+    if (yes && !why && !claim.name) {
+      // "Is it 12?" may be about a number on the way there, so the reply says which one it is.
+      const letters = page.moves.flatMap((m) => m.ink.match(/^([a-z]\w*) ?=/i)?.[1] ?? [])
+      const fits = (l?: string) => !!l && /ok|work/.test(judgeLine(page, `${l} = ${claim.number}`).status)
+      const on = fits(letters.at(-1)) ? undefined : letters.find(fits)
+      if (on) return { say: `${claim.number} is right for ${on}, but it’s not the final answer yet. Write it as a line and it goes on your page.` }
+    }
     if (yes && !why) return { say: `Yes, ${claim.name ? said : `${claim.number} fits`}. Write it as a line to put it on the page.` }
     if (yes) return { say: page.moves.find((m) => m.id === mark.move)?.why ?? 'Because it makes the line you started from true.' }
     if (mark.status !== 'huh') {
@@ -537,8 +548,9 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
       return { say: why ? because : `No. ${because}` }
     }
   }
-  if (/(is|am|are).*(right|correct|true|ok)\b|check/.test(q)) return { say: 'Every line gets checked as you write it. A tick means it is true, and a false line never gets on the page.' }
-  if (/^(what('?s| is| are)?|how much is|how many|calculate|work out)\b.*\d/.test(q) && /\d ?(%|percent|[-+*x×·÷/^])|times|plus|minus|squared|cubed|root|decimal|\b(lcm|gcd|gcf|hcf|sin|cos|tan)\b/.test(q) && !(page.whole ? /answer|mean/ : /x ?[-+=]|answer|mean/).test(q)) return { say: 'That is a sum you can do here. Write it as a line with your result after an equals sign, and I check it for free.' }
+  if (/\b(how|can)\b.*\b(know|tell|check|sure|make sure)\b/.test(q)) return { say: /linear|quadratic|turn|system/.test(page.ref.family) ? 'Put your answer back into the problem and work out both sides. If they match, it’s right. You can also write the line here, and I’ll check it.' : 'Write it as a line and press “Check line”. If it isn’t true, I’ll tell you why.' }
+  if (/(is|am|are).*(right|correct|true|ok)\b|check/.test(q)) return { say: 'I check every line as you write it. A tick means it’s true. If it isn’t, I’ll tell you why.' }
+  if (/^(what('?s| is| are)?|how much is|how many|calculate|work out)\b.*\d/.test(q) && /\d ?(%|percent|[-+*x×·÷/^])|times|plus|minus|squared|cubed|root|decimal|\b(lcm|gcd|gcf|hcf|sin|cos|tan)\b/.test(q) && !(page.whole ? /answer|mean/ : /x ?[-+=]|answer|mean/).test(q)) return { say: 'You can work that out right here. Write it with your result after an equals sign, and I’ll check it.' }
   const asksHow = /formula|\bhow (do|can|should|would|to)\b/.test(q)
   if (!asksHow && !why && /what('?s| is| does| are|s)?\b|mean|define|remind/.test(q)) {
     const term = page.terms.find(([p]) => p.test(q)) ?? words.find(([p]) => p.test(q))
@@ -548,11 +560,13 @@ function respond(page: Page, q: string, lastDone?: string, next?: Move): Reply {
     if (fact) return { say: fact }
     const m = page.moves.find((x) => x.id === lastDone)
     if (m) return { say: `About “${m.name.toLowerCase()}”: ${m.why}` }
-    if (next) return { say: `This question gets at it: ${next.nudge}` }
+    if (next && !/don'?t (know|get|understand)/.test(q)) return think('Think about this first.')
   }
-  if (/help|hint|stuck|how (do|can|should|would|to)|next|what (do|should|now)|don'?t (know|get|understand)|idk|solve|answer|show me|start|explain|formula/.test(q))
-    return { say: 'I can help with this step. Pick how much, and it goes on your loan card.', offer: true }
+  // "Just tell me" is a fair thing to ask. It costs a step, and the reply says so.
+  if (next && /(give|tell|show) me|\bfor me\b|\banswer\b|^solve/.test(q)) return { say: `OK. Press “${next.ink === 'draw' ? 'Draw it for me' : 'Write it for me'}” and the next line goes on your page in red. Later you’ll do that one step alone, with new numbers.`, offer: true }
+  if (/help|hint|stuck|confus|\blost\b|\bhard\b|difficult|no (idea|clue|sense)|don'?t (know|get|understand)|idk/.test(q)) return think('No problem, let’s slow down.')
+  if (/how (do|can|should|would|to)|next|first|what (do|should|now)|solve|start|begin|explain|formula/.test(q)) return think('Start with this.')
   if (fact) return { say: fact }
-  if (next && page.terms.some(([p]) => p.test(q))) return { say: `This question gets at it: ${next.nudge}` }
-  return { say: 'I can’t answer that one reliably, so I won’t guess. I can help with the next step, or explain a line you wrote.', offer: true }
+  if (next && page.terms.some(([p]) => p.test(q))) return think('Think about this first.')
+  return { say: 'I’m not sure about that one, and I’d rather not guess. Ask me about this step, or about a line on your page.', offer: true }
 }

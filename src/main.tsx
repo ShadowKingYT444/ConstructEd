@@ -211,7 +211,7 @@ function App() {
         </button>
         {shared ? <p className="shared">A page shared with you</p> : (
           <nav>
-            {loan ? <button onClick={() => leave(loan.sheet)}>Leave the exam book</button> : demo ? null : <button onClick={() => go('new')}>New problem</button>}
+            {loan ? <button onClick={() => leave(loan.sheet)}>Do it later</button> : demo ? null : <button onClick={() => go('new')}>New problem</button>}
           </nav>
         )}
       </header>
@@ -240,7 +240,7 @@ function App() {
             <p>
               {back ? <><b>That’s the whole idea.</b> You did the missing step yourself, so the page holds together again. Your own problems work the same way.</>
               : demo.sheets[0].lifted ? <><b>One borrowed line was holding up two of yours.</b> Now do that step yourself, on new numbers.</>
-              : <><b>Here’s an example.</b> The blue lines are the student’s, and the red one was written for them. Lift the red ink and watch what happens to the blue.</>}
+              : <><b>Here’s an example.</b> A student wrote the blue lines. The red one was written for them. Take it away and watch the blue ones.</>}
             </p>
             <button className={back ? 'solid' : 'quiet'} onClick={() => setDemo(null)}>Now let me try</button>
           </div>

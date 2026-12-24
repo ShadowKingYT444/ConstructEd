@@ -45,7 +45,6 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   const [question, setQuestion] = useState('')
   const [helper, setHelper] = useState(false)
   const [paste, setPaste] = useState(false)
-  const [upTo, setUpTo] = useState<number | null>(null)
   const [pasted, setPasted] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
@@ -82,11 +81,6 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   const idea = next && loanFor(next.id)
   const by: 'you' | From = helper ? 'helper' : 'you'
 
-  useEffect(() => {
-    if (upTo === null || upTo >= sheet.entries.length) return
-    const timer = setTimeout(() => setUpTo(upTo + 1), 900)
-    return () => clearTimeout(timer)
-  }, [upTo, sheet.entries.length])
   // Lines that lose their support drop into a heap at the foot of the page.
   const lines = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
@@ -144,7 +138,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
     if (count.current !== sheet.entries.length && innerWidth <= 820 && !sheet.lifted) input.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     count.current = sheet.entries.length
   }, [sheet.entries.length]) // eslint-disable-line
-  const shown = upTo === null ? sheet.entries : sheet.entries.slice(0, upTo)
+  const shown = sheet.entries
 
   const update = (change: (s: Sheet) => Sheet, after: (b: Book) => Book = (b) => b) =>
     edit((b) => after({ ...b, sheets: b.sheets.map((s) => (s.id === sheet.id ? change(s) : s)) }))
@@ -244,6 +238,11 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
   const mine = taken.filter((s) => s.state === 'you' || s.state === 'paid').length
   const stand = taken.filter((s) => !owedMoves.has(s.id) && !falls.has(s.id)).length
 
+  const takeAway = onPage.length > 1 ? 'Take the red lines away' : 'Take the red line away'
+  const total = lifted || !next ? taken.length : page.moves.length
+  const over = taken.length > 0 && !next && !onPage.length
+  // Where the student is: working, looking at what is left, or doing the missing step alone.
+  const stage = lifted ? 2 : onPage.length && !next ? 1 : 0
   const meter = (
     <ol className="blocks">
       {/* Another full method has no use for the usual steps, so only the steps it took are shown. */}
@@ -266,7 +265,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
         {page.figure && (
           <div className="fig-wrap">
             <Figure page={page} marks={marks} onStroke={readOnly || lifted || page.moves[0].ink !== 'draw' ? undefined : stroke} />
-            {drawLoan && paid(drawLoan) && upTo === null && <div className={`taped ${page.figure.kind}`}><Slip loan={drawLoan} /></div>}
+            {drawLoan && paid(drawLoan) && <div className={`taped ${page.figure.kind}`}><Slip loan={drawLoan} /></div>}
             {!readOnly && !lifted && page.moves[0].ink === 'draw' && !doneMoves(sheet).includes('draw') && <p className="caption">Draw on the figure. Drag, or tap two points.</p>}
           </div>
         )}
@@ -317,7 +316,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           {!next && !lifted && by === 'you' && taken.length > 0 && (
             <div className="solved">
               <b>{onPage.length ? 'Finished, with some help' : 'Solved'}</b>
-              {onPage.length ? `${onPage.length === 1 ? 'One step on this page is' : `${onPage.length} steps on this page are`} borrowed. Lift the red ink and see what’s left.` : proof(page) ?? 'Every step that counts is on the page.'}
+              {onPage.length ? `${onPage.length === 1 ? 'One step on this page is' : `${onPage.length} steps on this page are`} borrowed. ${takeAway} and see what’s left.` : proof(page) ?? 'Every step that counts is on the page.'}
             </div>
           )}
           {note?.bad && slips > 1 && !readOnly && !sheet.checks?.length && <p className="note try">Not clicking yet? <button className="link" onClick={() => check(/bracket/.test(note.text) && /^(linear|inequality|expand)$/.test(page.ref.family) ? 'reach' : undefined)}>Play with the idea for a minute</button>, then come back to this line.</p>}
@@ -335,7 +334,7 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                 <h2>Stuck on this step?</h2>
                 {aside && <p className="fine">{aside}</p>}
                 <div className="help-row">
-                  <button onClick={() => help('nudge')} disabled={!!nudged || !!idea}><b>Ask me a question</b><small>free</small></button>
+                  <button onClick={() => help('nudge')} disabled={!!nudged || !!idea}><b>Give me a hint</b><small>free</small></button>
                   <button onClick={() => help('idea')} disabled={!!idea}><b>Tell me the idea</b><small className="lent-text">borrowed</small></button>
                   <button onClick={() => help('ink')}><b>{next.ink === 'draw' ? 'Draw it for me' : 'Write it for me'}</b><small className="lent-text">borrowed</small></button>
                 </div>
@@ -350,13 +349,13 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
                   onSubmit={(e) => {
                     e.preventDefault()
                     if (!question.trim()) return
-                    const back = answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move, next, note?.bad && draft.trim() ? { line: draft.trim(), note: note.text } : undefined)
+                    const back = answer(page, question, [...sheet.entries].reverse().find((x) => x.move)?.move, next, note?.bad && draft.trim() ? { line: draft.trim(), note: note.text } : undefined, [...talk.filter((m) => m.by === 'tutor').map((m) => m.text), ...(nudged ? [next.nudge] : [])])
                     const t = Date.now()
                     update((s) => ({ ...s, talk: [...(s.talk ?? []), { t, by: 'you' as const, text: question.trim().slice(0, 400) }, { t, by: 'tutor' as const, text: back.say }].slice(-60) }))
                     setQuestion('')
                   }}
                 >
-                  <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Or type a question" aria-label="Ask about this page" />
+                  <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Or ask your own question" aria-label="Ask about this page" />
                   <button>Ask</button>
                 </form>
                 <div className="others">
@@ -377,29 +376,31 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
       </article>
 
       <aside className="rail" aria-label="Whose ink is on this page">
-        <h2>{lifted ? (stand ? `${stand} of ${taken.length} steps still ${stand === 1 ? 'stands' : 'stand'}` : 'No step is left standing') : 'Whose ink is this?'}</h2>
-        {meter}
-        {!taken.length && (
+        <h2>{lifted ? (stand ? `Without the help, ${stand} of ${total} steps ${stand === 1 ? 'is' : 'are'} left` : 'Without the help, nothing is left') : !taken.length ? 'How it works' : over ? 'All your own work' : next ? `${mine + head.length + onPage.length} of ${total} steps done` : `${mine} of ${total} steps ${mine === 1 ? 'is' : 'are'} yours`}</h2>
+        {taken.length > 0 && meter}
+        {!over && (
           <ol className="how">
-            <li>Work in <b className="you-text">blue ink.</b></li>
-            <li>Stuck? Borrow one step in <b className="lent-text">red ink.</b></li>
-            <li>Then lift the red ink, see which of your lines fall, and do that one step yourself on a new problem.</li>
+            {[
+              <>Write your work in <b className="you-text">blue.</b> Stuck? Get one step in <b className="lent-text">red.</b></>,
+              <>Take the red away and see what’s left.</>,
+              <>Do that step alone, with new numbers.</>,
+            ].map((text, i) => <li key={i} aria-current={i === stage ? 'step' : undefined}>{text}</li>)}
           </ol>
         )}
-        {!taken.length && example && <button className="solid big" onClick={example}>See it on an example</button>}
-        {!lifted && taken.length > 0 && (
+        {!taken.length && example && <button className="quiet" onClick={example}>See it on an example</button>}
+        {!lifted && taken.length > 0 && (next || !onPage.length) && (
           <p className="tally">
-            {whose(!onPage.length ? (readOnly && alone ? 'Nothing on this page is borrowed anymore.' : next ? `${mine + head.length} of ${page.moves.length} steps so far, all yours.`
+            {whose(!onPage.length ? (readOnly && alone ? 'Nothing on this page is borrowed anymore.' : next ? 'All yours so far.'
             : way ? `Done, and every line is yours. ${way}`
             : taken.length + head.length < page.moves.length ? 'Done, and the answer is yours. The page doesn’t show how you got it, so add a line if your teacher wants to see your working.'
             : head.length ? `Done, and every line is yours. You did ${head.length} ${head.length === 1 ? 'step' : 'steps'} in your head.`
-            : 'Done, and every step is yours. There’s no red ink to lift.')
-            : `${mine === 0 ? 'None of the steps is yours yet' : `${mine} ${mine === 1 ? 'step is' : 'steps are'} yours`}. ${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
+            : 'Done, and every step is yours.')
+            : `${onPage.length} ${onPage.length === 1 ? 'is' : 'are'} borrowed.`)}
           </p>
         )}
         {lifted && <p className="tally">{whose(!sheet.entries.some((e) => e.by === 'you' && e.move) ? 'Every step here was borrowed, so there was nothing of yours left to fall.' : falls.size && taken.some((s) => falls.has(s.id) && sheet.entries.some((e) => e.by === 'you' && e.move === s.id)) ? 'The lines that fell were built on the borrowed one. Your arithmetic was fine, but it started from a step you didn’t do yourself.' : wayBy === 'you' || onPage.every((l) => held.includes(l.move)) ? 'Your answer still stands, because you never used the borrowed line. It stays on your card until you can do it.' : 'This is your page without the help. On a test, that gap is where you’d get stuck.')}</p>}
         {!lifted && sheet.entries.some((e) => e.status === 'work') && <p className="fine key">Lines marked <b>working</b> are right too. They just don’t finish a step on their own.</p>}
-        {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null); setUpTo(null) }}>Lift the borrowed ink</button>}
+        {onPage.length > 0 && !lifted && <button className="solid big" onClick={() => { update((s) => ({ ...s, lifted: true })); setNote(null) }}>{takeAway}</button>}
         {lifted && (
           <ul className="owed">
             {onPage.map((l, i) => (
@@ -416,9 +417,8 @@ export function SheetView({ book, sheet, edit, alone, newPage, after, example, r
           </>
         )}
         {!next && !owed.length && !readOnly && !after && <button className="solid big" onClick={newPage}>Start a new problem</button>}
-        {!readOnly && !lifted && sheet.checks?.at(-1)?.ok !== false && <button className={!next && !owed.length && !sheet.checks?.length ? 'quiet big' : 'quiet'} onClick={() => check()}>{sheet.checks?.length ? 'Another check' : 'Check I get it'}</button>}
-        {lifted && <button className="quiet" onClick={() => update((s) => ({ ...s, lifted: false }))}>Put the ink back</button>}
-        {sheet.entries.length > 1 && !lifted && upTo !== -1 && <button className="quiet" onClick={() => setUpTo(upTo === null || upTo >= sheet.entries.length ? 0 : null)}>{upTo !== null && upTo < sheet.entries.length ? 'Stop the replay' : 'Replay this page'}</button>}
+        {!readOnly && !lifted && sheet.checks?.at(-1)?.ok !== false && <button className={!next && !owed.length && !sheet.checks?.length ? 'quiet big' : 'quiet'} onClick={() => check()}>{sheet.checks?.length ? 'Another check' : 'Check my understanding'}</button>}
+        {lifted && <button className="quiet" onClick={() => update((s) => ({ ...s, lifted: false }))}>Put it back</button>}
       </aside>
       {paste && (
         <PasteBox

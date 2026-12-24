@@ -2,7 +2,7 @@
 import { gapsFrom, known, like } from './notes.ts'
 import { build, fresh, starters, xNames } from './pages.ts'
 import type { Ref } from './pages.ts'
-import { doneMoves, isDue, loansOn, paid, uid } from './book.ts'
+import { doneMoves, isDue, loansOn, paid, uid, lineOf } from './book.ts'
 import type { Book, Loan, Mock, Sheet } from './book.ts'
 import { isName, readLine, same, value } from './math.ts'
 import { shapeOf } from './turn.ts'
@@ -49,6 +49,13 @@ export type Task = { id: string; kind: 'loan' | 'topic' | 'test' | 'notes'; text
 export const notesOn = (b: Book) => (b.notes ?? []).filter((n) => b.exam?.keys.includes(`notes.${n.id}`)).sort((x, y) => known(x) / x.points.length - known(y) / y.points.length)
 export type Day = { t: number; tasks: Task[] }
 /** One list for each day until the test. Topics rotate, so each one comes back after a gap instead of all at once. */
+/** Two borrowed lines of one problem are two tasks, so each says which line it is. */
+const borrowed = (b: Book, l: Loan) => {
+  const from = b.sheets.find((s) => s.id === l.sheet)
+  const line = from && !l.whole ? lineOf(from, l.move) : 0
+  return `Do ${line ? `line ${line} of ` : ''}“${titleOf(from ?? ({ ref: l.ref } as Sheet))}” alone`
+}
+
 export function plan(b: Book, now = Date.now()): Day[] {
   if (!b.exam) return []
   const left = daysLeft(b.exam.day, now)
@@ -61,7 +68,7 @@ export function plan(b: Book, now = Date.now()): Day[] {
     const t = dawn(now + 0) + i * DAY + DAY / 2
     const tasks: Task[] = []
     const step = (l: Loan) => ({ id: l.id, kind: 'loan' as const, loan: l, done: false })
-    for (const l of owed.slice(i * 3, i * 3 + 3)) tasks.push({ ...step(l), text: `Do your borrowed step from “${titleOf({ ref: l.ref } as Sheet)}” alone`, why: 'Someone wrote this one for you' })
+    for (const l of owed.slice(i * 3, i * 3 + 3)) tasks.push({ ...step(l), text: borrowed(b, l), why: 'You had help with this one' })
     for (const l of mine.filter((l) => paid(l) && (i ? dawn(l.due) === dawn(t) : isDue(l, now)))) tasks.push({ ...step(l), text: `Try a step from “${build(l.ref).title}” again`, why: 'You could do it a while ago. Can you still?' })
     // The day before, a full practice test comes first. After that, every third day or so.
     const test = left > 0 && [1, 4, 8, 12].includes(left - i)
@@ -73,7 +80,7 @@ export function plan(b: Book, now = Date.now()): Day[] {
       const back = s.points.filter((p) => p.tries.length && (i ? dawn(p.due) === dawn(t) : p.due <= now)).length
       const share = Math.min(8, Math.ceil((fresh + did) / Math.max(1, left - 1)))
       const todo = i ? (i * share < fresh ? share : 0) + back : Math.max(0, share - did) + back
-      if (todo || did) tasks.push({ id: `notes.${s.id}`, kind: 'notes', notes: s.id, text: `Write ${todo === 1 ? 'one point' : `${todo || did} points`} from “${s.name}” from memory`, why: back ? 'Some of these are back for another look' : 'What you can write down, you know', done: !todo })
+      if (todo || did) tasks.push({ id: `notes.${s.id}`, kind: 'notes', notes: s.id, text: `Write ${todo === 1 ? 'one point' : `${todo || did} points`} from “${s.name}” from memory`, why: back ? 'Some of these are back for another look' : 'To see what you still know', done: !todo })
     }
     const n = Math.min(list.length, Math.max(0, (test ? 3 : 4) - tasks.length))
     for (let j = 0; j < n; j++) {

@@ -92,8 +92,8 @@ export function Alone({ loan, save, leave, example }: { loan: Loan; save: (l: Lo
       <article className={`paper exam ${f ? 'has-figure' : ''}`}>
         <header className="cover">
           <div>
-            <h1>Exam book</h1>
-            <p>{loan.whole ? 'One problem' : 'One step'}. {told ? 'A new setting' : 'New numbers'}. No help in here.</p>
+            <h1>On your own</h1>
+            <p>{loan.whole ? 'One problem' : 'One step'}, {told ? 'a new story' : 'new numbers'}, no help.</p>
           </div>
           <dl>
             <div><dt>Subject</dt><dd>{page.subject}</dd></div>
